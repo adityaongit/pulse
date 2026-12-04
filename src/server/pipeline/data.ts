@@ -68,11 +68,23 @@ export function groupBy<T>(xs: T[], key: (x: T) => string) {
 // Text tie-breaks sort bytewise ("C"), as SQLite did: session and exercise order feeds stage 1's keys and the naps list.
 const byteOrder = (c: AnyPgColumn) => sql`${c} collate "C"`;
 
+/** A session is a duplicate of the main sleep when this share of it falls inside the main sleep. */
+const DUPLICATE_OVERLAP = 0.8;
+
+/**
+ * Fitbit can report a second overnight session inside the main sleep. Scoring leaves it out: it is no nap, and it would
+ * count the same minutes asleep twice. The imported row is kept.
+ */
+export function duplicatesMain(s: Session, main: Session | undefined): boolean {
+  if (!main || s === main || s.isMain) return false;
+  return Math.min(s.endTs, main.endTs) - Math.max(s.startTs, main.startTs) >= DUPLICATE_OVERLAP * (s.endTs - s.startTs);
+}
+
 export async function load(db: Db, { userId, timeZone: tz }: PipelineOptions) {
   const m = dailyMetrics;
   const s = sleepSessions;
   const e = exercisesTable;
-  const [metrics, sessions, exercises, hrSpan] = await Promise.all([
+  const [metrics, storedSessions, exercises, hrSpan] = await Promise.all([
     db
       .select({
         day: m.day, hrvMs: m.hrvMs, rhrBpm: m.rhrBpm, respBpm: m.respBpm, nightlyTempC: m.nightlyTempC, spo2Pct: m.spo2Pct,
@@ -101,7 +113,7 @@ export async function load(db: Db, { userId, timeZone: tz }: PipelineOptions) {
   ]);
   const candidates = [
     ...metrics.map((m) => m.day),
-    ...sessions.map((s) => s.day),
+    ...storedSessions.map((s) => s.day),
     ...exercises.map((x) => x.day),
     ...(hrSpan ? [localDay(hrSpan.min, tz), localDay(hrSpan.max, tz)] : []),
   ].sort();
@@ -112,13 +124,13 @@ export async function load(db: Db, { userId, timeZone: tz }: PipelineOptions) {
   const start = new Map(days.map((d) => [d, localMidnight(d, tz)]));
   start.set(addDays(last, 1), localMidnight(addDays(last, 1), tz));
 
-  const sessionsByDay = groupBy(sessions, (s) => s.day);
   const mainOf = new Map<string, Session>();
-  for (const [day, list] of sessionsByDay) {
+  for (const [day, list] of groupBy(storedSessions, (s) => s.day)) {
     // The longest; on a tie, the one that ends first (the Pulse engine's fix 13, context.ts primaryOf).
     const main = primaryOf(list.filter((s) => s.isMain));
     if (main) mainOf.set(day, main);
   }
+  const sessions = storedSessions.filter((s) => !duplicatesMain(s, mainOf.get(s.day)));
   return {
     days,
     first,
@@ -126,7 +138,7 @@ export async function load(db: Db, { userId, timeZone: tz }: PipelineOptions) {
     dayStart: (d: string) => start.get(d) ?? localMidnight(d, tz),
     metrics: new Map(metrics.map((m) => [m.day, m])),
     sessions,
-    sessionsByDay,
+    sessionsByDay: groupBy(sessions, (s) => s.day),
     mainOf,
     exercises,
     exercisesByDay: groupBy(exercises, (x) => x.day),
