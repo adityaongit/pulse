@@ -46,7 +46,7 @@ flowchart TB
 | `effort` | Effort 0–100, or null | Today's strain so far. null skips the strain term. |
 | `meanEffort28` | Effort 0–100, or null | The mean over the 28 days before today. |
 | `debtMin` | minutes | This morning's debt magnitude. |
-| `napMin` | minutes | Asleep minutes in today's non-main sessions. |
+| `napMin` | minutes | Asleep minutes in today's non-main sessions, skipping any that lie mostly (80% or more) inside the main sleep. |
 | `nights` | `{ day, wakeMin, efficiency }[]`, oldest first | Recent main sleeps. `day` is the wake day, `yyyy-MM-dd`. `wakeMin` is the **local** wake time in minutes after midnight; U10 converts from unix seconds in the user's time zone. The last 14 are used. |
 | `wakeDay` | `yyyy-MM-dd` | Tomorrow, the morning being planned for. |
 
