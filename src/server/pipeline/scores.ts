@@ -74,6 +74,19 @@ export const newFold = () => ({
   prevAcwr: null as number | null,
 });
 
+/** A session is a duplicate of the main sleep when this share of it falls inside the main sleep. */
+const DUPLICATE_OVERLAP = 0.8;
+
+/** A day's naps: its non-main sessions, minus duplicates of the main sleep that the source also reported. */
+export function napsOf(data: Data, day: string): Session[] {
+  const main = data.mainOf.get(day);
+  return (data.sessionsByDay.get(day) ?? []).filter((s) => {
+    if (s === main || s.isMain) return false;
+    const overlap = main ? Math.min(s.endTs, main.endTs) - Math.max(s.startTs, main.startTs) : 0;
+    return overlap < DUPLICATE_OVERLAP * (s.endTs - s.startTs);
+  });
+}
+
 /** One day's inputs. */
 export type Day = ReturnType<typeof dayOf>;
 export function dayOf(data: Data, inputs: Inputs, day: string, opts: PipelineOptions) {
@@ -90,9 +103,7 @@ export function dayOf(data: Data, inputs: Inputs, day: string, opts: PipelineOpt
     worn: cache.s1.hrCount > 0,
     mainSession,
     main,
-    naps: (data.sessionsByDay.get(day) ?? [])
-      .filter((s) => s !== mainSession && !s.isMain)
-      .map((s) => ({ id: s.id, start: s.startTs, end: s.endTs, asleepMin: s.asleepMin ?? 0 })),
+    naps: napsOf(data, day).map((s) => ({ id: s.id, start: s.startTs, end: s.endTs, asleepMin: s.asleepMin ?? 0 })),
     // noop truncates to whole years for sleep need; healthspan and fitness take the fraction.
     age: { whole: wholeYears(opts.profile.birthDate, day), years: fractionalYears(opts.profile.birthDate, day) },
   };
@@ -161,7 +172,7 @@ export function scoreSleep(data: Data, inputs: Inputs, f: Fold, d: Day, tz: stri
     main && main.asleepMin > 0
       ? rest(main.asleepMin * 60, main.efficiency, (main.deepMin ?? 0) * 60, (main.remMin ?? 0) * 60, needHours, consistency)
       : null;
-  const yesterdayNaps = (data.sessionsByDay.get(addDays(day, -1)) ?? []).filter((s) => !s.isMain);
+  const yesterdayNaps = napsOf(data, addDays(day, -1));
   const creditedMin = creditedSleepMin(main?.asleepMin ?? null, yesterdayNaps.reduce((a, s) => a + (s.asleepMin ?? 0), 0));
   f.ledgerSeries.push([day, creditedMin]);
   const debtMin = ledger(f.ledgerSeries, needHours).magnitudeMin;
