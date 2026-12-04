@@ -62,7 +62,7 @@ flowchart TB
 | `sleepPerformance` | 0–100 | Last night's sleep performance. |
 | `load` | zone weight 0–5 per minute, or null | `minuteLoad(minuteMeanHr(hr, start, end), restingHR, maxHR)`, with the same resting HR and HRmax as Strain. |
 | `stress` | 0–3 per minute, or null | `stress(...).minutes`. |
-| `naps` | `{ start, end }[]` | Non-main sleep sessions after wake. |
+| `naps` | `{ start, end }[]` | Non-main sleep sessions after wake, skipping any that lie mostly (80% or more) inside the main sleep. |
 | `workouts` | `{ start, end, label }[]` | Optional; only for drain labels. |
 
 ## Constants
