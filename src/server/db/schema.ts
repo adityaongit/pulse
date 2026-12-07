@@ -4,7 +4,7 @@
 // Auth tables come from better-auth (`npx auth@latest generate` for the Drizzle adapter, serial ids). Every other
 // table belongs to one user: `user_id` leads its key and cascades when the account is deleted.
 import { relations } from "drizzle-orm";
-import { bigint, boolean, customType, foreignKey, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, serial, smallint, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, foreignKey, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, serial, smallint, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 
 /** drizzle 0.45 has no bytea column; Buffers in and out. */
 const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
@@ -73,7 +73,7 @@ export const account = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (t) => [index("account_userId_idx").on(t.userId)],
+  (t) => [index("account_userId_idx").on(t.userId), uniqueIndex("account_provider_account_unique").on(t.providerId, t.accountId)],
 );
 
 export const verification = pgTable(

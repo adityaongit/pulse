@@ -2,6 +2,7 @@ import { DEMO_EMAIL, DEMO_PASSWORD, getAuth } from "@/server/auth";
 import { getConfig } from "@/server/config";
 import { getDb } from "@/server/db";
 import { ensureDemoUser } from "@/server/sources/seed/generate";
+import { safeInternalPath } from "@/lib/internal-redirect";
 
 /** "Continue with demo data": a demo instance's only way in, as the demo user. 404 once Google is set up. */
 export async function POST(request: Request) {
@@ -10,8 +11,9 @@ export async function POST(request: Request) {
   await ensureDemoUser(getDb());
   const signIn = await getAuth().api.signInEmail({ body: { email: DEMO_EMAIL, password: DEMO_PASSWORD }, headers: request.headers, asResponse: true });
   if (!signIn.ok) return new Response("Demo sign-in failed", { status: 500 });
+  const next = safeInternalPath(new URL(request.url).searchParams.get("next"));
   // Relative, like /logout: request.url is the container's address behind a tunnel.
-  const res = new Response(null, { status: 303, headers: { Location: "/" } });
+  const res = new Response(null, { status: 303, headers: { Location: next } });
   for (const c of signIn.headers.getSetCookie()) res.headers.append("set-cookie", c);
   return res;
 }

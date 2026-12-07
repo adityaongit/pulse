@@ -156,6 +156,9 @@ services:
 
 Your Pulse server is set up.
 
+Pulse authentication can also use a standards-compliant OpenID Connect provider. It stays separate from Google Health
+authorization. See [OIDC setup](oidc.md) for configuration, account linking and registration policies.
+
 ## 7. Use it on your phone
 
 With Tailscale connected on your phone, open `https://<your-host>` in your browser. Use **Add to Home Screen**

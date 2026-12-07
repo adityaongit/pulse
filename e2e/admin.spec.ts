@@ -27,18 +27,19 @@ async function signIn(page: Page) {
   await page.getByLabel("Email or username").fill(OWNER.email);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/");
 }
 
 async function onboard(page: Page) {
-  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/onboarding");
   await page.getByRole("button", { name: "Birth date" }).click();
   await page.getByRole("listbox", { name: "Year" }).getByRole("option", { name: "1990", exact: true }).click();
   await page.getByRole("listbox", { name: "Month" }).getByRole("option", { name: "June", exact: true }).click();
   await page.getByRole("listbox", { name: "Day" }).getByRole("option", { name: "15", exact: true }).click();
   await page.getByText("Female", { exact: true }).click();
   await page.getByRole("button", { name: "Save and continue" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  // The new Google-mode server compiles Home on demand after the first profile is saved.
+  await expect(page).toHaveURL((url) => url.pathname === "/", { timeout: 30_000 });
 }
 
 // A not-found response can have a successful HTTP status, so check the rendered content.
@@ -130,7 +131,7 @@ test("owner starts the server, invites a member, manages people and access", asy
   await sam.getByLabel("Email or username").fill(SAM.email);
   await sam.getByLabel("Password", { exact: true }).fill(temp);
   await sam.getByRole("button", { name: "Sign in" }).click();
-  await expect(sam).toHaveURL(/\/$/);
+  await expect(sam).toHaveURL((url) => url.pathname === "/");
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(personRow(page, SAM.username)).toContainText("Member");

@@ -4,7 +4,8 @@ import { config, proxy } from "./proxy";
 
 const go = (path: string, cookie?: string) => {
   const res = proxy(new NextRequest(`http://pulse:3000${path}`, { headers: cookie ? { cookie } : {} }));
-  return res ? new URL(res.headers.get("location")!).pathname : "pass";
+  const location = res?.headers.get("location");
+  return location ? new URL(location).pathname : "pass";
 };
 const SESSION = "better-auth.session_token=abc.def";
 

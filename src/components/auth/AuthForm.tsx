@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { Eye, EyeOff, LoaderCircle } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { authClient } from "@/lib/auth-client"
+import { safeInternalPath } from "@/lib/internal-redirect"
 import { Button } from "@/components/ui/button"
 import { AUTH_LINK, AuthAlert } from "./AuthHero"
 
@@ -87,7 +88,7 @@ const OFFLINE = "Couldn’t reach Pulse. Check your connection and try again."
 const settle = (p: Promise<{ error: AuthError }>) => p.then((r) => r.error ?? null, () => ({ status: 0 }) as AuthError)
 
 /** Sign in with an email or a username (an "@" decides which) and a password. Never says which of the two was wrong. */
-export function LoginForm() {
+export function LoginForm({ next = "/" }: { next?: string }) {
   const router = useRouter()
   const password = React.useRef<HTMLInputElement>(null)
   const [pending, setPending] = React.useState(false)
@@ -100,10 +101,12 @@ export function LoginForm() {
     setPending(true)
     setError(null)
     const err = await settle(
-      id.includes("@") ? authClient.signIn.email({ email: id, password: pw }) : authClient.signIn.username({ username: id.toLowerCase(), password: pw }),
+      id.includes("@")
+        ? authClient.signIn.email({ email: id, password: pw, callbackURL: safeInternalPath(next) })
+        : authClient.signIn.username({ username: id.toLowerCase(), password: pw, callbackURL: safeInternalPath(next) }),
     )
     if (!err) {
-      router.replace("/")
+      router.replace(safeInternalPath(next))
       router.refresh()
       return
     }
@@ -154,7 +157,7 @@ const SIGNUP_ERRORS: Record<string, [SignupField, string]> = {
  * Create an account: name, username, email, password. Lands on Home, which sends a new account to onboarding.
  * `invite` is the token from an invite link; it travels as a header (auth.ts INVITE_HEADER).
  */
-export function SignupForm({ invite }: { invite?: string }) {
+export function SignupForm({ invite, next = "/" }: { invite?: string; next?: string }) {
   const router = useRouter()
   const formRef = React.useRef<HTMLFormElement>(null)
   const [pending, setPending] = React.useState(false)
@@ -174,7 +177,7 @@ export function SignupForm({ invite }: { invite?: string }) {
       ),
     )
     if (!err) {
-      router.replace("/")
+      router.replace(`/onboarding?next=${encodeURIComponent(safeInternalPath(next))}`)
       router.refresh()
       return
     }
