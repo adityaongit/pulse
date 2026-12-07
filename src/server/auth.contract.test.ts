@@ -5,6 +5,7 @@ import path from "node:path";
 import { NextRequest } from "next/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_EMAIL, getAuth, requestUser, SIGNED_OUT } from "./auth";
+import { OIDC_LOGOUT_COOKIE } from "@/lib/auth-constants";
 import { parseConfig, type Config } from "./config";
 import { type Db, rows, sql } from "./db";
 import { freshDb } from "./testing";
@@ -22,7 +23,7 @@ vi.mock("@/server/worker", async (orig) => ({ ...(await orig<object>()), ...work
 
 const ROOT = process.cwd();
 /** Deliberately public: liveness, the OAuth round trip (the callback checks its state), better-auth, signing in and out. */
-const PUBLIC = [/^\/healthz$/, /^\/oauth\//, /^\/api\/auth\//, /^\/login(\/|$)/, /^\/logout$/];
+const PUBLIC = [/^\/healthz$/, /^\/oauth\//, /^\/oidc\//, /^\/api\/auth\//, /^\/login(\/|$)/, /^\/logout$/];
 
 const demoCfg = parseConfig({});
 // Open sign-up: these test better-auth itself; the invite gate has its own tests in auth.test.ts.
@@ -96,7 +97,7 @@ describe("auth contract", () => {
       expect(names).toContain(n);
     }
     const urls = routes.map((r) => r.url);
-    for (const u of ["/status", "/sync", "/avatar", "/export/daily", "/logout", "/login/demo", "/healthz", "/api/auth/[...all]"]) expect(urls).toContain(u);
+    for (const u of ["/status", "/sync", "/avatar", "/export/daily", "/logout", "/login/demo", "/healthz", "/oidc/start", "/api/auth/[...all]"]) expect(urls).toContain(u);
   });
 
   it.each([
@@ -171,6 +172,24 @@ describe("the public routes", () => {
     expect(await requestUser(req())).toBeNull();
   });
 
+  it("suppresses OIDC auto-login briefly after local logout", async () => {
+    h.cfg = parseConfig({
+      DATA_SOURCE: "google",
+      GOOGLE_CLIENT_ID: "cid",
+      GOOGLE_CLIENT_SECRET: "secret",
+      OIDC_ENABLED: "true",
+      OIDC_ISSUER_URL: "https://id.example.test",
+      OIDC_CLIENT_ID: "pulse",
+      OIDC_CLIENT_SECRET: "secret",
+      OIDC_AUTO_LOGIN: "true",
+    });
+    const res = await post("/logout");
+    const suppression = res.headers.getSetCookie().find((cookie) => cookie.startsWith(`${OIDC_LOGOUT_COOKIE}=1`));
+    expect(suppression).toMatch(/Max-Age=300/i);
+    expect(suppression).toMatch(/HttpOnly/i);
+    expect(suppression).toMatch(/SameSite=Lax/i);
+  });
+
   it("/login/demo signs a visitor in as the demo user, on a demo instance only", async () => {
     h.cfg = googleCfg;
     const refused = await post("/login/demo");
@@ -183,5 +202,14 @@ describe("the public routes", () => {
     expect(res.headers.get("location")).toBe("/");
     const user = await requestUser(new Request("http://pulse:3000/", { headers: { cookie: sessionCookie(res) } }));
     expect(user?.email).toBe(DEMO_EMAIL);
+
+    const requested = (await route("/login/demo", "POST")(
+      new NextRequest("http://pulse:3000/login/demo?next=%2Fstrain%3Fd%3D2026-10-01", { method: "POST" }),
+    )) as Response;
+    expect(requested.headers.get("location")).toBe("/strain?d=2026-10-01");
+    const unsafe = (await route("/login/demo", "POST")(
+      new NextRequest("http://pulse:3000/login/demo?next=https%3A%2F%2Fattacker.example", { method: "POST" }),
+    )) as Response;
+    expect(unsafe.headers.get("location")).toBe("/");
   });
 });
