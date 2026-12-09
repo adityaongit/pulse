@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2017",
-    "lib": ["dom", "dom.iterable", "esnext"],
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
@@ -19,7 +23,9 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": [
+        "./src/*"
+      ]
     }
   },
   "include": [
@@ -30,7 +36,15 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts",
     ".next/e2e/types/**/*.ts",
-    ".next/e2e/dev/types/**/*.ts"
+    ".next/e2e/dev/types/**/*.ts",
+    ".next/e2e-onboarding/types/**/*.ts",
+    ".next/e2e-onboarding/dev/types/**/*.ts",
+    ".next/e2e-admin/types/**/*.ts"
   ],
-  "exclude": ["node_modules", ".claude", "site", "mobile"]
+  "exclude": [
+    "node_modules",
+    ".claude",
+    "site",
+    "mobile"
+  ]
 }
