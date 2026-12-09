@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "coach:eval": "tsx scripts/eval-coach.mts",
     "e2e": "playwright test",
+    "e2e:oidc": "E2E_OIDC=1 playwright test --config=playwright.config.ts",
     "db:generate": "drizzle-kit generate",
     "seed:demo": "tsx --env-file-if-exists=.env scripts/seed-demo-user.mts",
     "seed:people": "tsx --env-file-if-exists=.env scripts/seed-people.mts",
