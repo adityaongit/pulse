@@ -48,6 +48,15 @@ function safeCallback(value) {
   }
 }
 
+function safeLogoutCallback(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" && url.hostname === "localhost" && [3303, 3304].includes(Number(url.port)) && url.pathname === "/oidc/logout/callback";
+  } catch {
+    return false;
+  }
+}
+
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url ?? "/", issuer);
@@ -62,6 +71,7 @@ const server = createServer(async (req, res) => {
       sendJson(res, 200, {
         issuer,
         authorization_endpoint: `${issuer}/authorize`,
+        end_session_endpoint: `${issuer}/logout`,
         token_endpoint: `${issuer}/token`,
         userinfo_endpoint: `${issuer}/userinfo`,
         jwks_uri: `${issuer}/jwks`,
@@ -73,6 +83,23 @@ const server = createServer(async (req, res) => {
         scopes_supported: ["openid", "profile", "email"],
         code_challenge_methods_supported: ["S256"],
       });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/logout") {
+      const callback = url.searchParams.get("post_logout_redirect_uri") ?? "";
+      const state = url.searchParams.get("state") ?? "";
+      if (
+        url.searchParams.get("client_id") !== "e2e-pulse-client" ||
+        !safeLogoutCallback(callback) || !state || state.length > 256
+      ) {
+        sendHtml(res, 400, "<!doctype html><title>Invalid request</title><p>Invalid synthetic OIDC logout request.</p>");
+        return;
+      }
+      const returnTo = new URL(callback);
+      returnTo.searchParams.set("state", state);
+      res.writeHead(303, { location: returnTo.href, "cache-control": "no-store" });
+      res.end();
       return;
     }
 

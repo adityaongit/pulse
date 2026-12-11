@@ -27,6 +27,13 @@ const response = (body: unknown, status = 200) => new Response(JSON.stringify(bo
 const fetcher = (body: unknown, status = 200) => vi.fn(async () => response(body, status));
 
 describe("OIDC discovery", () => {
+  it("discovers a safe optional logout endpoint without breaking login for malformed metadata", async () => {
+    await expect(loadOidcDiscovery(config, fetcher({ ...metadata, end_session_endpoint: "https://id.example.test/logout" })))
+      .resolves.toMatchObject({ endSessionUrl: "https://id.example.test/logout" });
+    const unsafe = await loadOidcDiscovery(config, fetcher({ ...metadata, end_session_endpoint: "http://attacker.example/logout" }));
+    expect(unsafe.endSessionUrl).toBeUndefined();
+  });
+
   it("loads standard endpoints and chooses a supported client authentication method", async () => {
     const fetch = fetcher(metadata);
     await expect(loadOidcDiscovery(config, fetch)).resolves.toEqual({

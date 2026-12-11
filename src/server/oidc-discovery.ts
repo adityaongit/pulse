@@ -9,6 +9,7 @@ export type OidcDiscoveryMetadata = {
   tokenUrl: string;
   userInfoUrl?: string;
   jwksUrl: string;
+  endSessionUrl?: string;
   authentication: "basic" | "post";
   signingAlgorithms: string[];
 };
@@ -134,12 +135,23 @@ export async function loadOidcDiscovery(
     else throw new OidcDiscoveryError("invalid", "The provider must support client_secret_post or client_secret_basic at its token endpoint.");
   }
 
+  // Logout is optional. A malformed optional endpoint must not prevent login.
+  let endSessionUrl: string | undefined;
+  if (document.end_session_endpoint !== undefined) {
+    try {
+      endSessionUrl = endpoint(document.end_session_endpoint, "end session endpoint", allowLoopbackHttp);
+    } catch {
+      // Treat unsafe or malformed logout metadata as unsupported.
+    }
+  }
+
   return {
     issuer: oidc.issuerUrl,
     authorizationUrl: endpoint(document.authorization_endpoint, "authorization endpoint", allowLoopbackHttp),
     tokenUrl: endpoint(document.token_endpoint, "token endpoint", allowLoopbackHttp),
     ...(document.userinfo_endpoint !== undefined && { userInfoUrl: endpoint(document.userinfo_endpoint, "userinfo endpoint", allowLoopbackHttp) }),
     jwksUrl: endpoint(document.jwks_uri, "JWKS endpoint", allowLoopbackHttp),
+    ...(endSessionUrl && { endSessionUrl }),
     authentication,
     signingAlgorithms: algorithms.filter((alg): alg is string => typeof alg === "string" && SAFE_ID_TOKEN_ALGORITHMS.has(alg)),
   };

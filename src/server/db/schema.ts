@@ -48,9 +48,20 @@ export const session = pgTable(
     userId: integer("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    oidcIssuer: text("oidc_issuer"),
+    oidcSubject: text("oidc_subject"),
+    oidcSid: text("oidc_sid"),
+    oidcProviderId: text("oidc_provider_id"),
   },
-  (t) => [index("session_userId_idx").on(t.userId)],
+  (t) => [index("session_userId_idx").on(t.userId), index("session_oidc_subject_idx").on(t.oidcIssuer, t.oidcProviderId, t.oidcSubject), index("session_oidc_sid_idx").on(t.oidcIssuer, t.oidcProviderId, t.oidcSid)],
 );
+
+/** Durable replay records, retained until the token cannot pass freshness checks. */
+export const oidcLogoutReplay = pgTable("oidc_logout_replay", {
+  issuer: text("issuer").notNull(),
+  jti: text("jti").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.issuer, t.jti] }), index("oidc_logout_replay_expiry_idx").on(t.expiresAt)]);
 
 export const account = pgTable(
   "account",
