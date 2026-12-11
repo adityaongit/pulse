@@ -13,7 +13,7 @@ import * as schema from "./schema";
 import { freshDb } from "../testing";
 
 // Auth tables, and the server-wide ones (admin panel): none belongs to one user.
-const AUTH = new Set(["user", "session", "account", "verification", "rate_limit", "invites", "server_settings", "coach_prompts"]);
+const AUTH = new Set(["user", "session", "account", "verification", "rate_limit", "invites", "server_settings", "coach_prompts", "oidc_logout_replay"]);
 
 describe("schema", () => {
   it("preserves existing Better Auth accounts while adding the identity uniqueness index", async () => {
@@ -31,9 +31,12 @@ describe("schema", () => {
       await migrate(db as never, { migrationsFolder: oldMigrations });
       const [legacyUser] = await db.insert(schema.user).values({ name: "Legacy account", email: "legacy@pulse.test", emailVerified: true }).returning({ id: schema.user.id });
       await db.insert(schema.account).values({ accountId: String(legacyUser.id), providerId: "credential", userId: legacyUser.id, password: "existing-hash", updatedAt: new Date() });
+      await db.execute(sql`insert into session (token, user_id, expires_at, updated_at) values ('legacy-session', ${legacyUser.id}, ${new Date(Date.now() + 60_000)}, now())`);
 
       await migrate(db as never, { migrationsFolder: MIGRATIONS });
       expect(await db.select({ id: schema.account.id }).from(schema.account).where(sql`${schema.account.userId} = ${legacyUser.id}`)).toHaveLength(1);
+      expect(await db.select({ issuer: schema.session.oidcIssuer, subject: schema.session.oidcSubject, sid: schema.session.oidcSid })
+        .from(schema.session).where(sql`${schema.session.userId} = ${legacyUser.id}`)).toEqual([{ issuer: null, subject: null, sid: null }]);
       await expect(db.insert(schema.account).values({
         accountId: String(legacyUser.id),
         providerId: "credential",

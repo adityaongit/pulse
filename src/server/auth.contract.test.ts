@@ -146,7 +146,7 @@ describe("auth contract", () => {
 describe("the public routes", () => {
   const route = (url: string, method: string) => routes.find((r) => r.url === url && r.method === method)!.fn;
   const post = (url: string, cookie?: string) =>
-    route(url, "POST")(new NextRequest(`http://pulse:3000${url}`, { method: "POST", headers: cookie ? { cookie } : {} })) as Promise<Response>;
+    route(url, "POST")(new NextRequest(`http://pulse:3000${url}`, { method: "POST", headers: { ...(cookie ? { cookie } : {}), ...(url === "/logout" ? { origin: "http://pulse:3000" } : {}) } })) as Promise<Response>;
 
   it("/healthz answers 200 to anyone", async () => {
     h.cfg = googleCfg;

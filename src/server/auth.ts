@@ -31,6 +31,10 @@ export { INVITE_HEADER };
 
 const DEMO_LOCKED = new Set(["/change-password", "/change-email", "/update-user", "/delete-user", "/revoke-session", "/revoke-sessions", "/revoke-other-sessions"]);
 
+// Request-local OAuth state objects bind verified claims to the session created by the same callback.
+// A WeakMap avoids trusting client-controlled state fields and does not retain completed requests.
+const oidcCallbackIdentity = new WeakMap<object, { issuer: string; subject: string; sid: string | null; providerId: string }>();
+
 function createAuth(db: Db) {
   const cfg = getConfig();
   const discoveryState = getOidcDiscoveryState();
@@ -117,6 +121,10 @@ function createAuth(db: Db) {
                   // An invalid or non-HTTPS profile image is omitted.
                 }
               }
+              if (claims.sid !== undefined && (typeof claims.sid !== "string" || !claims.sid.trim() || claims.sid.length > 2048)) return null;
+              const oauthState = await getOAuthState();
+              if (!oauthState) return null;
+              oidcCallbackIdentity.set(oauthState, { issuer: cfg.oidc.issuerUrl!, subject: claims.sub, sid: typeof claims.sid === "string" ? claims.sid : null, providerId: cfg.oidc.providerId });
               return {
                 id: claims.sub,
                 sub: claims.sub,
@@ -246,6 +254,17 @@ function createAuth(db: Db) {
       }),
     },
     databaseHooks: {
+      session: {
+        create: {
+          before: async (s, ctx) => {
+            if (!cfg.oidc.enabled || ctx?.path !== "/callback/:id" || ctx.params?.id !== cfg.oidc.providerId) return;
+            const state = await getOAuthState();
+            const identity = state && oidcCallbackIdentity.get(state);
+            if (!identity) throw new APIError("UNAUTHORIZED", { message: "OIDC session identity is unavailable." });
+            return { data: { ...s, oidcIssuer: identity.issuer, oidcSubject: identity.subject, oidcSid: identity.sid, oidcProviderId: identity.providerId } };
+          },
+        },
+      },
       account: {
         delete: {
           // Serialize unlinking on the user row. This also strengthens Better Auth's last-account
@@ -318,7 +337,15 @@ function createAuth(db: Db) {
     },
     // No cookie cache: every request checks the session row (one indexed lookup), so a sign-out, password change or
     // deleted account takes effect at once on every device.
-    session: { expiresIn: 30 * 86_400, updateAge: 86_400 },
+    session: {
+      expiresIn: 30 * 86_400, updateAge: 86_400,
+      additionalFields: {
+        oidcIssuer: { type: "string", required: false, input: false, returned: false },
+        oidcSubject: { type: "string", required: false, input: false, returned: false },
+        oidcSid: { type: "string", required: false, input: false, returned: false },
+        oidcProviderId: { type: "string", required: false, input: false, returned: false },
+      },
+    },
     rateLimit: {
       enabled: process.env.NODE_ENV !== "test",
       storage: "database",

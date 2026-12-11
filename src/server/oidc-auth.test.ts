@@ -2,13 +2,17 @@ import { createServer, type Server } from "node:http";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { getAuth, INVITE_HEADER } from "./auth";
+import { getAuth, INVITE_HEADER, requestUser } from "./auth";
 import { parseConfig, type Config } from "./config";
 import { type Db, setDb } from "./db";
 import { account, invites, oauthTokens, session as authSession, user, verification } from "./db/schema";
 import { copyDb, freshDb } from "./testing";
 import { loadOidcDiscovery, setOidcDiscoveryState } from "./oidc-discovery";
 import { createInvite, isAdmin, setSignupMode } from "./admin";
+import { POST as backchannelLogout } from "@/app/oidc/backchannel-logout/route";
+import { POST as browserLogout } from "@/app/logout/route";
+import { GET as logoutCallback } from "@/app/oidc/logout/callback/route";
+import { NextRequest } from "next/server";
 
 const h = vi.hoisted(() => ({ cfg: undefined as unknown }));
 vi.mock("./config", async (orig) => ({ ...(await orig<object>()), getConfig: () => h.cfg as Config }));
@@ -24,6 +28,7 @@ type Claims = {
   picture?: string;
   exp?: number;
   nonce?: string;
+  sid?: string;
 };
 
 let db: Db;
@@ -82,6 +87,7 @@ async function startProvider() {
         token_endpoint: `${issuer}/token`,
         userinfo_endpoint: `${issuer}/userinfo`,
         jwks_uri: `${issuer}/jwks`,
+        end_session_endpoint: `${issuer}/end-session`,
         response_types_supported: ["code"],
         id_token_signing_alg_values_supported: ["RS256"],
         token_endpoint_auth_methods_supported: ["client_secret_post"],
@@ -201,7 +207,91 @@ afterEach(async () => {
 });
 
 describe("native OIDC authentication", () => {
+  it("ends the local OIDC session, starts provider logout and validates the callback state", async () => {
+    tokenClaims.sid = "provider-session";
+    const flow = await startOidcFlow({ requestSignUp: false });
+    const callback = await finishOidcFlow(flow.authorizationUrl, flow.cookies);
+    const cookie = cookieHeader(callback);
+    const response = await browserLogout(new Request("http://localhost:3000/logout", {
+      method: "POST", headers: { cookie, origin: "http://localhost:3000" },
+    }));
+    expect(response.status).toBe(303);
+    expect(await getAuth().api.getSession({ headers: new Headers({ cookie }) })).toBeNull();
+    const target = new URL(response.headers.get("location")!);
+    expect(target.origin + target.pathname).toBe(`${issuer}/end-session`);
+    expect(target.searchParams.get("client_id")).toBe("pulse-test-client");
+    expect(target.searchParams.get("post_logout_redirect_uri")).toBe("http://localhost:3000/oidc/logout/callback");
+    expect(target.searchParams.get("id_token_hint")).toBeTruthy();
+    const state = target.searchParams.get("state")!;
+    const stateCookie = cookieHeader(response);
+    const ok = logoutCallback(new NextRequest(`http://localhost:3000/oidc/logout/callback?state=${state}`, { headers: { cookie: stateCookie } }));
+    expect(ok.status).toBe(303);
+    expect(ok.headers.get("location")).toBe("/login");
+    const bad = logoutCallback(new NextRequest("http://localhost:3000/oidc/logout/callback?state=wrong", { headers: { cookie: stateCookie } }));
+    expect(bad.status).toBe(400);
+  });
+
+  it("continues provider logout without an ID-token hint when that token is missing", async () => {
+    const flow = await startOidcFlow({ requestSignUp: false });
+    const callback = await finishOidcFlow(flow.authorizationUrl, flow.cookies);
+    const cookie = cookieHeader(callback);
+    const signedIn = await getAuth().api.getSession({ headers: new Headers({ cookie }) });
+    const identity = await db.select().from(account).where(eq(account.userId, Number(signedIn!.user.id)));
+    await db.update(account).set({ idToken: null }).where(eq(account.id, identity[0].id));
+    setOidcDiscoveryState({ status: "valid", metadata: await loadOidcDiscovery(cfg.oidc) });
+    const response = await browserLogout(new Request("http://localhost:3000/logout", {
+      method: "POST", headers: { cookie, origin: "http://localhost:3000" },
+    }));
+    expect(response.status).toBe(303);
+    const target = new URL(response.headers.get("location")!);
+    expect(target.origin + target.pathname).toBe(`${issuer}/end-session`);
+    expect(target.searchParams.has("id_token_hint")).toBe(false);
+    expect(await getAuth().api.getSession({ headers: new Headers({ cookie }) })).toBeNull();
+  });
+
+  it("falls back to local logout when provider discovery has no end-session endpoint", async () => {
+    const flow = await startOidcFlow({ requestSignUp: false });
+    const callback = await finishOidcFlow(flow.authorizationUrl, flow.cookies);
+    const cookie = cookieHeader(callback);
+    const discovered = await loadOidcDiscovery(cfg.oidc);
+    setOidcDiscoveryState({ status: "valid", metadata: { ...discovered, endSessionUrl: undefined } });
+    const response = await browserLogout(new Request("http://localhost:3000/logout", {
+      method: "POST", headers: { cookie, origin: "http://localhost:3000" },
+    }));
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/login");
+    expect(await getAuth().api.getSession({ headers: new Headers({ cookie }) })).toBeNull();
+  });
+
+  it("revokes the matching OIDC session through a signed back-channel request, preserving password sessions", async () => {
+    tokenClaims.sid = "provider-session";
+    const flow = await startOidcFlow({ requestSignUp: false });
+    const callback = await finishOidcFlow(flow.authorizationUrl, flow.cookies);
+    const oidcCookie = cookieHeader(callback);
+    const signedIn = await getAuth().api.getSession({ headers: new Headers({ cookie: oidcCookie }) });
+    expect(signedIn).not.toBeNull();
+    await getAuth().api.setPassword({ headers: new Headers({ cookie: oidcCookie }), body: { newPassword: "oidc-fallback-password" } });
+    const passwordResponse = await getAuth().handler(new Request("http://localhost:3000/api/auth/sign-in/email", {
+      method: "POST", headers: { origin: "http://localhost:3000", "content-type": "application/json" },
+      body: JSON.stringify({ email: "person@example.com", password: "oidc-fallback-password" }),
+    }));
+    const passwordCookie = cookieHeader(passwordResponse);
+    expect(await getAuth().api.getSession({ headers: new Headers({ cookie: passwordCookie }) })).not.toBeNull();
+    const now = Math.floor(Date.now() / 1000);
+    const token = await new SignJWT({ iss: issuer, aud: "pulse-test-client", iat: now, exp: now + 300, jti: "logout-1", sub: "user-123", sid: "provider-session", events: { "http://schemas.openid.net/event/backchannel-logout": {} } })
+      .setProtectedHeader({ alg: "RS256", kid: "pulse-test" }).sign(signingKey);
+    const request = () => new Request("http://localhost:3000/oidc/backchannel-logout", {
+      method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ logout_token: token }),
+    });
+    expect((await backchannelLogout(request())).status).toBe(200);
+    expect(await getAuth().api.getSession({ headers: new Headers({ cookie: oidcCookie }) })).toBeNull();
+    expect(await requestUser(new Request("http://localhost:3000/api/private", { headers: { cookie: oidcCookie } }))).toBeNull();
+    expect(await getAuth().api.getSession({ headers: new Headers({ cookie: passwordCookie }) })).not.toBeNull();
+    expect((await backchannelLogout(request())).status).toBe(400);
+  });
+
   it("creates a user only after the state, PKCE, signed ID token, issuer, audience, expiry and nonce checks pass", async () => {
+    tokenClaims.sid = "provider-session";
     const flow = await startOidcFlow({ requestSignUp: false });
     expect(flow.response.headers.get("set-cookie")).toBeTruthy();
     expect(flow.authorizationUrl.searchParams.get("response_type")).toBe("code");
@@ -219,6 +309,9 @@ describe("native OIDC authentication", () => {
     const accounts = await db.select().from(account).where(eq(account.userId, created[0].id));
     expect(accounts).toHaveLength(1);
     expect(accounts[0]).toMatchObject({ providerId: "oidc", accountId: JSON.stringify([issuer, "user-123"]) });
+    expect(await db.select().from(authSession).where(eq(authSession.userId, created[0].id))).toMatchObject([
+      { oidcIssuer: issuer, oidcSubject: "user-123", oidcSid: "provider-session", oidcProviderId: "oidc" },
+    ]);
     expect((await getAuth().api.getSession({ headers: new Headers({ cookie: sessionCookie }) }))?.user.id).toBe(String(created[0].id));
     const lastMethod = await getAuth().api.unlinkAccount({ headers: new Headers({ cookie: sessionCookie }), body: { accountId: String(accounts[0].id) } }).then(
       () => "ok",
@@ -229,6 +322,8 @@ describe("native OIDC authentication", () => {
     expect(await getAuth().api.signInEmail({ body: { email: "person@example.com", password: "oidc-fallback-password" } })).toMatchObject({
       user: { email: "person@example.com" },
     });
+    const sessions = await db.select().from(authSession).where(eq(authSession.userId, created[0].id));
+    expect(sessions.some((s) => s.oidcIssuer === null && s.oidcSubject === null)).toBe(true);
 
     const returning = await startOidcFlow({ requestSignUp: false });
     const returningCallback = await finishOidcFlow(returning.authorizationUrl, returning.cookies);

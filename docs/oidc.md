@@ -68,8 +68,9 @@ leave the server serving without a working sign-in method.
 
 Use a confidential client dedicated to this Pulse instance. Keep the Pulse callback on HTTPS, restrict provider-side
 client access as appropriate, and protect the database and backups because Better Auth stores linked account tokens
-there. The client secret and provider tokens are handled on the server and are not sent to browser code. Pulse does not
-trust identity headers from a reverse proxy.
+there. The client secret stays on the server. An ID token may be sent through the browser to the provider as a logout
+hint; protect browser history, proxy access logs and provider logs accordingly. Pulse does not trust identity headers
+from a reverse proxy.
 
 ## Linking accounts and registration
 
@@ -123,9 +124,45 @@ the temporary password, and disable password login again if desired. Keep the pr
 
 ## Logout
 
-Pulse logout ends the local Better Auth session. It does not end the session at the identity provider, so a later OIDC
-sign-in may complete quickly while the browser is still signed in there. Use the provider's own account controls to
-sign out or revoke access. Pulse logout does not revoke the user's Google Health connection or stop its sync.
+For an OIDC-created session, Pulse ends the local session and redirects the browser to the provider's discovered
+`end_session_endpoint`, if available. The provider may ask for confirmation. Pulse sends `client_id`, a fixed
+post-logout callback, a short-lived state, and a matching ID token hint when one is available. If discovery is
+unavailable, the endpoint is absent or invalid, `APP_URL` is unset, or the session predates this feature, Pulse
+performs local logout only. A provider outage after redirection can leave its browser session active; the Pulse
+session has already ended. A password-created session always signs out locally. Logout does not revoke the user's
+Google Health connection or stop its sync.
+
+For centralized logout, register `<APP_URL>/oidc/backchannel-logout` with the provider. This server-to-server POST
+does not require a browser cookie. Pulse checks the signed logout token using the discovery document's `jwks_uri`,
+the configured issuer, client ID and advertised asymmetric signing algorithms. It requires the standard logout
+event and `jti`, rejects `nonce`, and accepts tokens issued within five minutes, with one minute of clock skew.
+Replay records are stored in the database, shared across instances, and expire after the acceptance window.
+
+Pulse records the issuer, provider ID, subject and optional `sid` on new OIDC sessions. A subject-only token revokes
+all matching OIDC sessions; a `sid`-only token revokes matching provider sessions; if both are present both must match.
+Password sessions and sessions from other issuers or providers are unaffected. Previously created sessions have no
+verified binding and cannot safely be identified for back-channel logout: ask users to sign out and back in after
+upgrading, or revoke their existing sessions through the admin dashboard. Migration adds nullable session fields and
+a replay table, preserving existing accounts and sessions. All instances must share the same database and be upgraded
+before relying on centralized logout. Each authenticated request checks the session in the database.
+
+### Pocket ID example
+
+For a Pulse instance at `https://pulse.example.com`, configure a confidential Pocket ID client with the following
+values. Replace the host with your public `APP_URL` and use the actual `OIDC_PROVIDER_ID` in the authentication path.
+
+| Pocket ID configuration | Pulse endpoint |
+|---|---|
+| Callback URLs | `https://pulse.example.com/api/auth/callback/oidc` |
+| Logout Callback URLs | `https://pulse.example.com/oidc/logout/callback` |
+| Back-Channel Logout URL | `https://pulse.example.com/oidc/backchannel-logout` |
+
+Set `OIDC_ISSUER_URL` to Pocket ID's exact public issuer, and use that client's ID and secret in Pulse. Pocket ID must
+be able to reach the back-channel URL over the network; review its outbound host policy when Pulse is private. To
+verify, sign in through Pocket ID on two browsers after upgrading, then revoke the app or end the applicable provider
+session. Reload Pulse in each browser and verify that an authenticated API request is rejected. Check separately that
+an unrelated account and a password-created session remain signed in. Use a test account and a non-production
+provider when validating changes.
 
 ## Troubleshooting
 
@@ -139,3 +176,6 @@ sign out or revoke access. Pulse logout does not revoke the user's Google Health
 | Existing account is not linked | Sign in with that account's existing method and link OIDC in Settings. Pulse will not merge accounts by email. |
 | New identity is refused | Check `OIDC_AUTO_PROVISION` and the server's open, invite or closed registration mode. |
 | OIDC-only startup is refused | Restore valid discovery and ensure every administrator linked the issuer; temporarily set `OIDC_ALLOW_PASSWORD_LOGIN=true` for recovery. |
+| Provider logout is skipped | Check `APP_URL`, the discovered `end_session_endpoint`, and whether this session was created by OIDC after the migration. |
+| Logout callback returns 400 | Register the exact logout callback, allow cookies, and start logout again; state expires after five minutes. |
+| Centralized logout does not revoke a session | Check Pocket ID's back-channel URL and network policy, issuer and client ID, server clock, signing keys, and whether the session was created before the migration or through a password. |
