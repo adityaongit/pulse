@@ -146,24 +146,6 @@ upgrading, or revoke their existing sessions through the admin dashboard. Migrat
 a replay table, preserving existing accounts and sessions. All instances must share the same database and be upgraded
 before relying on centralized logout. Each authenticated request checks the session in the database.
 
-### Pocket ID example
-
-For a Pulse instance at `https://pulse.example.com`, configure a confidential Pocket ID client with the following
-values. Replace the host with your public `APP_URL` and use the actual `OIDC_PROVIDER_ID` in the authentication path.
-
-| Pocket ID configuration | Pulse endpoint |
-|---|---|
-| Callback URLs | `https://pulse.example.com/api/auth/callback/oidc` |
-| Logout Callback URLs | `https://pulse.example.com/oidc/logout/callback` |
-| Back-Channel Logout URL | `https://pulse.example.com/oidc/backchannel-logout` |
-
-Set `OIDC_ISSUER_URL` to Pocket ID's exact public issuer, and use that client's ID and secret in Pulse. Pocket ID must
-be able to reach the back-channel URL over the network; review its outbound host policy when Pulse is private. To
-verify, sign in through Pocket ID on two browsers after upgrading, then revoke the app or end the applicable provider
-session. Reload Pulse in each browser and verify that an authenticated API request is rejected. Check separately that
-an unrelated account and a password-created session remain signed in. Use a test account and a non-production
-provider when validating changes.
-
 ## Troubleshooting
 
 | Symptom | Check |
@@ -178,4 +160,4 @@ provider when validating changes.
 | OIDC-only startup is refused | Restore valid discovery and ensure every administrator linked the issuer; temporarily set `OIDC_ALLOW_PASSWORD_LOGIN=true` for recovery. |
 | Provider logout is skipped | Check `APP_URL`, the discovered `end_session_endpoint`, and whether this session was created by OIDC after the migration. |
 | Logout callback returns 400 | Register the exact logout callback, allow cookies, and start logout again; state expires after five minutes. |
-| Centralized logout does not revoke a session | Check Pocket ID's back-channel URL and network policy, issuer and client ID, server clock, signing keys, and whether the session was created before the migration or through a password. |
+| Centralized logout does not revoke a session | Check the provider's back-channel URL and network policy, issuer and client ID, server clock, signing keys, and whether the session was created before the migration or through a password. |
