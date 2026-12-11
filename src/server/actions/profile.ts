@@ -6,6 +6,7 @@ import { currentUser, SIGNED_OUT } from "../auth";
 import { getDb } from "../db";
 import { ProfileInput, saveProfile } from "../profile";
 import { requestSync } from "../worker";
+import { safeInternalPath } from "@/lib/internal-redirect";
 
 export type ProfileFormState =
   | { ok: true; error?: undefined; fields?: undefined }
@@ -34,6 +35,6 @@ export async function saveProfileAction(_: ProfileFormState, form: FormData): Pr
   // Scoring inputs mark every day for recompute; a clock-format change does not. The worker runs past its 5-minute gate so scores catch up now.
   if (await saveProfile(getDb(), user.userId, r.data)) requestSync({ userId: user.userId, force: true });
   revalidatePath("/", "layout");
-  if (form.get("onboarding") === "1") redirect("/");
+  if (form.get("onboarding") === "1") redirect(safeInternalPath(form.get("next")));
   return { ok: true };
 }

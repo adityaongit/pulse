@@ -8,10 +8,64 @@ describe("parseConfig", () => {
     const c = parseConfig({});
     expect(c.dataSource).toBe("demo");
     expect(c.google).toBeNull();
+    expect(c.oidc).toMatchObject({ enabled: false, providerId: "oidc", providerName: "OpenID Connect", autoLogin: false, allowPasswordLogin: true, autoProvision: false });
     expect(c.port).toBe(3000);
     expect(c.databaseUrl).toBe("postgres://pulse:pulse@localhost:5432/pulse");
     expect(c.signup).toBe("invite");
     expect(c.authSecret).toBeNull();
+  });
+
+  it("parses native OIDC settings while always requesting the identity and profile scopes", () => {
+    const c = parseConfig({
+      DATA_SOURCE: "google",
+      ...google,
+      OIDC_ENABLED: "true",
+      OIDC_ISSUER_URL: "https://id.example.test/realms/pulse",
+      OIDC_CLIENT_ID: "pulse-web",
+      OIDC_CLIENT_SECRET: "client-secret",
+      OIDC_SCOPES: "email groups profile",
+      OIDC_AUTO_LOGIN: "true",
+      OIDC_AUTO_PROVISION: "true",
+    });
+    expect(c.oidc).toEqual({
+      enabled: true,
+      providerId: "oidc",
+      providerName: "OpenID Connect",
+      issuerUrl: "https://id.example.test/realms/pulse",
+      clientId: "pulse-web",
+      clientSecret: "client-secret",
+      scopes: ["openid", "profile", "email", "groups"],
+      autoLogin: true,
+      allowPasswordLogin: true,
+      autoProvision: true,
+    });
+  });
+
+  it("requires complete OIDC configuration and rejects insecure non-loopback issuers", () => {
+    expect(() => parseConfig({ OIDC_ENABLED: "true" })).toThrow(/OIDC_ISSUER_URL: required when OIDC_ENABLED=true/);
+    expect(() => parseConfig({
+      DATA_SOURCE: "google",
+      ...google,
+      OIDC_ENABLED: "true",
+      OIDC_ISSUER_URL: "http://id.example.test",
+      OIDC_CLIENT_ID: "client",
+      OIDC_CLIENT_SECRET: "secret",
+    })).toThrow(/OIDC_ISSUER_URL: must use HTTPS/);
+    expect(() => parseConfig({ OIDC_ALLOW_PASSWORD_LOGIN: "false" })).toThrow(/OIDC_ALLOW_PASSWORD_LOGIN: cannot be false/);
+    expect(() => parseConfig({ OIDC_AUTO_LOGIN: "true" })).toThrow(/OIDC_AUTO_LOGIN: requires OIDC_ENABLED=true/);
+    expect(() => parseConfig({ OIDC_PROVIDER_ID: "credential" })).toThrow(/OIDC_PROVIDER_ID: is reserved for password accounts/);
+  });
+
+  it("allows local HTTP discovery for a development identity provider only", () => {
+    const c = parseConfig({
+      DATA_SOURCE: "google",
+      ...google,
+      OIDC_ENABLED: "true",
+      OIDC_ISSUER_URL: "http://127.0.0.1:8080/",
+      OIDC_CLIENT_ID: "client",
+      OIDC_CLIENT_SECRET: "secret",
+    });
+    expect(c.oidc.issuerUrl).toBe("http://127.0.0.1:8080/");
   });
 
   it("Google mode exposes the client, with no APP_URL by default", () => {

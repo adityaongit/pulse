@@ -6,6 +6,7 @@ import { saveProfileAction, type ProfileFormState } from "@/server/actions/profi
 import { Button } from "@/components/ui/button"
 import { BirthDatePicker } from "./BirthDatePicker"
 import { canonicalZone, describeZone, TimeZoneCombobox } from "./TimeZoneCombobox"
+import { safeInternalPath } from "@/lib/internal-redirect"
 
 export type ProfileDefaults = { birthDate: string; sex: "male" | "female" | null; maxHr: number | null; heightCm: number | null; timeZone: string | null; timeFormat?: "24" | "12" | null }
 
@@ -46,12 +47,15 @@ function Field({ id, label, hint, error, optional, children }: { id: string; lab
 export function ProfileForm({
   defaults,
   onboarding = false,
+  next = "/",
   onSaved,
   footer,
 }: {
   defaults: ProfileDefaults
   /** First run: only what nothing else can supply (birth date, sex). Height and max HR wait for Settings. */
   onboarding?: boolean
+  /** Internal page to open after the first profile is saved. */
+  next?: string
   onSaved?: () => void
   footer: (pending: boolean) => React.ReactNode
 }) {
@@ -70,7 +74,10 @@ export function ProfileForm({
 
   return (
     <form action={action} className="flex flex-col gap-6" noValidate>
-      {onboarding && <input type="hidden" name="onboarding" value="1" />}
+      {onboarding && <>
+        <input type="hidden" name="onboarding" value="1" />
+        <input type="hidden" name="next" value={safeInternalPath(next)} />
+      </>}
       <Field id="birthDate" label="Birth date" hint="For heart rate zones, sleep need and Pulse Age." error={f?.birthDate}>
         <BirthDatePicker id="birthDate" name="birthDate" defaultValue={defaults.birthDate} invalid={!!f?.birthDate} describedBy={described("birthDate")["aria-describedby"]} />
       </Field>

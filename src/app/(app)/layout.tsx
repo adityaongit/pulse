@@ -1,6 +1,7 @@
 import { Suspense } from "react"
 import { connection } from "next/server"
 import { redirect } from "next/navigation"
+import { headers } from "next/headers"
 import { currentUser } from "@/server/auth"
 import { AppShell } from "@/components/shells/AppShell"
 import { FEATURES } from "@/lib/features"
@@ -13,6 +14,7 @@ import { getDb } from "@/server/db"
 import { ctxOf } from "@/server/queries/common"
 import { getShellStatus } from "@/server/queries/settings"
 import { requestSync } from "@/server/worker"
+import { safeInternalPath } from "@/lib/internal-redirect"
 
 // Drops Next's generated manifest link (no crossorigin outside Vercel previews), leaving the root
 // layout's own <link crossorigin="use-credentials"> as the only one.
@@ -22,16 +24,17 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   // Request time only: the status, "today" and the config must never be frozen into a prerender
   // (and getConfig() throws at build time without an .env).
   await connection()
+  const returnTo = safeInternalPath((await headers()).get("x-pulse-return-to"))
   // The proxy only checks that a session cookie exists; this checks the session itself.
   const user = await currentUser()
-  if (!user) redirect("/login")
+  if (!user) redirect(`/login?next=${encodeURIComponent(returnTo)}`)
   const db = getDb()
   // Scores need age, sex and time zone: a new account fills in its profile first.
   const ctx = await ctxOf(db, user.userId).catch((e: Error) => {
     if (e.message === "profile_missing") return null
     throw e
   })
-  if (!ctx) redirect("/onboarding")
+  if (!ctx) redirect(`/onboarding?next=${encodeURIComponent(returnTo)}`)
   // Fire and forget: the worker throttles itself; the page renders from what is already stored.
   requestSync({ userId: user.userId })
   const [status, avatar, coach, logging] = await Promise.all([
