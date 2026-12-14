@@ -1,6 +1,7 @@
 import { connection } from "next/server"
 import { cn } from "@/lib/utils"
 import { DAY, formatDay, formatValue } from "@/lib/format"
+import type { Vo2Source } from "@/core/algorithms/cooper"
 import { userCtx } from "@/server/queries/common"
 import { getFitness } from "@/server/queries/health"
 import type { FitnessVM } from "@/server/queries/types"
@@ -13,6 +14,7 @@ import { EmptyState } from "@/components/shells/EmptyState"
 import { SectionShell } from "@/components/shells/SectionShell"
 import { categoryTone, categoryWord, ordinal } from "../format"
 import { LoadChart } from "./LoadChart"
+import { SourceToggle } from "./SourceToggle"
 
 export const metadata = { title: "Fitness" }
 
@@ -26,8 +28,12 @@ const INFO = {
   title: "About Fitness",
   body: (
     <p>
-      VO2 max is the most oxygen your body can use during hard exercise. Pulse ranks it against people of your age and sex from the FRIEND registry.
-      Training load compares your last 7 days of strain with your last 28 (the acute to chronic ratio); 0.8 to 1.3 is the usual sweet spot.
+      Pulse shows Fitbit’s own VO2 max by default. Choose Cooper to estimate it from your fastest run in the last 90
+      days: the run’s average pace is projected to 12 minutes, then{" "}
+      <span className="font-numeric">(distance − 504.9) / 44.73</span>. Runs under 10 minutes are left out, and
+      without a qualifying run Pulse says so instead of falling back. Either source is ranked against people of your
+      age and sex from the FRIEND registry. Pulse Age always uses Fitbit’s value. Training load compares your last 7
+      days of strain with your last 28 (the acute to chronic ratio); 0.8 to 1.3 is the usual sweet spot.
     </p>
   ),
 }
@@ -40,9 +46,19 @@ const STATUS: Record<NonNullable<FitnessVM["trainingLoad"]["value"]>["status"], 
 }
 const CATEGORIES = ["Poor", "Fair", "Good", "Excellent", "Superior"]
 
-function Hero({ vo2 }: { vo2: FitnessVM["vo2"] }) {
+function Hero({ vo2, source }: { vo2: FitnessVM["vo2"]; source: Vo2Source }) {
   const v = vo2.value
-  if (!v) return <EmptyState body="No VO2 max yet. Fitbit estimates it from runs and resting heart rate." />
+  const empty =
+    source === "cooper"
+      ? "No qualifying run in the last 90 days. Record a run of at least 10 minutes, or switch to Fitbit."
+      : "No VO2 max yet. Fitbit estimates it from runs and resting heart rate."
+  if (!v) return <EmptyState body={empty} />
+  const caption =
+    v.source === "cooper" && v.basis
+      ? `Cooper 1968 estimate from your fastest run: ${formatValue("decimal1", v.basis.distanceM / 1000)} km on ${formatDay(v.sourceDay, DAY.monthDay)}`
+      : v.source === "run"
+        ? `From a run on ${formatDay(v.sourceDay, DAY.monthDay)}`
+        : "Daily estimate from Fitbit"
   return (
     <div className="flex flex-col items-center gap-2 py-4 text-center">
       <ValueUnit value={formatValue("decimal1", v.value)} unit="ml/kg/min" className="font-numeric text-[64px] leading-none font-bold tracking-[-0.01em] md:text-[72px]" />
@@ -50,7 +66,7 @@ function Hero({ vo2 }: { vo2: FitnessVM["vo2"] }) {
         <span className={LABEL}>VO2 max</span>
         <span className={cn(LABEL, categoryTone(v.category))}>{categoryWord(v.category)}</span>
       </p>
-      <p className={CAPTION}>{v.source === "run" ? `From a run on ${formatDay(v.sourceDay, DAY.monthDay)}` : "Daily estimate from Fitbit"}</p>
+      <p className={CAPTION}>{caption}</p>
       {vo2.provisional && <MetricTags extra={["estimate"]} />}
     </div>
   )
@@ -67,7 +83,12 @@ export default async function FitnessPage() {
     <DetailShell
       title="Fitness"
       info={INFO}
-      hero={<Hero vo2={vm.vo2} />}
+      hero={
+        <div className="flex flex-col gap-6">
+          <Hero vo2={vm.vo2} source={vm.vo2Source} />
+          <SourceToggle source={vm.vo2Source} />
+        </div>
+      }
       summary={
         v && (
           <SectionShell variant="card" title="Percentile">

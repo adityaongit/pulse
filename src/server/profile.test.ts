@@ -12,11 +12,19 @@ describe("profile", () => {
     expect(await getProfile(await freshDb(), USER)).toBeNull();
   });
 
+  it("keeps the VO2 max source across a profile save that omits it", async () => {
+    const db = await freshDb();
+    await saveProfile(db, USER, { ...input, vo2MaxSource: "cooper" });
+    expect((await getProfile(db, USER))!.vo2MaxSource).toBe("cooper");
+    await saveProfile(db, USER, { ...input, heightCm: 170 });
+    expect((await getProfile(db, USER))!.vo2MaxSource).toBe("cooper");
+  });
+
   it("estimates max HR from age (Tanaka) unless measured", async () => {
     const db = await freshDb();
     await saveProfile(db, USER, input);
     // Age 36 on 2026-10-02: 208 - 0.7 * 36 = 182.8
-    expect(await getProfile(db, USER, "2026-10-02")).toEqual({ birthDate: "1990-06-15", sex: "female", maxHr: 183, maxHrSource: "estimated", heightCm: 165, timeZone: "Asia/Kolkata", timeFormat: "24" });
+    expect(await getProfile(db, USER, "2026-10-02")).toEqual({ birthDate: "1990-06-15", sex: "female", maxHr: 183, maxHrSource: "estimated", heightCm: 165, timeZone: "Asia/Kolkata", timeFormat: "24", vo2MaxSource: "fitbit" });
     // Birthday not reached yet, age 35: 183.5
     expect((await getProfile(db, USER, "2026-06-14"))!.maxHr).toBe(184);
     await saveProfile(db, USER, { ...input, maxHr: 190 });

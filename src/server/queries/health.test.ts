@@ -1,10 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "../db";
-import { dailyMetrics, dailyValues, healthRecords } from "../db/schema";
+import { dailyMetrics, dailyValues, exercises, healthRecords } from "../db/schema";
 import { SEED_DAYS } from "../sources/seed/scenario";
-import { copyDb, ctxFor, dayAt, seeded, USER } from "../testing";
-import { getHealthspan, getMonitor } from "./health";
+import { copyDb, ctxFor, dayAt, PROFILE, seeded, USER } from "../testing";
+import { getFitness, getHealthHub, getHealthspan, getMonitor } from "./health";
 
 let db: Db;
 beforeAll(async () => {
@@ -62,6 +62,64 @@ describe("getMonitor measurements", () => {
     expect(m[3].average).toBeNull();
     const before = (await getMonitor(dayAt(160), ctxFor(db2))).measurements[2];
     expect(before.metric).toMatchObject({ value: null, reason: "no_data" });
+  });
+});
+
+describe("getFitness Cooper 1968 estimate", () => {
+  it("is opt-in, shared by the Fitness page and hub, and never falls back to Fitbit", async () => {
+    const db2 = await copyDb(db);
+    await db2.delete(exercises);
+    const run = (id: string, day: string, distanceM: number, minutes: number, type = "RUNNING") => ({
+      userId: USER,
+      id,
+      day,
+      startTs: 1,
+      endTs: 1 + minutes * 60,
+      type,
+      name: id,
+      calories: null,
+      distanceM,
+      source: "test",
+    });
+    await db2.insert(exercises).values([
+      run("5k", dayAt(170), 5000, 30),
+      run("3k", dayAt(160), 3000, 15), // fastest: 2400 m in 12 minutes
+      run("sprint", dayAt(165), 2000, 5), // too short to project
+      run("old", dayAt(50), 4000, 15), // outside the 90-day lookback
+      run("walk", dayAt(155), 2000, 20, "WALKING"),
+    ]);
+
+    // Fitbit is the default: the runs do not change the value.
+    const fitbit = await getFitness(ctxFor(db2));
+    expect(fitbit.vo2Source).toBe("fitbit");
+    expect(fitbit.vo2.value?.source).not.toBe("cooper");
+
+    const cooperCtx = { ...ctxFor(db2), profile: { ...PROFILE, vo2MaxSource: "cooper" as const } };
+    const vm = await getFitness(cooperCtx);
+    expect(vm.vo2Source).toBe("cooper");
+    expect(vm.vo2.value).toMatchObject({ source: "cooper", sourceDay: dayAt(160), basis: { distanceM: 3000, minutes: 15 } });
+    expect(vm.vo2.value!.value).toBeCloseTo((2400 - 504.9) / 44.73, 10);
+    expect(vm.vo2.provisional).toBe(true);
+    expect(vm.trend.points.find((p) => p.day === dayAt(160))).toMatchObject({ provisional: true });
+    expect(vm.trend.points.find((p) => p.day === dayAt(160))!.value).toBeCloseTo(vm.vo2.value!.value, 10);
+
+    // The hub shows the same estimate, labelled Estimate.
+    const hub = await getHealthHub(cooperCtx);
+    expect(hub.vo2Source).toBe("cooper");
+    expect(hub.fitness.value?.vo2max).toBeCloseTo(vm.vo2.value!.value, 10);
+    expect(hub.fitness.provisional).toBe(true);
+
+    // The coach asks for Fitbit explicitly, whatever the profile says.
+    const coach = await getHealthHub(cooperCtx, { vo2Source: "fitbit" });
+    expect(coach.vo2Source).toBe("fitbit");
+    expect(coach.fitness.value?.vo2max).toBeCloseTo(fitbit.vo2.value!.value, 10);
+
+    // No qualifying run: an empty Cooper value, not Fitbit history.
+    await db2.delete(exercises);
+    const empty = await getFitness(cooperCtx);
+    expect(empty.vo2.value).toBeNull();
+    expect(empty.vo2.reason).toBe("no_data");
+    expect(fitbit.vo2.value).not.toBeNull();
   });
 });
 

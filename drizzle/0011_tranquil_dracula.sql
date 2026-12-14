@@ -1,0 +1,1 @@
+ALTER TABLE "profile" ADD COLUMN "vo2_max_source" text DEFAULT 'fitbit' NOT NULL;

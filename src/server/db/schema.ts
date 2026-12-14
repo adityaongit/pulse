@@ -466,6 +466,8 @@ export const profile = pgTable("profile", {
   timeZone: text("time_zone").notNull(),
   /** How clock times are shown. Display only: a change does not recompute scores. */
   timeFormat: text("time_format", { enum: ["24", "12"] }).notNull().default("24"),
+  /** Which VO2 max the Fitness page and Health hub show. Display only; Pulse Age always uses Fitbit's value. */
+  vo2MaxSource: text("vo2_max_source", { enum: ["fitbit", "cooper"] }).notNull().default("fitbit"),
   updatedAt: ts("updated_at").notNull(),
 });
 

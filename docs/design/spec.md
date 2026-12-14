@@ -1882,7 +1882,7 @@ Four cards, each a SectionShell `card` whose whole surface links to the detail s
 | Healthspan → `/health/healthspan` | left: `29.9` (stat value tile role) + "Pulse Age" (stat-label); delta line "2.3 years younger" (`text-optimal`, body-strong); right: "Pace of Aging" (stat-label) over `0.8x` (`font-numeric text-xl font-bold`) | caption "Updated weekly" | under 20 days: value with "Provisional" tag; no data: "Healthspan needs 20 days of data." |
 | Health Monitor → `/health/monitor` | five vital icons in a row (`Wind`, `Droplet`, `Heart`, `Activity`, `Thermometer`), each over a 20 px status square (`bg-optimal/15 text-optimal` `Check`, or `bg-warning/15 text-warning` `TriangleAlert`) with stat-label abbreviations "Resp", "SpO2", "RHR", "HRV", "Temp"; footer inset row "5/5 metrics within range" with a `Check` chip | as left | no readings: icons with `--`, "No readings from last night" |
 | Stress Monitor → `/health/stress` | left: "Today's high stress" (stat-label) over `0:24` (stat value tile) + " hrs"; status chip "▼ vs. typical Thu" (neutral/optimal/warning by direction); right: StressChart `spark` | n/a | "No still minutes yet today" |
-| Fitness → `/health/fitness` | `48.2` + " ml/kg/min" (stat value tile + unit); category word "Excellent" (stat-label, `text-optimal` for Excellent and Superior, `text-foreground` for Good, `text-warning` for Fair and Poor); caption "78th percentile for your age"; right: "Training load" over ACWR `1.12` + status chip | n/a | no VO2 max: "No VO2 max yet. Fitbit estimates it from runs and resting heart rate." |
+| Fitness → `/health/fitness` | `48.2` + " ml/kg/min" (stat value tile + unit); category word "Excellent" (stat-label, `text-optimal` for Excellent and Superior, `text-foreground` for Good, `text-warning` for Fair and Poor); caption "78th percentile for your age"; "Estimate" tag when the source is Cooper; right: "Training load" over ACWR `1.12` + status chip | n/a | Fitbit: "No VO2 max yet. Fitbit estimates it from runs and resting heart rate." Cooper: "No qualifying run in the last 90 days. Record a run of at least 10 minutes." |
 
 Below the grid, a caption (centred, muted): "Estimates for personal insight, not medical advice."
 
@@ -2201,20 +2201,21 @@ On laptop, with no summary slot, DetailShell puts the insight in the hero's righ
 
 ### 7.10 Fitness `/health/fitness`
 
-Shell: `DetailShell title="Fitness" info={About Fitness}` (latest values; no date switcher). Derived screen (no the reference app equivalent; built from [healthspan] and [trend-view-line]).
+Shell: `DetailShell title="Fitness" info={About Fitness}` (latest values; no date switcher). Derived screen (no the reference app equivalent; built from [healthspan] and [trend-view-line]). The Health hub's Fitness card follows the same VO2 max source setting; Pulse Age and Healthspan keep Fitbit's value.
 
 **v2 deltas**: shell only (DetailHeader with title, card material, InfoDialog). Derived screen, unchanged.
 
 | Slot | Component | Copy | Empty / reason |
 |---|---|---|---|
-| hero | value block: `48.2` (dial-hero role) + " ml/kg/min" (stat unit) + "VO2 max" (dial-label) + category word (dial-label, coloured as §7.6); caption "From a run on Sep 21" or "Daily estimate from Fitbit" | n/a | "No VO2 max yet. Fitbit estimates it from runs and resting heart rate." |
+| source | segmented control "VO2 max source": "Fitbit" (default) / "Cooper estimate", in the hero under the value; caption explains the selected source | Fitbit: "Fitbit’s own value, from runs or resting heart rate." Cooper: "Estimated from your fastest run in the last 90 days. Runs under 10 minutes are left out." | n/a |
+| hero | value block: `48.2` (dial-hero role) + " ml/kg/min" (stat unit) + "VO2 max" (dial-label) + category word (dial-label, coloured as §7.6); caption "Cooper 1968 estimate from your fastest run: 5.2 km on Sep 21", "From a run on Sep 21", or "Daily estimate from Fitbit"; "Estimate" tag on a Cooper value | n/a | Fitbit: "No VO2 max yet. Fitbit estimates it from runs and resting heart rate." Cooper: "No qualifying run in the last 90 days. Record a run of at least 10 minutes, or switch to Fitbit." |
 | summary | Card "Percentile" + TickScale `marker` 0-100 with end labels "0", "50", "100", category bands as tick colours (Poor < 20 `bg-warning/50`, Fair 20-39 `bg-warning/30`, Good 40-59 `bg-foreground-secondary/40`, Excellent 60-79 `bg-optimal/40`, Superior ≥ 80 `bg-optimal/70`) and category labels under the scale in five equal columns (caption) | caption "78th percentile for men 30-39 (FRIEND registry)." | n/a |
 | insight | none | | |
 | primary | SectionShell `card` "VO2 max trend" + TrendChart (line, default `6m`) | n/a | TrendChart empty |
 | secondary 1 | SectionShell `card` "Training load" + ACWR value (`font-numeric text-4xl font-bold`) + status chip + TickScale `marker` 0.5-2.0 with bands (0.8-1.3 optimal, > 1.5 warning) + body | status copy: < 0.8 "Detraining: your recent load is well below your usual. Fitness slowly drops if this lasts.", 0.8-1.3 "Optimal: your recent load matches what you are used to.", 1.3-1.5 "Pushing: load is rising faster than usual. Watch your Recovery.", > 1.5 "High risk: load jumped well above your usual. Injury and illness risk rise." | under 28 days: "Training load needs 28 days of strain." |
 | secondary 2 | SectionShell `card` "Fitness, fatigue and form" + `LineChart` 90 days: `Line` CTL "Fitness" `--chart-1`, `Line` ATL "Fatigue" `--chart-4`, `Bar` TSB "Form" `--chart-2` (negative bars `--warning` via `Cell`), `ReferenceLine y={0}`, `ChartLegend` with `ChartLegendContent` | caption "Fitness is your 42-day load, fatigue your 7-day load, form the difference." | same as above |
 
-Info sheet "About Fitness": "VO2 max is the most oxygen your body can use during hard exercise. Pulse ranks it against people of your age and sex from the FRIEND registry. Training load compares your last 7 days of strain with your last 28 (the acute to chronic ratio); 0.8 to 1.3 is the usual sweet spot."
+Info sheet "About Fitness": "Pulse shows Fitbit’s own VO2 max by default. Choose Cooper to estimate it from your fastest run in the last 90 days: the run’s average pace is projected to 12 minutes, then (distance − 504.9) / 44.73. Runs under 10 minutes are left out, and without a qualifying run Pulse says so instead of falling back. Either source is ranked against people of your age and sex from the FRIEND registry. Pulse Age always uses Fitbit’s value. Training load compares your last 7 days of strain with your last 28 (the acute to chronic ratio); 0.8 to 1.3 is the usual sweet spot."
 
 Phone, 390:
 
@@ -2224,6 +2225,9 @@ Phone, 390:
 │              48.2 ml/kg/min                │
 │           VO2 MAX   EXCELLENT              │
 │           From a run on Sep 21             │
+│ ┌ [FITBIT] [COOPER ESTIMATE] ────────────┐ │
+│ │ Fitbit’s own value, from runs or …     │ │
+│ └────────────────────────────────────────┘ │
 │ ┌ PERCENTILE ────────────────────────────┐ │
 │ │ (warn)(warn)(grey)(opt)(opt)  78       │ │
 │ │||||||||||||||||||||||||||||█|█|||||||| │ │
