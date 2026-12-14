@@ -1,5 +1,5 @@
 // Health hub and its four detail screens (spec §7.6–7.10).
-import { bestCooperRun, cooperLookbackStart, type CooperRun } from "@/core/algorithms/cooper";
+import { bestCooperRun, cooperLookbackStart, type CooperRun, type Vo2Source } from "@/core/algorithms/cooper";
 import { fitnessLevel } from "@/core/algorithms/fitnessLevel";
 import { factorCopy } from "@/core/algorithms/healthspanFactor";
 import { trendHref } from "@/lib/url";
@@ -68,14 +68,15 @@ const lastStored = async (ctx: QueryCtx, today: string) => {
 // ── Hub ─────────────────────────────────────────────────────────────────────
 
 /** Health hub `/health`: today's values (spec §7.6). */
-export async function getHealthHub(ctx: QueryCtx): Promise<HealthHubVM> {
+export async function getHealthHub(ctx: QueryCtx, opts: { vo2Source?: Vo2Source } = {}): Promise<HealthHubVM> {
   const today = todayOf(ctx);
   const rows = await loadDays(ctx, addDays(today, -35), today);
   const row = rows.get(today);
+  const vo2Source = opts.vo2Source ?? ctx.profile.vo2MaxSource;
   const [hsVm, monitor, fit, stressSeries, heartRate] = await Promise.all([
     getHealthspan(today, ctx),
     getMonitor(today, ctx, rows),
-    getFitness(ctx, { cooper: true }),
+    getFitness(ctx, { vo2Source }),
     loadSeries(ctx, today, "stress"),
     latestHr(ctx),
   ]);
@@ -89,6 +90,7 @@ export async function getHealthHub(ctx: QueryCtx): Promise<HealthHubVM> {
   const tl = fit.trainingLoad.value;
   return {
     day: today,
+    vo2Source,
     healthspan: hs.value ? ok({ pulseAge: hs.value.pulseAge, deltaYears: hs.value.deltaYears, pace: hs.value.pace, paceDelta: prevPace == null ? null : hs.value.pace - prevPace }, hs.provisional) : none(hs.reason ?? "no_data", hs.nightsLeft),
     monitor: monitor.count.value
       ? ok({ vitals: monitor.vitals.map((v) => ({ key: v.key, short: v.short, status: v.status })), inRange: monitor.count.value.inRange, total: 5 })
@@ -106,7 +108,7 @@ export async function getHealthHub(ctx: QueryCtx): Promise<HealthHubVM> {
           )
         : none(row?.s1?.hrCount ? "no_data" : "band_not_worn"),
     fitness: fit.vo2.value
-      ? ok({ vo2max: fit.vo2.value.value, category: fit.vo2.value.category, percentile: fit.vo2.value.percentile, acwr: tl?.acwr ?? null, acwrTone: tl?.tone ?? null })
+      ? ok({ vo2max: fit.vo2.value.value, category: fit.vo2.value.category, percentile: fit.vo2.value.percentile, acwr: tl?.acwr ?? null, acwrTone: tl?.tone ?? null }, fit.vo2.provisional)
       : none("no_data"),
     heartRate,
   };
@@ -534,16 +536,17 @@ const cooperRunsOf = (exs: ExerciseRow[]): CooperRun[] =>
     .map((e) => ({ day: e.day, distanceM: e.distanceM, minutes: (e.endTs - e.startTs) / 60 }));
 
 /**
- * Fitness `/health/fitness`: latest values (spec §7.10). `cooper` replaces the VO2max value and trend with the
- * Cooper 1968 estimate from runs. The Health hub and Fitness page set it, so they share one value. Healthspan
- * (Pulse Age) never does, so it keeps Fitbit's own value.
+ * Fitness `/health/fitness`: latest values (spec §7.10). The profile's source picks Fitbit's own value or the Cooper
+ * 1968 estimate from runs; the Health hub and Fitness page share it. No qualifying run means no value, never a silent
+ * fallback to Fitbit. Pulse Age never reads this function, so it keeps Fitbit's value.
  */
-export async function getFitness(ctx: QueryCtx, opts: { cooper?: boolean } = {}): Promise<FitnessVM> {
+export async function getFitness(ctx: QueryCtx, opts: { vo2Source?: Vo2Source } = {}): Promise<FitnessVM> {
   const today = todayOf(ctx);
   const last = await lastStored(ctx, today);
+  const vo2Source = opts.vo2Source ?? ctx.profile.vo2MaxSource;
   const [rows, exs] = await Promise.all([
     loadDays(ctx, addDays(last, -181), last),
-    opts.cooper ? exercisesBetween(ctx, addDays(last, -270), last) : Promise.resolve([] as ExerciseRow[]),
+    vo2Source === "cooper" ? exercisesBetween(ctx, addDays(last, -270), last) : Promise.resolve([] as ExerciseRow[]),
   ]);
   const row = rows.get(last);
   const f = row?.fitness;
@@ -551,29 +554,32 @@ export async function getFitness(ctx: QueryCtx, opts: { cooper?: boolean } = {})
     const lo = Math.min(70, Math.max(20, Math.floor(age / 10) * 10));
     return `${lo}-${lo + 9}`;
   };
-  const cooperRuns = opts.cooper ? cooperRunsOf(exs) : [];
-  const cooper = opts.cooper ? bestCooperRun(cooperRuns, addDays(last, -89), last) : null;
-  const vo2: FitnessVM["vo2"] = cooper
-    ? (() => {
-        const age = fractionalYears(ctx.profile.birthDate, cooper.day);
-        const level = fitnessLevel(cooper.vo2max, age, ctx.profile.sex);
-        return ok(
-          {
-            value: cooper.vo2max,
-            source: "cooper",
-            sourceDay: cooper.day,
-            percentile: level.percentile,
-            category: level.category,
-            ageBand: decade(age),
-            sex: ctx.profile.sex,
-            basis: { distanceM: cooper.distanceM, minutes: cooper.minutes },
-          },
-          true,
-        );
-      })()
-    : f && f.reason === null
-      ? ok({ value: f.vo2max, source: f.source, sourceDay: f.sourceDay, percentile: f.percentile, category: f.category, ageBand: decade(f.age), sex: ctx.profile.sex }, f.source === "daily")
-      : none("no_data");
+  const cooperRuns = vo2Source === "cooper" ? cooperRunsOf(exs) : [];
+  const cooper = vo2Source === "cooper" ? bestCooperRun(cooperRuns, addDays(last, -89), last) : null;
+  const vo2: FitnessVM["vo2"] =
+    vo2Source === "cooper"
+      ? cooper
+        ? (() => {
+            const age = fractionalYears(ctx.profile.birthDate, cooper.day);
+            const level = fitnessLevel(cooper.vo2max, age, ctx.profile.sex);
+            return ok(
+              {
+                value: cooper.vo2max,
+                source: "cooper",
+                sourceDay: cooper.day,
+                percentile: level.percentile,
+                category: level.category,
+                ageBand: decade(age),
+                sex: ctx.profile.sex,
+                basis: { distanceM: cooper.distanceM, minutes: cooper.minutes },
+              },
+              true,
+            );
+          })()
+        : none("no_data")
+      : f && f.reason === null
+        ? ok({ value: f.vo2max, source: f.source, sourceDay: f.sourceDay, percentile: f.percentile, category: f.category, ageBand: decade(f.age), sex: ctx.profile.sex }, f.source === "daily")
+        : none("no_data");
   const tl = row?.trainingLoad;
   const effortDays = [...rows.values()].filter((r) => r.s1?.effort != null).length;
   const trainingLoad: Metric<NonNullable<FitnessVM["trainingLoad"]["value"]>> =
@@ -584,8 +590,9 @@ export async function getFitness(ctx: QueryCtx, opts: { cooper?: boolean } = {})
     return { day: d, ctl: t?.ctl ?? null, atl: t?.atl ?? null, tsb: t?.tsb ?? null };
   });
   return {
+    vo2Source,
     vo2,
-    trend: cooper
+    trend: vo2Source === "cooper"
       ? {
           points: Array.from({ length: 182 }, (_, k) => {
             const day = addDays(last, k - 181);

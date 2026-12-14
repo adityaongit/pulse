@@ -9,7 +9,7 @@ import { userCtx } from "@/server/queries/common"
 import { getHealthHub } from "@/server/queries/health"
 import type { HealthHubVM, VitalKey } from "@/server/queries/types"
 import { StressChart } from "@/components/charts/StressChart"
-import { CAPTION, CARD_BUTTON, LABEL, StatusChip, Tag, ValueUnit } from "@/components/metrics/primitives"
+import { CAPTION, CARD_BUTTON, LABEL, MetricTags, StatusChip, Tag, ValueUnit } from "@/components/metrics/primitives"
 import { TickScale } from "@/components/metrics/TickScale"
 import { AgeOrb } from "@/components/metrics/AgeOrb"
 import { MetricState } from "@/components/shells/MetricState"
@@ -216,12 +216,16 @@ function Stress({ m }: { m: HealthHubVM["stress"] }) {
   )
 }
 
-function Fitness({ m }: { m: HealthHubVM["fitness"] }) {
+function Fitness({ m, source }: { m: HealthHubVM["fitness"]; source: HealthHubVM["vo2Source"] }) {
+  const empty =
+    source === "cooper"
+      ? "No qualifying run in the last 90 days. Record a run of at least 10 minutes."
+      : "No VO2 max yet. Fitbit estimates it from runs and resting heart rate."
   return (
     <MetricState
       metric={m}
       skeleton={skeleton}
-      renderReason={() => <p className={EMPTY}>No VO2 max yet. Record a run of at least 10 minutes, or connect Fitbit for its daily estimate.</p>}
+      renderReason={() => <p className={EMPTY}>{empty}</p>}
     >
       {(v) => (
         <div className="flex items-start justify-between gap-4">
@@ -229,6 +233,7 @@ function Fitness({ m }: { m: HealthHubVM["fitness"] }) {
             <ValueUnit value={formatValue("decimal1", v.vo2max)} unit="ml/kg/min" className={cn(TILE, "block")} />
             <p className={cn(LABEL, categoryTone(v.category))}>{categoryWord(v.category)}</p>
             <p className={CAPTION}>{ordinal(v.percentile)} percentile for your age</p>
+            {m.provisional && <MetricTags extra={["estimate"]} />}
           </div>
           {v.acwr !== null && v.acwrTone && (
             <div className="flex shrink-0 flex-col items-end gap-1">
@@ -273,7 +278,7 @@ export default async function HealthPage() {
           <Monitor m={vm.monitor} />
         </SectionShell>
         <SectionShell variant="card" level={2} title="Fitness" href="/health/fitness">
-          <Fitness m={vm.fitness} />
+          <Fitness m={vm.fitness} source={vm.vo2Source} />
         </SectionShell>
         <SectionShell variant="card" level={2} title="Heart rate" href="/health/heart-rate">
           <HeartRate hr={vm.heartRate} />

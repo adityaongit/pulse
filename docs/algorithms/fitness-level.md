@@ -25,11 +25,11 @@ Fitness level places a VO2max value among people of the same sex and age decade,
 
 | Input | Unit | Notes |
 |---|---|---|
-| `vo2max` | mL O₂·kg⁻¹·min⁻¹ | Healthspan's source rule: the latest `run-vo2-max` within 90 days, otherwise the latest `daily-vo2-max`. The Fitness page and Health hub instead feed the Cooper 1968 estimate from runs (`cooper.md`). |
+| `vo2max` | mL O₂·kg⁻¹·min⁻¹ | Healthspan's source rule: the latest `run-vo2-max` within 90 days, otherwise the latest `daily-vo2-max`. The Fitness page and Health hub feed Fitbit's value by default, or the Cooper 1968 estimate when that source is selected (`cooper.md`). |
 | `age` | years | Fractional is fine. |
 | `sex` | `"male"` or `"female"` | FRIEND publishes only these two. |
 
-FRIEND is **measured** VO2max from treadmill CPX tests, with RER ≥ 1.0. Fitbit's values are estimates, from runs or from resting HR, and the Cooper estimate is derived from ordinary runs, so the percentile is an estimate against a lab standard.
+FRIEND is **measured** VO2max from treadmill CPX tests, with RER ≥ 1.0. Fitbit's values are estimates, from runs or from resting HR, and the opt-in Cooper estimate is derived from ordinary runs, so the percentile is an estimate against a lab standard.
 
 ## Table
 

@@ -1,6 +1,6 @@
 # Cooper 1968 VO2max estimate
 
-Code: `src/core/algorithms/cooper.ts`. Tests: `cooper.test.ts`. Used by the Fitness page only.
+Code: `src/core/algorithms/cooper.ts`. Tests: `cooper.test.ts`. The Fitness page's opt-in VO2max source.
 
 Pulse estimates VO2max from running pace with Kenneth Cooper's 1968 12-minute field test:
 
@@ -20,7 +20,9 @@ Pulse has no 12-minute test field. It uses the fastest run that qualifies:
 4. Pick the highest resulting VO2max in the last 90 days. A tie goes to the newer run.
 5. Round only for display. The percentile and category come from the same FRIEND table as `fitness-level.md`.
 
-The Fitness hero, percentile, trend and the Health hub's Fitness card use this estimate, so the two screens agree. Healthspan (Pulse Age) keeps Fitbit's own `run-vo2-max` / `daily-vo2-max` value.
+## Choosing the source
+
+Fitbit's own VO2max is the default. The Fitness page's source toggle (stored as `profile.vo2_max_source`) can switch to Cooper; the Health hub's Fitness card follows the same setting. The Fitness hero, percentile, caption and trend all use the selected source, and the chart does not mix them. With no qualifying run, the Cooper source shows an empty state; it does not fall back to Fitbit history. Healthspan (Pulse Age) and the coach keep Fitbit's `run-vo2-max` / `daily-vo2-max` whatever the setting says.
 
 ## Constants
 

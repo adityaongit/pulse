@@ -1,5 +1,6 @@
 import type { JournalSection } from "@/lib/behaviors";
 import type { BehaviorChip } from "@/core/algorithms/behaviorChips";
+import type { Vo2Source } from "@/core/algorithms/cooper";
 // View models returned by server/queries, one per screen (spec §7). Shapes mirror the U12 kit props
 // (src/lib/reasons.ts Metric, ZoneBars' ZoneRow, DriverList's DriverItem…), importing only types from the kit.
 // Conventions: instants are epoch **milliseconds** (as the kit's charts and cards take them), days are
@@ -315,6 +316,8 @@ export type Vital = {
 
 export type HealthHubVM = {
   day: string;
+  /** Which VO2 max source the Fitness card shows; the Fitness page's toggle sets it. */
+  vo2Source: Vo2Source;
   /** `paceDelta`: this week's Pace of Aging minus last week's; null without both. */
   healthspan: Metric<{ pulseAge: number; deltaYears: number; pace: number; paceDelta: number | null }>;
   monitor: Metric<{ vitals: { key: VitalKey; short: string; status: Vital["status"] }[]; inRange: number; total: number }>;
@@ -435,6 +438,8 @@ export type StressVM = {
 };
 
 export type FitnessVM = {
+  /** Which VO2 max source is shown: the profile setting, or an explicit override (the coach keeps Fitbit). */
+  vo2Source: Vo2Source;
   vo2: Metric<{
     value: number;
     source: "run" | "daily" | "cooper";

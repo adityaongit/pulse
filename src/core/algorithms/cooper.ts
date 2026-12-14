@@ -2,6 +2,9 @@
 // projecting the distance it would cover in 12 minutes. Fitness shows this estimate; Healthspan still scores
 // Fitbit's own VO2max values.
 
+/** Which VO2 max the Fitness page and Health hub show. Display only; Pulse Age always uses Fitbit's value. */
+export type Vo2Source = "fitbit" | "cooper";
+
 export type CooperRun = { day: string; distanceM: number | null; minutes: number };
 
 export type CooperBest = { day: string; distanceM: number; minutes: number; vo2max: number };

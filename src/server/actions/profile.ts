@@ -2,8 +2,10 @@
 // Onboarding and Settings › Profile (U19). One action for both: onboarding sends `onboarding=1` and moves on to Home.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
 import { currentUser, SIGNED_OUT } from "../auth";
 import { getDb } from "../db";
+import { profile } from "../db/schema";
 import { ProfileInput, saveProfile } from "../profile";
 import { requestSync } from "../worker";
 
@@ -36,4 +38,21 @@ export async function saveProfileAction(_: ProfileFormState, form: FormData): Pr
   revalidatePath("/", "layout");
   if (form.get("onboarding") === "1") redirect("/");
   return { ok: true };
+}
+
+/**
+ * Fitness › source toggle. Display only: no scoring input changes, so no recompute. Pulse Age reads Fitbit's value
+ * whatever this says.
+ */
+export async function setVo2SourceAction(form: FormData): Promise<void> {
+  const user = await currentUser();
+  if (!user) throw new Error("signed_out");
+  const source = form.get("source");
+  if (source !== "fitbit" && source !== "cooper") return;
+  await getDb()
+    .update(profile)
+    .set({ vo2MaxSource: source, updatedAt: Math.floor(Date.now() / 1000) })
+    .where(eq(profile.userId, user.userId));
+  revalidatePath("/health/fitness");
+  revalidatePath("/health");
 }

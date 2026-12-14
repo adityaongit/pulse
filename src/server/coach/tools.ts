@@ -179,7 +179,7 @@ export function coachTools(ctx: QueryCtx, t: Texts = defaultTexts) {
       execute: async ({ day }) => {
         const d = await dayOf(ctx, day);
         const dated = { ...ctx, now: Math.min(ctx.now, dayStartOf(ctx, addDays(d, 1)) - 1) };
-        const [mon, hub, fit] = await Promise.all([getMonitor(d, dated), getHealthHub(dated), getFitness(dated)]);
+        const [mon, hub, fit] = await Promise.all([getMonitor(d, dated), getHealthHub(dated, { vo2Source: "fitbit" }), getFitness(dated, { vo2Source: "fitbit" })]);
         return {
           day: d, asOf: hub.day,
           trainingLoad: fit.trainingLoad,
