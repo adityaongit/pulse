@@ -221,7 +221,7 @@ function Fitness({ m }: { m: HealthHubVM["fitness"] }) {
     <MetricState
       metric={m}
       skeleton={skeleton}
-      renderReason={() => <p className={EMPTY}>No VO2 max yet. Fitbit estimates it from runs and resting heart rate.</p>}
+      renderReason={() => <p className={EMPTY}>No VO2 max yet. Record a run of at least 10 minutes, or connect Fitbit for its daily estimate.</p>}
     >
       {(v) => (
         <div className="flex items-start justify-between gap-4">

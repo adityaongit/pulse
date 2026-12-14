@@ -75,7 +75,7 @@ export async function getHealthHub(ctx: QueryCtx): Promise<HealthHubVM> {
   const [hsVm, monitor, fit, stressSeries, heartRate] = await Promise.all([
     getHealthspan(today, ctx),
     getMonitor(today, ctx, rows),
-    getFitness(ctx),
+    getFitness(ctx, { cooper: true }),
     loadSeries(ctx, today, "stress"),
     latestHr(ctx),
   ]);
@@ -535,7 +535,8 @@ const cooperRunsOf = (exs: ExerciseRow[]): CooperRun[] =>
 
 /**
  * Fitness `/health/fitness`: latest values (spec §7.10). `cooper` replaces the VO2max value and trend with the
- * Cooper 1968 estimate from runs. The Health hub and the coach call it without that, so they keep Fitbit's value.
+ * Cooper 1968 estimate from runs. The Health hub and Fitness page set it, so they share one value. Healthspan
+ * (Pulse Age) never does, so it keeps Fitbit's own value.
  */
 export async function getFitness(ctx: QueryCtx, opts: { cooper?: boolean } = {}): Promise<FitnessVM> {
   const today = todayOf(ctx);

@@ -1882,7 +1882,7 @@ Four cards, each a SectionShell `card` whose whole surface links to the detail s
 | Healthspan → `/health/healthspan` | left: `29.9` (stat value tile role) + "Pulse Age" (stat-label); delta line "2.3 years younger" (`text-optimal`, body-strong); right: "Pace of Aging" (stat-label) over `0.8x` (`font-numeric text-xl font-bold`) | caption "Updated weekly" | under 20 days: value with "Provisional" tag; no data: "Healthspan needs 20 days of data." |
 | Health Monitor → `/health/monitor` | five vital icons in a row (`Wind`, `Droplet`, `Heart`, `Activity`, `Thermometer`), each over a 20 px status square (`bg-optimal/15 text-optimal` `Check`, or `bg-warning/15 text-warning` `TriangleAlert`) with stat-label abbreviations "Resp", "SpO2", "RHR", "HRV", "Temp"; footer inset row "5/5 metrics within range" with a `Check` chip | as left | no readings: icons with `--`, "No readings from last night" |
 | Stress Monitor → `/health/stress` | left: "Today's high stress" (stat-label) over `0:24` (stat value tile) + " hrs"; status chip "▼ vs. typical Thu" (neutral/optimal/warning by direction); right: StressChart `spark` | n/a | "No still minutes yet today" |
-| Fitness → `/health/fitness` | `48.2` + " ml/kg/min" (stat value tile + unit); category word "Excellent" (stat-label, `text-optimal` for Excellent and Superior, `text-foreground` for Good, `text-warning` for Fair and Poor); caption "78th percentile for your age"; right: "Training load" over ACWR `1.12` + status chip | n/a | no VO2 max: "No VO2 max yet. Fitbit estimates it from runs and resting heart rate." |
+| Fitness → `/health/fitness` | `48.2` + " ml/kg/min" (stat value tile + unit); category word "Excellent" (stat-label, `text-optimal` for Excellent and Superior, `text-foreground` for Good, `text-warning` for Fair and Poor); caption "78th percentile for your age"; right: "Training load" over ACWR `1.12` + status chip | n/a | no VO2 max: "No VO2 max yet. Record a run of at least 10 minutes, or connect Fitbit for its daily estimate." |
 
 Below the grid, a caption (centred, muted): "Estimates for personal insight, not medical advice."
 
@@ -2201,7 +2201,7 @@ On laptop, with no summary slot, DetailShell puts the insight in the hero's righ
 
 ### 7.10 Fitness `/health/fitness`
 
-Shell: `DetailShell title="Fitness" info={About Fitness}` (latest values; no date switcher). Derived screen (no the reference app equivalent; built from [healthspan] and [trend-view-line]).
+Shell: `DetailShell title="Fitness" info={About Fitness}` (latest values; no date switcher). Derived screen (no the reference app equivalent; built from [healthspan] and [trend-view-line]). The Health hub's Fitness card shows the same VO2 max estimate (`cooper.md`); Pulse Age and Healthspan keep Fitbit's value.
 
 **v2 deltas**: shell only (DetailHeader with title, card material, InfoDialog). Derived screen, unchanged.
 

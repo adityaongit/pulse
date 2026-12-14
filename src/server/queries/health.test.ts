@@ -4,7 +4,7 @@ import type { Db } from "../db";
 import { dailyMetrics, dailyValues, exercises, healthRecords } from "../db/schema";
 import { SEED_DAYS } from "../sources/seed/scenario";
 import { copyDb, ctxFor, dayAt, seeded, USER } from "../testing";
-import { getFitness, getHealthspan, getMonitor } from "./health";
+import { getFitness, getHealthHub, getHealthspan, getMonitor } from "./health";
 
 let db: Db;
 beforeAll(async () => {
@@ -66,7 +66,7 @@ describe("getMonitor measurements", () => {
 });
 
 describe("getFitness Cooper 1968 estimate", () => {
-  it("uses the fastest qualifying run in 90 days, but only for the Fitness page", async () => {
+  it("uses the fastest qualifying run in 90 days on the Fitness page and hub", async () => {
     const db2 = await copyDb(db);
     await db2.delete(exercises);
     const run = (id: string, day: string, distanceM: number, minutes: number, type = "RUNNING") => ({
@@ -96,7 +96,12 @@ describe("getFitness Cooper 1968 estimate", () => {
     expect(vm.trend.points.find((p) => p.day === dayAt(160))).toMatchObject({ provisional: true });
     expect(vm.trend.points.find((p) => p.day === dayAt(160))!.value).toBeCloseTo(vm.vo2.value!.value, 10);
 
-    // The hub and coach call getFitness without Cooper: Fitbit's value stays.
+    // The hub card shows the same estimate, so it isn't empty when Fitbit has no value.
+    const hub = await getHealthHub(ctxFor(db2));
+    expect(hub.fitness.value?.vo2max).toBeCloseTo(vm.vo2.value!.value, 10);
+    expect(hub.fitness.provisional).toBe(false);
+
+    // Coach/Healthspan call getFitness without the option: Fitbit's value stays.
     expect((await getFitness(ctxFor(db2))).vo2.value?.source).not.toBe("cooper");
   });
 });

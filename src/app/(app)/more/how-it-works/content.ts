@@ -444,14 +444,14 @@ export const SCORE_DOCS: ScoreDoc[] = [
       {
         title: "What goes in",
         rows: [
-          { term: "VO2 max", detail: "Your latest run value from the last 90\u00a0days; otherwise Fitbit’s latest daily estimate, marked Provisional." },
+          { term: "VO2 max", detail: "Cooper’s 1968 12-minute equation from your fastest run in the last 90\u00a0days. Its average pace is projected to 12\u00a0minutes; runs under 10\u00a0minutes are left out. Without one, Fitbit’s latest daily estimate." },
           { term: "Age and sex", detail: "From your profile." },
         ],
       },
       {
         title: "How it is weighted",
         paragraphs: [
-          "Pulse places your VO2 max in the FRIEND reference table (Kaminsky 2015): lab treadmill tests from 7,783 adults without heart disease, by sex and age decade. It reads between the published percentiles and keeps the result between the 5th and the 95th. Under 20 uses the 20-29 row; 80 and over uses 70-79. A man of 35 at 45.0\u00a0ml/kg/min sits just under the 60th percentile: Good.",
+          "Pulse estimates VO2 max from running pace with Cooper’s 1968 12-minute field test: (distance covered in 12 minutes − 504.9) ÷ 44.73. Each qualifying run’s average speed is projected to 12 minutes, and the fastest result in 90 days wins. Then Pulse places that estimate in the FRIEND reference table (Kaminsky 2015): lab treadmill tests from 7,783 adults without heart disease, by sex and age decade. It reads between the published percentiles and keeps the result between the 5th and the 95th. Under 20 uses the 20-29 row; 80 and over uses 70-79.",
         ],
       },
       {
@@ -467,16 +467,15 @@ export const SCORE_DOCS: ScoreDoc[] = [
       {
         title: "A worked example",
         paragraphs: [
-          "Take a woman of 52 whose Fitbit reports a VO2 max of 30 ml/kg/min from a recent run. Pulse picks the FRIEND treadmill row for women aged 50 to 59. That row reads 27.6 at the 75th percentile and 32.0 at the 90th.",
-          "Her 30 sits between those two columns. Pulse reads linearly between them: it is 2.4 above the 75th-percentile value, out of a 4.4 gap, and the gap spans 15 percentile points. So the percentile is 75 plus 15 times 2.4 divided by 4.4, which is 83.2. Pulse shows it as the 83rd percentile.",
-          "The bands are cut at the 20th, 40th, 60th and 80th percentiles, so 83.2 lands in Superior. Running Pulse's fitness level function on 30, age 52 and female returns exactly that.",
-          "For comparison, a man of 35 with a VO2 max of 45 sits between the 50th and 75th columns of his row (42.4 and 49.2). That gives 59.6, just under the 60 cut-off, so he is Good rather than Excellent. The same VO2 max is a different percentile at a different age or sex, which is the point of the table. A value below the 5th-percentile column is shown as 5 and one above the 95th as 95, because the table does not resolve the tails.",
+          "Take a man of 35 whose fastest run in the last 90\u00a0days covered 5\u00a0km in 24\u00a0minutes. Projected to 12\u00a0minutes, that is 2,500\u00a0m. Cooper’s equation gives (2500 − 504.9) ÷ 44.73 = 44.6\u00a0ml/kg/min.",
+          "His FRIEND row, men aged 30 to 39, reads 42.4 at the 50th percentile and 49.2 at the 75th. His 44.6 is 2.2 above the 50th-percentile value, out of a 6.8 gap, and the gap spans 25 percentile points. So the percentile is 50 plus 25 times 2.2 divided by 6.8, which is 58.1. Pulse shows the 58th percentile, Good.",
+          "The bands are cut at the 20th, 40th, 60th and 80th percentiles, so 58.1 lands in Good, just under Excellent. The same estimate is a different percentile for another age or sex: 44.6 for a woman of 52 is above her row’s 95th-percentile column (35.9), so she shows as the 95th and Superior. A value below the 5th-percentile column is shown as 5 and one above the 95th as 95, because the table does not resolve the tails.",
         ],
       },
       {
         title: "Limits",
         paragraphs: [
-          "Fitbit’s VO2 max is an estimate, while the table is lab-measured, so treat the percentile as approximate. The 2015 table runs 1.5-4.6\u00a0ml/kg/min higher than its 2022 update, so you may place a little low. The same table’s 75th percentile is the VO2 max reference in Pulse Age.",
+          "Cooper’s equation comes from a maximal 12-minute run test. An ordinary run is not maximal, so the estimate usually reads low, and Pulse labels it an estimate. The FRIEND table is lab-measured, so the percentile is approximate in both directions. The 2015 table runs 1.5-4.6\u00a0ml/kg/min higher than its 2022 update, so you may place a little low. Pulse Age still uses Fitbit’s own VO2 max for its reference.",
         ],
       },
     ],

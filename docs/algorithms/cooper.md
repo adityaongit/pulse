@@ -20,7 +20,7 @@ Pulse has no 12-minute test field. It uses the fastest run that qualifies:
 4. Pick the highest resulting VO2max in the last 90 days. A tie goes to the newer run.
 5. Round only for display. The percentile and category come from the same FRIEND table as `fitness-level.md`.
 
-The Fitness hero, percentile and trend use this estimate. The Health hub, Pulse Age and the coach keep Fitbit's own `run-vo2-max` / `daily-vo2-max` value: Cooper replaces only the Fitness page.
+The Fitness hero, percentile, trend and the Health hub's Fitness card use this estimate, so the two screens agree. Healthspan (Pulse Age) keeps Fitbit's own `run-vo2-max` / `daily-vo2-max` value.
 
 ## Constants
 
