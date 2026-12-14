@@ -435,7 +435,17 @@ export type StressVM = {
 };
 
 export type FitnessVM = {
-  vo2: Metric<{ value: number; source: "run" | "daily"; sourceDay: string; percentile: number; category: string; ageBand: string; sex: "male" | "female" }>;
+  vo2: Metric<{
+    value: number;
+    source: "run" | "daily" | "cooper";
+    sourceDay: string;
+    percentile: number;
+    category: string;
+    ageBand: string;
+    sex: "male" | "female";
+    /** The run behind a Cooper estimate: its distance and duration, projected to 12 minutes. */
+    basis?: { distanceM: number; minutes: number };
+  }>;
   trend: Trend;
   trainingLoad: Metric<{ acwr: number; status: "detraining" | "optimal" | "pushing" | "high_risk"; tone: ChipTone }>;
   /** 90 days of CTL ("Fitness"), ATL ("Fatigue") and TSB ("Form"). */

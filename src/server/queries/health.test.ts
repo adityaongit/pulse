@@ -1,10 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "../db";
-import { dailyMetrics, dailyValues, healthRecords } from "../db/schema";
+import { dailyMetrics, dailyValues, exercises, healthRecords } from "../db/schema";
 import { SEED_DAYS } from "../sources/seed/scenario";
 import { copyDb, ctxFor, dayAt, seeded, USER } from "../testing";
-import { getHealthspan, getMonitor } from "./health";
+import { getFitness, getHealthspan, getMonitor } from "./health";
 
 let db: Db;
 beforeAll(async () => {
@@ -62,6 +62,42 @@ describe("getMonitor measurements", () => {
     expect(m[3].average).toBeNull();
     const before = (await getMonitor(dayAt(160), ctxFor(db2))).measurements[2];
     expect(before.metric).toMatchObject({ value: null, reason: "no_data" });
+  });
+});
+
+describe("getFitness Cooper 1968 estimate", () => {
+  it("uses the fastest qualifying run in 90 days, but only for the Fitness page", async () => {
+    const db2 = await copyDb(db);
+    await db2.delete(exercises);
+    const run = (id: string, day: string, distanceM: number, minutes: number, type = "RUNNING") => ({
+      userId: USER,
+      id,
+      day,
+      startTs: 1,
+      endTs: 1 + minutes * 60,
+      type,
+      name: id,
+      calories: null,
+      distanceM,
+      source: "test",
+    });
+    await db2.insert(exercises).values([
+      run("5k", dayAt(170), 5000, 30),
+      run("3k", dayAt(160), 3000, 15), // fastest: 2400 m in 12 minutes
+      run("sprint", dayAt(165), 2000, 5), // too short to project
+      run("old", dayAt(50), 4000, 15), // outside the 90-day lookback
+      run("walk", dayAt(155), 2000, 20, "WALKING"),
+    ]);
+
+    const vm = await getFitness(ctxFor(db2), { cooper: true });
+    expect(vm.vo2.value).toMatchObject({ source: "cooper", sourceDay: dayAt(160), basis: { distanceM: 3000, minutes: 15 } });
+    expect(vm.vo2.value!.value).toBeCloseTo((2400 - 504.9) / 44.73, 10);
+    expect(vm.vo2.provisional).toBe(true);
+    expect(vm.trend.points.find((p) => p.day === dayAt(160))).toMatchObject({ provisional: true });
+    expect(vm.trend.points.find((p) => p.day === dayAt(160))!.value).toBeCloseTo(vm.vo2.value!.value, 10);
+
+    // The hub and coach call getFitness without Cooper: Fitbit's value stays.
+    expect((await getFitness(ctxFor(db2))).vo2.value?.source).not.toBe("cooper");
   });
 });
 

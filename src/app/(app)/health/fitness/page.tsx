@@ -26,8 +26,11 @@ const INFO = {
   title: "About Fitness",
   body: (
     <p>
-      VO2 max is the most oxygen your body can use during hard exercise. Pulse ranks it against people of your age and sex from the FRIEND registry.
-      Training load compares your last 7 days of strain with your last 28 (the acute to chronic ratio); 0.8 to 1.3 is the usual sweet spot.
+      Pulse estimates VO2 max from your fastest run in the last 90 days with Cooper’s 1968 12-minute equation: the run’s
+      average pace is projected to 12 minutes, then <span className="font-numeric">(distance − 504.9) / 44.73</span>.
+      Runs under 10 minutes are left out. Pulse ranks the result against people of your age and sex from the FRIEND
+      registry. Training load compares your last 7 days of strain with your last 28 (the acute to chronic ratio); 0.8
+      to 1.3 is the usual sweet spot.
     </p>
   ),
 }
@@ -42,7 +45,13 @@ const CATEGORIES = ["Poor", "Fair", "Good", "Excellent", "Superior"]
 
 function Hero({ vo2 }: { vo2: FitnessVM["vo2"] }) {
   const v = vo2.value
-  if (!v) return <EmptyState body="No VO2 max yet. Fitbit estimates it from runs and resting heart rate." />
+  if (!v) return <EmptyState body="No VO2 max yet. Record a run of at least 10 minutes, or connect Fitbit for its daily estimate." />
+  const caption =
+    v.source === "cooper" && v.basis
+      ? `Cooper 1968 estimate from your fastest run: ${formatValue("decimal1", v.basis.distanceM / 1000)} km on ${formatDay(v.sourceDay, DAY.monthDay)}`
+      : v.source === "run"
+        ? `From a run on ${formatDay(v.sourceDay, DAY.monthDay)}`
+        : "Daily estimate from Fitbit"
   return (
     <div className="flex flex-col items-center gap-2 py-4 text-center">
       <ValueUnit value={formatValue("decimal1", v.value)} unit="ml/kg/min" className="font-numeric text-[64px] leading-none font-bold tracking-[-0.01em] md:text-[72px]" />
@@ -50,7 +59,7 @@ function Hero({ vo2 }: { vo2: FitnessVM["vo2"] }) {
         <span className={LABEL}>VO2 max</span>
         <span className={cn(LABEL, categoryTone(v.category))}>{categoryWord(v.category)}</span>
       </p>
-      <p className={CAPTION}>{v.source === "run" ? `From a run on ${formatDay(v.sourceDay, DAY.monthDay)}` : "Daily estimate from Fitbit"}</p>
+      <p className={CAPTION}>{caption}</p>
       {vo2.provisional && <MetricTags extra={["estimate"]} />}
     </div>
   )
@@ -59,7 +68,7 @@ function Hero({ vo2 }: { vo2: FitnessVM["vo2"] }) {
 /** Fitness `/health/fitness` (spec §7.10): latest values, no date switcher. */
 export default async function FitnessPage() {
   await connection()
-  const vm = await getFitness(await userCtx())
+  const vm = await getFitness(await userCtx(), { cooper: true })
   const v = vm.vo2.value
   const tl = vm.trainingLoad.value
 

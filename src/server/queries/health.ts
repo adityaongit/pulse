@@ -1,4 +1,6 @@
 // Health hub and its four detail screens (spec §7.6–7.10).
+import { bestCooperRun, cooperLookbackStart, type CooperRun } from "@/core/algorithms/cooper";
+import { fitnessLevel } from "@/core/algorithms/fitnessLevel";
 import { factorCopy } from "@/core/algorithms/healthspanFactor";
 import { trendHref } from "@/lib/url";
 import type { TrendViewKey } from "./trendView";
@@ -34,6 +36,8 @@ import {
   trendPoints,
   stressChartOf,
   exercisesBetween,
+  activityKind,
+  type ExerciseRow,
 } from "./common";
 import type {
   ChipTone,
@@ -523,19 +527,50 @@ export const acwrStatus = (acwr: number) => {
   return { status: ACWR_STATUS[tone], tone };
 };
 
-/** Fitness `/health/fitness`: latest values (spec §7.10). */
-export async function getFitness(ctx: QueryCtx): Promise<FitnessVM> {
+/** A Cooper estimate uses runs only: the 12-minute equation is a running field test. */
+const cooperRunsOf = (exs: ExerciseRow[]): CooperRun[] =>
+  exs
+    .filter((e) => activityKind(e.type) === "run" && e.distanceM != null && e.distanceM > 0)
+    .map((e) => ({ day: e.day, distanceM: e.distanceM, minutes: (e.endTs - e.startTs) / 60 }));
+
+/**
+ * Fitness `/health/fitness`: latest values (spec §7.10). `cooper` replaces the VO2max value and trend with the
+ * Cooper 1968 estimate from runs. The Health hub and the coach call it without that, so they keep Fitbit's value.
+ */
+export async function getFitness(ctx: QueryCtx, opts: { cooper?: boolean } = {}): Promise<FitnessVM> {
   const today = todayOf(ctx);
   const last = await lastStored(ctx, today);
-  const rows = await loadDays(ctx, addDays(last, -181), last);
+  const [rows, exs] = await Promise.all([
+    loadDays(ctx, addDays(last, -181), last),
+    opts.cooper ? exercisesBetween(ctx, addDays(last, -270), last) : Promise.resolve([] as ExerciseRow[]),
+  ]);
   const row = rows.get(last);
   const f = row?.fitness;
   const decade = (age: number) => {
     const lo = Math.min(70, Math.max(20, Math.floor(age / 10) * 10));
     return `${lo}-${lo + 9}`;
   };
-  const vo2: FitnessVM["vo2"] =
-    f && f.reason === null
+  const cooperRuns = opts.cooper ? cooperRunsOf(exs) : [];
+  const cooper = opts.cooper ? bestCooperRun(cooperRuns, addDays(last, -89), last) : null;
+  const vo2: FitnessVM["vo2"] = cooper
+    ? (() => {
+        const age = fractionalYears(ctx.profile.birthDate, cooper.day);
+        const level = fitnessLevel(cooper.vo2max, age, ctx.profile.sex);
+        return ok(
+          {
+            value: cooper.vo2max,
+            source: "cooper",
+            sourceDay: cooper.day,
+            percentile: level.percentile,
+            category: level.category,
+            ageBand: decade(age),
+            sex: ctx.profile.sex,
+            basis: { distanceM: cooper.distanceM, minutes: cooper.minutes },
+          },
+          true,
+        );
+      })()
+    : f && f.reason === null
       ? ok({ value: f.vo2max, source: f.source, sourceDay: f.sourceDay, percentile: f.percentile, category: f.category, ageBand: decade(f.age), sex: ctx.profile.sex }, f.source === "daily")
       : none("no_data");
   const tl = row?.trainingLoad;
@@ -549,9 +584,17 @@ export async function getFitness(ctx: QueryCtx): Promise<FitnessVM> {
   });
   return {
     vo2,
-    trend: {
-      points: trendPoints(rows, last, (r) => r.metrics?.vo2maxRun ?? r.metrics?.vo2maxDaily),
-    },
+    trend: cooper
+      ? {
+          points: Array.from({ length: 182 }, (_, k) => {
+            const day = addDays(last, k - 181);
+            const best = bestCooperRun(cooperRuns, cooperLookbackStart(day), day);
+            return { day, value: best?.vo2max ?? null, ...(best && { provisional: true }) };
+          }),
+        }
+      : {
+          points: trendPoints(rows, last, (r) => r.metrics?.vo2maxRun ?? r.metrics?.vo2maxDaily),
+        },
     trainingLoad,
     load,
     loadReason: load.some((p) => p.ctl != null) ? null : { reason: "calibrating", nightsLeft: Math.max(1, standardConfig.minimumDays - (tl?.contiguousDays ?? 0)) },
