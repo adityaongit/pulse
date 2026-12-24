@@ -289,8 +289,11 @@ test("a backup downloads and restores", async ({ page }) => {
 
 test("search finds a screen by another name, from the keyboard", async ({ page }) => {
   await page.goto("/");
-  await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
-  await expect(page).toHaveURL(/\/search/);
+  // As in journey 2: a key pressed before hydration does nothing, so press until Search opens.
+  await expect(async () => {
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
+    await expect(page).toHaveURL(/\/search/, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await page.getByRole("searchbox").fill("body battery");
   await page.getByRole("link", { name: "Energy Bank" }).click();
   await expect(page).toHaveURL(/\/health\/energy/);
