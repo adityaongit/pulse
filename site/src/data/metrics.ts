@@ -59,7 +59,7 @@ const recoveryScale: Scale = {
 
 // Papers and projects cited more than once.
 const S = {
-  noop: { label: "noop: the open-source analytics engine Pulse's recovery, strain and sleep scoring is ported from", url: "https://github.com/ryanbr/noop" },
+  noop: { label: "noop: the open-source analytics engine Pulse's scoring began from", url: "https://github.com/ryanbr/noop" },
   plews2013: {
     label: "Plews DJ, et al. Training adaptation and heart rate variability in elite endurance athletes. Sports Med 2013;43:773-81",
     url: "https://doi.org/10.1007/s40279-013-0071-8",

@@ -178,7 +178,7 @@ export const COMPARISONS: Comparison[] = [
       {
         h: "The numbers are not interchangeable",
         p: [
-          "Pulse uses familiar scales so the numbers read naturally, but its method is its own, ported from the open-source noop project and published. A 70% Recovery in Pulse and a 70% Recovery from another product come from different sensors and different maths. Compare yourself with yourself.",
+          "Pulse uses familiar scales so the numbers read naturally, but its method is its own, first built on the open-source noop project and published. A 70% Recovery in Pulse and a 70% Recovery from another product come from different sensors and different maths. Compare yourself with yourself.",
         ],
       },
     ],
@@ -212,7 +212,7 @@ export const COMPARISONS: Comparison[] = [
           head: ["Project", "Works with", "What it gives you", "License"],
           rows: [
             ["Pulse", "Fitbit Air (Google Health API)", "Recovery, Strain, sleep scores, Pulse Age, Stress, Energy Bank, journal insights", "PolyForm Noncommercial 1.0.0"],
-            ['<a href="https://github.com/ryanbr/noop">noop</a>', "A subscription brand's recovery straps (see its README)", "An offline companion app with recovery, strain and sleep scoring; Pulse's scoring is ported from it", "PolyForm Noncommercial 1.0.0"],
+            ['<a href="https://github.com/ryanbr/noop">noop</a>', "A subscription brand's recovery straps (see its README)", "An offline companion app with recovery, strain and sleep scoring; Pulse's scoring began as a port of it", "PolyForm Noncommercial 1.0.0"],
             ['<a href="https://github.com/bardesss/haelan">Hælan</a>', "Google Health", "A self-hosted mirror of your Google Health data, with a dashboard and tools", "AGPL-3.0"],
             ['<a href="https://github.com/arpanghosh8453/fitbit-grafana">fitbit-grafana</a>', "Fitbit / Google Health", "Raw metrics in InfluxDB and Grafana charts", "BSD-4-Clause"],
           ],

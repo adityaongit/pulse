@@ -47,7 +47,7 @@ const tiles: Tile[] = [
   { area: "sts", name: "Stress Monitor", line: "Your stress through the day, on a 0 to 100 scale.", shot: "phone-stress", crop: [84, 440], tone: "103 174 230" },
   { area: "jrn", name: "Journal", line: "Log water, food, weight and mood, synced both ways with Google Health, answer the questions you pick from fifty behaviours, and see what moves tomorrow’s Recovery.", shot: "phone-journal", crop: [44, 560], tone: "0 241 159" },
   { area: "hrt", name: "Health Monitor", line: "Last night’s vitals against your normal range, with ECG readings and irregular rhythm notifications below.", shot: "phone-health-monitor", crop: [40, 440], tone: "255 90 106" },
-  { area: "trd", name: "Trends", line: "Any metric by week, month, six months or year.", shot: "phone-trends", crop: [192, 420], tone: "0 147 231" },
+  { area: "trd", name: "Trends", line: "Any metric over any stretch of your history, beside a second one, with your records.", shot: "phone-trends", crop: [192, 420], tone: "0 147 231" },
   { area: "rep", name: "Reports", line: "A weekly and monthly read of how it went.", shot: "phone-reports", crop: [132, 560], tone: "123 161 187" },
 ]
 
@@ -61,14 +61,19 @@ const extras: { icon: string; label: string }[] = [
   { icon: "trending-up", label: "Fitness level" },
   { icon: "bell", label: "Push notifications" },
   { icon: "wifi-off", label: "Works offline" },
-  { icon: "download", label: "Export everything" },
-  { icon: "utensils", label: "Food and water log" },
+  { icon: "download", label: "Backup, restore and export" },
+  { icon: "utensils", label: "Nutrition targets" },
+  { icon: "target", label: "Goals and a weekly plan" },
+  { icon: "timer", label: "Workout recording" },
+  { icon: "wind", label: "Guided breathing" },
+  { icon: "search", label: "Search everything" },
+  { icon: "plug", label: "ChatGPT and your agents, over MCP" },
 ]
 
 const coach = [
   { icon: "lock-keyhole", t: "Your key, your provider", d: "Anthropic, OpenAI, Gemini, Vercel AI Gateway, OpenRouter, or a model on your own server. The key is encrypted and never reaches the browser." },
   { icon: "eye", t: "Logs only when you tap", d: "It looks up sleep, workouts, trends and habits, with evidence cards that link back to your data. Ask it to log water or a meal and it shows the entry first; nothing is saved until you tap Log." },
-  { icon: "sparkles", t: "Advice for your day", d: "Suggestions adapt to your Recovery, sleep, HRV and accumulated strain, and each workout gets a one-line take. Older turns are summarized so longer chats keep their context." },
+  { icon: "sparkles", t: "Advice for your day", d: "Suggestions adapt to your Recovery, sleep, HRV and accumulated strain, and each workout, night and nap gets a one-line take. It remembers what you tell it about yourself, on a list you can edit or switch off. Older turns are summarized so longer chats keep their context." },
   { icon: "toggle-left", t: "Off until you turn it on", d: "Admins choose who gets the coach. Without it, the same button opens the evening check-in." },
 ]
 
@@ -77,11 +82,11 @@ const story: { shot: Shot; name: string; icon: string; text: string }[] = [
     shot: "laptop-dashboard-editor",
     name: "My Dashboard",
     icon: "layout-dashboard",
-    text: "Pick the metrics on Home, from Recovery and sleep consistency to weekly heart-rate zones and lean body mass, and drag them into the order you want.",
+    text: "Pick the metrics on Home, from Recovery and sleep consistency to weekly heart-rate zones and lean body mass, and drag them into the order you want. The rest of Home can be reordered or hidden too.",
   },
   { shot: "laptop-health", name: "Health", icon: "heart-pulse", text: "Stress, Pulse Age and its pace, the Health Monitor, fitness and heart rate on one screen, so a change in one is easy to check against the rest." },
   { shot: "laptop-health-monitor", name: "Health Monitor", icon: "activity", text: "Last night’s five vitals against your normal range, with ECG readings and body measurements beside them." },
-  { shot: "laptop-trends", name: "Trends", icon: "chart-column", text: "Any metric by week, month, six months or year, with the averages to compare against." },
+  { shot: "laptop-trends", name: "Trends", icon: "chart-column", text: "Any metric by week, month, six months or year, with the averages to compare against and your personal records. Explore opens it over your whole history." },
 ]
 
 const flow = [
@@ -398,7 +403,7 @@ const schema = [softwareApp(Astro.site!, description), faqPage(faq)]
       <div class="credits">
         <h3>Credits</h3>
         <p>
-          Recovery, strain and sleep scoring is ported from <a href="https://github.com/ryanbr/noop">noop</a>. <a href="https://github.com/bardesss/haelan">Hælan</a>’s
+          Pulse’s scoring began as a port of <a href="https://github.com/ryanbr/noop">noop</a>, whose baselines, illness signal and heart-rate zones it still uses. <a href="https://github.com/bardesss/haelan">Hælan</a>’s
           notes on the Google Health API saved a lot of trial and error.
         </p>
         <h3>Weighing it up?</h3>
