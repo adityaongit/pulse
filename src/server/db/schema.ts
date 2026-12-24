@@ -495,6 +495,21 @@ export const profile = pgTable("profile", {
   updatedAt: ts("updated_at").notNull(),
 });
 
+/**
+ * A person's own choices that change no score: the weekly plan, goals, nutrition targets, what Home shows, coach memories.
+ * One row per key (src/server/prefs.ts); a missing row means the defaults.
+ */
+export const userPrefs = pgTable(
+  "user_prefs",
+  {
+    userId: userId(),
+    key: text("key").notNull(),
+    data: jsonb("data").notNull(),
+    updatedAt: ts("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
 /** A photo uploaded in Settings; it wins over the Google one. */
 export const avatars = pgTable("avatars", {
   userId: userId().primaryKey(),
