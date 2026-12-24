@@ -1,6 +1,7 @@
 // The admin panel's data: who is an admin, the sign-up mode, the accounts on this server, and sign-up invites.
 // Admins are the ADMIN_EMAILS accounts (the owners, set in the environment) plus any account an admin promotes
 // (`user.role`). An invite is a one-time link; only its token's SHA-256 is stored.
+import { revokeAgents } from "./mcp/tokens";
 import { createHash, randomBytes } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { and, asc, count, desc, eq, gt, isNotNull, isNull, max, sql } from "drizzle-orm";
@@ -153,8 +154,9 @@ export async function setRole(db: Db, userId: number, role: "user" | "admin"): P
   await db.update(user).set({ role }).where(eq(user.id, userId));
 }
 
-/** Signs an account out on every device (its sessions are deleted). Returns how many there were. */
+/** Signs an account out on every device and disconnects its agents. Returns how many sessions there were. */
 export async function signOutEverywhere(db: Db, userId: number): Promise<number> {
+  await revokeAgents(db, userId);
   return (await db.delete(session).where(eq(session.userId, userId)).returning({ id: session.id })).length;
 }
 
@@ -173,6 +175,7 @@ export async function resetPassword(db: Db, userId: number): Promise<string> {
       .returning({ id: account.id });
     if (!updated.length) await tx.insert(account).values({ accountId: String(userId), providerId: "credential", userId, password: hash, updatedAt: new Date() });
     await tx.delete(session).where(eq(session.userId, userId));
+    await revokeAgents(tx, userId);
   });
   return temp;
 }

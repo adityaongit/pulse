@@ -2,6 +2,7 @@
 // and an email (with an admin's invite link while sign-up is invite-only), then sign in with the username or the email.
 // Pages, Server Actions and route handlers each look the session up themselves: the proxy only checks that a session
 // cookie exists.
+import { revokeAgents } from "./mcp/tokens";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
@@ -58,6 +59,12 @@ function createAuth(db: Db) {
         if (!DEMO_LOCKED.has(ctx.path)) return;
         if ((await getSessionFromCtx(ctx))?.user.email === DEMO_EMAIL)
           throw new APIError("FORBIDDEN", { message: "The demo account can't be changed.", code: "DEMO_LOCKED" });
+      }),
+      // A new password also disconnects agents (MCP), as it ends the other sessions: whoever knew the old one may hold a token.
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/change-password" || ctx.context.returned instanceof Error) return;
+        const id = Number((ctx.context.newSession ?? ctx.context.session)?.user.id);
+        if (id) await revokeAgents(db, id);
       }),
     },
     databaseHooks: {
