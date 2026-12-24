@@ -73,6 +73,20 @@ export function costSentence(e: ActivityCostEntry, vm: Pick<ActivityCostVM, "bas
 export const costNote = (vm: Pick<ActivityCostVM, "baseline" | "baselineKind">) =>
   `${vm.baseline === null ? "" : `Measured against ${AGAINST[vm.baselineKind]} (${Math.round(vm.baseline)}%). `}Averages over your history, not proof of cause.`;
 
+/** The coach's digest (get_activities): each kind's change in Recovery points and its bounce-back, or why it isn't measured. */
+export function costDigest(vm: ActivityCostVM) {
+  return {
+    unit: "Recovery points (%)",
+    baseline: vm.baseline === null ? null : Math.round(vm.baseline),
+    baselineIs: vm.baselineKind === "rest" ? "average Recovery after rest days" : "average Recovery on all days",
+    kinds: vm.items.map((e) =>
+      e.reason === null
+        ? { activity: e.name, workoutsMeasured: e.sessions, nextMorningChange: Math.round(e.change), daysToBaseline: e.daysToBaseline, confidence: e.confidence, summary: costSentence(e, vm), reason: null }
+        : { activity: e.name, workoutsMeasured: e.sessions, needed: vm.minSessions, reason: e.reason },
+    ),
+  };
+}
+
 const DETECTED_LABEL: Record<DetectedKind, string> = { walk: "Walking", run: "Running", cardio: "Other cardio" };
 
 /** A stored detected window as the screens show it. */

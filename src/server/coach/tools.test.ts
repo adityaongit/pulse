@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { addUser, ctxFor, freshDb, seeded, USER } from "../testing";
 import type { Db } from "../db";
 import { dailyMetrics, dailyScores, loggedEntries } from "../db/schema";
-import { coachTools, sleepDigest, trendDigest } from "./tools";
+import { coachTools, dayDigest, logDigest, sleepDigest, trendDigest } from "./tools";
 import { coachSuggestions } from "./suggestions";
 
 let db: Db;
@@ -89,6 +89,44 @@ it("get_log reads this user's meals, moods and symptoms, and no one else's", asy
   expect(out.days[1].food[0]).toMatchObject({ name: "Poha", meal: "BREAKFAST", kcal: 320, at: "08:10" });
   expect(out.days[0].moods[0]).toMatchObject({ moods: ["CALM"], valence: "PLEASANT", at: "21:00" });
   expect(out.days[1].symptoms).toEqual([{ at: "09:05", symptoms: ["HEADACHE"] }]);
+});
+
+it("get_day and get_log carry a female profile's cycle; a male profile never gets it, even when rows exist", async () => {
+  const logDb = await freshDb();
+  const her = await addUser(logDb);
+  const at = (iso: string) => Date.parse(iso) / 1000;
+  for (const userId of [USER, her])
+    await logDb.insert(loggedEntries).values([
+      { userId, id: "period", type: "menstrual-period", ts: at("2026-09-29T00:00:00+05:30"), day: "2026-09-29", data: { start: "2026-09-29", end: "2026-10-02", flow: "LIGHT" }, createdAt: 0 },
+      { userId, id: "test", type: "ovulation-test", ts: at("2026-10-02T07:00:00+05:30"), day: "2026-10-02", data: { result: "NEGATIVE" }, createdAt: 0 },
+      { userId, id: "sym", type: "symptoms", ts: at("2026-10-02T09:00:00+05:30"), day: "2026-10-02", data: { symptoms: ["CRAMPS", "HEADACHE"] }, createdAt: 0 },
+      { userId, id: "meal", type: "nutrition-log", ts: at("2026-10-02T08:10:00+05:30"), day: "2026-10-02", data: { name: "Poha", meal: "BREAKFAST", kcal: 320, protein: 8, carbs: 58, fat: 7 }, createdAt: 1 },
+    ]);
+  const hers = ctxFor(logDb, undefined, her);
+  hers.profile = { ...hers.profile, sex: "female" };
+  const day = await dayDigest(hers, "2026-10-02");
+  expect(day.logs).toEqual({ moods: [], symptoms: ["CRAMPS", "HEADACHE"], period: { start: "2026-09-29", end: "2026-10-02", flow: "LIGHT" }, ovulationTests: ["NEGATIVE"] });
+  expect(day.nutrition).toMatchObject({ kcal: { value: 320, unit: "kcal", provisional: true }, protein: { value: 8, unit: "g" } });
+  expect((await dayDigest(hers, "2026-10-03")).nutrition.kcal).toMatchObject({ value: null, reason: "no_data" });
+  expect(await logDigest(hers, 2)).toMatchObject({ days: [{ day: "2026-10-02", ovulationTests: [{ at: "07:00", result: "NEGATIVE" }] }], periods: [{ start: "2026-09-29" }] });
+
+  const his = ctxFor(logDb);
+  expect((await dayDigest(his, "2026-10-02")).logs).toEqual({ moods: [], symptoms: ["HEADACHE"] });
+  expect(JSON.stringify(await logDigest(his, 14))).not.toMatch(/CRAMPS|NEGATIVE|period|ovulation/i);
+});
+
+it("get_activities adds detected activity and recovery cost; get_health adds readiness, recovery time and both statuses", async () => {
+  const tools = coachTools(ctxFor(db));
+  const list = (await tools.get_activities.execute!({ days: 30 }, opts)) as { detected: unknown[]; recoveryCost: { baselineIs: string; kinds: { activity: string; reason: string | null }[] } };
+  expect(Array.isArray(list.detected)).toBe(true);
+  expect(list.recoveryCost.kinds.length).toBeGreaterThan(0);
+  for (const k of list.recoveryCost.kinds) expect(k).toMatchObject({ activity: expect.any(String), workoutsMeasured: expect.any(Number) });
+  const health = (await tools.get_health.execute!({}, opts)) as unknown as Record<string, { value: unknown; reason: string | null }>;
+  for (const key of ["trainingReadiness", "recoveryTime", "trainingStatus", "hrvStatus"]) {
+    expect(health[key], key).toHaveProperty("provisional");
+    expect(health[key].value === null, key).toBe(health[key].reason !== null);
+  }
+  expect(JSON.stringify(health)).not.toContain("nights\":[");
 });
 
 it("habit results retain sample sizes, uncertainty and insufficient-data counts", async () => {
