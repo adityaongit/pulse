@@ -2,10 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { parseConfig, type Config } from "../config";
 import type { Db } from "../db";
-import { coachSettings } from "../db/schema";
+import { coachSettings, profile } from "../db/schema";
 import { addUser, freshDb } from "../testing";
 import { coachSetup, saveProvider, setCoachMode, setConsent } from "../coach/store";
-import { saveProviderAction } from "./coach";
+import { getMemories } from "../coach/memory";
+import { forgetMemoriesAction, saveMemoryAction, saveProviderAction, setRememberAction } from "./coach";
 
 const h = vi.hoisted(() => ({
   cfg: undefined as unknown,
@@ -117,5 +118,33 @@ describe("saveProviderAction", () => {
 
     const setup = await coachSetup(db, member);
     expect(setup.model).toBe("gpt-4o");
+  });
+});
+
+describe("memory actions", () => {
+  it("add, edit, switch and delete only the signed-in user's facts; saving needs coach access, deleting doesn't", async () => {
+    const other = await addUser(db, "other@pulse.test");
+    await db.insert(profile).values([member, other].map((userId) => ({ userId, birthDate: "1990-01-01", sex: "male" as const, timeZone: "UTC", updatedAt: 0 })));
+    const facts = async (userId: number) => (await getMemories(db, userId)).facts;
+    expect((await saveMemoryAction({ text: "  " })).ok).toBe(false);
+    expect((await saveMemoryAction({ text: "x".repeat(301) })).ok).toBe(false);
+    expect(await saveMemoryAction({ text: "Training for a 10K" })).toMatchObject({ ok: true });
+    const [{ id }] = await facts(member);
+
+    as(other);
+    expect((await saveMemoryAction({ id, text: "Mine now" })).ok).toBe(false);
+    await forgetMemoriesAction([id]);
+    await forgetMemoriesAction("all");
+    expect((await facts(member)).map((f) => f.text)).toEqual(["Training for a 10K"]);
+
+    as(member);
+    expect(await setRememberAction(false)).toMatchObject({ ok: true });
+    expect((await getMemories(db, member)).on).toBe(false);
+    await setCoachMode(db, "off");
+    expect((await saveMemoryAction({ text: "Another" })).ok).toBe(false);
+    expect(await forgetMemoriesAction([id])).toMatchObject({ ok: true });
+    expect(await facts(member)).toEqual([]);
+    h.user = null;
+    expect((await forgetMemoriesAction("all")).ok).toBe(false);
   });
 });

@@ -4,9 +4,12 @@ import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useChat } from "@ai-sdk/react"
+import { toast } from "sonner"
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from "ai"
 import { Activity, ArrowUp, Check, ChevronRight, Copy, Dumbbell, History, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Pencil, RotateCcw, Settings2, Square, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { forgetMemoriesAction } from "@/server/actions/coach"
+import type { Remembered } from "@/server/coach/memory"
 import type { dayDigest } from "@/server/coach/tools"
 import type { ChatCursor, ChatGroup } from "@/server/coach/store"
 import { Mark } from "@/components/brand/Mark"
@@ -300,10 +303,21 @@ export function Coach({ id, initial, groups, next, prefill, auto, suggestions }:
     onFinish: ({ message }) => {
       // Announce completed answers once; saved chats must not be read again on load.
       setAnnounce(plain(message))
+      // What this message added to memory, once the provider has read it; nothing to say when that fails.
+      void fetch(`/api/coach?c=${id}`)
+        .then((r) => (r.ok ? (r.json() as Promise<{ remembered: Remembered | null }>) : null))
+        .then((r) => r?.remembered && setRemembered(r.remembered), () => {})
       if (initial.length === 0) router.replace(`/coach?c=${id}`, { scroll: false })
     },
   })
   const [announce, setAnnounce] = React.useState("")
+  const [remembered, setRemembered] = React.useState<Remembered | null>(null)
+  const undo = (ids: string[]) => {
+    setRemembered(null)
+    void forgetMemoriesAction(ids)
+      .catch(() => ({ ok: false as const, error: "Couldn’t delete that. Try again." }))
+      .then((r) => !r.ok && toast.error(r.error))
+  }
   const busy = status === "submitted" || status === "streaming"
 
   // Pinned to the newest message: a saved chat opens at its end, and a growing answer, a late-rendering chart or the
@@ -350,6 +364,7 @@ export function Coach({ id, initial, groups, next, prefill, auto, suggestions }:
     const t = text.trim()
     if (!t || busy) return
     setError(null)
+    setRemembered(null)
     setInput("")
     void sendMessage({ text: t })
     area.current?.focus({ preventScroll: true })
@@ -460,6 +475,20 @@ export function Coach({ id, initial, groups, next, prefill, auto, suggestions }:
               {status === "submitted" && <Caption live>Thinking…</Caption>}
             </div>
           )}
+
+          <div role="status" className={cn(remembered && "mt-4 flex items-center gap-2")}>
+            {remembered && (
+              <>
+                <p className="min-w-0 truncate text-[13px] leading-[18px] text-muted-foreground">
+                  Remembered: {remembered.text}
+                  {remembered.ids.length > 1 && ` (+${remembered.ids.length - 1})`}
+                </p>
+                <Button type="button" variant="ghost" onClick={() => undo(remembered.ids)} className="h-9 shrink-0 rounded-full px-3 text-[13px] font-semibold pointer-coarse:h-10">
+                  Undo
+                </Button>
+              </>
+            )}
+          </div>
 
           {/* The finished answer, once, for screen readers (not every token). */}
           <p aria-live="polite" className="sr-only">

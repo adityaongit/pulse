@@ -1,19 +1,22 @@
 // The coach's chat endpoint (useChat on /coach). Order: signed in, coach access, a usable model (consent and key),
 // requests per minute, then the chat itself, loaded and saved by id **and** the user. Never logs message content,
 // tool output, keys or provider bodies. Log tools wait for the user: a turn ends at their confirmation card, and the
-// answer comes back as a request with `approvals` (ids and yes/no only), checked against the saved chat.
-import { createUIMessageStreamResponse, isStepCount, streamText, toUIMessageStream, validateUIMessages, type UIMessage } from "ai";
+// answer comes back as a request with `approvals` (ids and yes/no only), checked against the saved chat. After a turn is
+// saved, the user's message is read for facts to remember (memory.ts); GET says what that added.
+import { createUIMessageStreamResponse, generateText, isStepCount, streamText, toUIMessageStream, validateUIMessages, type LanguageModel, type UIMessage } from "ai";
 import { z } from "zod";
+import { SUGGESTION_TEXT } from "@/core/algorithms/coachSuggestions";
 import { requestUser } from "@/server/auth";
 import { answerApprovals, settlePending } from "@/server/coach/approvals";
 import { coachHistory } from "@/server/coach/history";
 import { coachInstructions } from "@/server/coach/instructions";
-import { allowRequest, claimChat, coachModel, loadChat, saveChat } from "@/server/coach/store";
+import { captureMemories, MEMORY_INSTRUCTIONS, memoriesInUse, type Remembered } from "@/server/coach/memory";
+import { allowMemory, allowRequest, claimChat, coachModel, loadChat, saveChat } from "@/server/coach/store";
 import { coachTexts } from "@/server/coach/texts";
 import { coachApproval } from "@/server/coach/logTools";
 import { coachTools } from "@/server/coach/tools";
 import { getDb } from "@/server/db";
-import { ctxOf } from "@/server/queries/common";
+import { ctxOf, todayOf, type QueryCtx } from "@/server/queries/common";
 
 /**
  * One request per turn: the chat id and the newest user message (the server holds the history). `trigger` and
@@ -58,6 +61,38 @@ function historyFor(saved: UIMessage[], b: Pick<z.infer<typeof Body>, "message" 
 
 const fail = (status: number, error: string) => Response.json({ error }, { status });
 
+/** Facts being found after a turn, by user and chat, until the page has read them (or a minute passes). */
+const remembering = new Map<string, Promise<Remembered | null>>();
+const CANNED: ReadonlySet<string> = new Set(Object.values(SUGGESTION_TEXT));
+
+/** Reads one message of the user's for facts, in the background: whatever goes wrong here, the chat never hears of it. */
+function remember(ctx: QueryCtx, chatId: string, model: LanguageModel, message: UIMessage | undefined) {
+  const userText = message?.parts.map((p) => (p.type === "text" ? p.text : "")).join("").trim();
+  if (!userText || CANNED.has(userText) || !allowMemory(ctx.userId)) return;
+  const key = `${ctx.userId}:${chatId}`;
+  const found = captureMemories(ctx.db, ctx.userId, {
+    today: todayOf(ctx),
+    chatId,
+    userText,
+    extract: async (prompt) => (await generateText({ model, instructions: MEMORY_INSTRUCTIONS, prompt, maxOutputTokens: 1000, maxRetries: 0, abortSignal: AbortSignal.timeout(30_000) })).text,
+  }).catch((e) => {
+    console.warn(`[coach] memory failed: ${e instanceof Error ? e.name : "error"}`);
+    return null;
+  });
+  remembering.set(key, found);
+  setTimeout(() => remembering.get(key) === found && remembering.delete(key), 60_000).unref();
+}
+
+/** What the last turn of chat `?c=` added to memory: `{ remembered: { ids, text } | null }`, once. */
+export async function GET(req: Request) {
+  const user = await requestUser(req);
+  if (!user) return fail(401, "signed_out");
+  const key = `${user.userId}:${new URL(req.url).searchParams.get("c")}`;
+  const found = remembering.get(key);
+  remembering.delete(key);
+  return Response.json({ remembered: (await found) ?? null });
+}
+
 export async function POST(req: Request) {
   const user = await requestUser(req);
   if (!user) return fail(401, "signed_out");
@@ -91,7 +126,7 @@ export async function POST(req: Request) {
   const history = await coachHistory(messages, m.model, texts, req.signal);
   const result = streamText({
     model: m.model,
-    instructions: coachInstructions(ctx, texts, m.instructions),
+    instructions: coachInstructions(ctx, texts, m.instructions, await memoriesInUse(db, user.userId)),
     messages: history.modelMessages,
     tools,
     toolApproval: coachApproval,
@@ -108,6 +143,7 @@ export async function POST(req: Request) {
       generateMessageId: () => crypto.randomUUID(),
       onEnd: async ({ messages: all }) => {
         await saveChat(db, user.userId, b.id, all);
+        if (!("approvals" in b) && b.trigger === "submit-message") remember(ctx, b.id, m.model, messages.at(-1));
         console.info(`[coach] user ${user.userId} via ${m.provider}: ${Date.now() - started} ms`);
       },
       onError: (e) => {

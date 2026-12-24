@@ -3,6 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
+import { ChevronRight } from "lucide-react"
 import { toast } from "sonner"
 import type { ActionResult } from "@/server/actions/journal"
 import { deleteAllChatsAction, removeProviderAction, setConsentAction, setPreferencesAction } from "@/server/actions/coach"
@@ -124,6 +125,10 @@ export function CoachSettings({ setup, providers, providerLabel, notifications }
               />
               <p className="text-[13px] leading-[18px] text-muted-foreground">How you’d like the coach to talk and what it should know. It never changes the coach’s safety rules.</p>
             </div>
+            <Link href="/coach/memory" className={`${ROW} rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50`}>
+              <span className="text-[15px] leading-[22px]">What the coach remembers</span>
+              <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" strokeWidth={2} />
+            </Link>
           </div>
           {/* Change the provider full width; clear the chats or turn the coach off side by side, like the account card. */}
           <div className="mt-4 grid grid-cols-2 gap-2">
@@ -150,7 +155,7 @@ export function CoachSettings({ setup, providers, providerLabel, notifications }
             <DialogDescription>
               {confirm === "chats"
                 ? "All your saved chats are removed from this server. This can’t be undone."
-                : "The coach stops until you set it up again. Your key and chats stay; delete them here first if you want them gone."}
+                : "The coach stops until you set it up again. Your key, chats and what it remembers stay; delete them here first if you want them gone."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

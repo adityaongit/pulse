@@ -5,12 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseConfig, type Config } from "@/server/config";
 import { MOVED_ON } from "@/server/coach/approvals";
 import { MOCK_REPLY } from "@/server/coach/mock";
+import { memoriesInUse } from "@/server/coach/memory";
 import { listChats, loadChat, saveProvider, setCoachMode, setConsent } from "@/server/coach/store";
 import type { Db } from "@/server/db";
 import { loggedEntries, oauthTokens, profile, user } from "@/server/db/schema";
 import { scopeUrl } from "@/lib/log";
 import { addUser, freshDb, TZ, USER } from "@/server/testing";
-import { POST } from "./route";
+import { GET, POST } from "./route";
 
 const h = vi.hoisted(() => ({ cfg: undefined as unknown, user: null as unknown, db: undefined as unknown, create: vi.fn() }));
 vi.mock("@/server/config", async (orig) => ({ ...(await orig<object>()), getConfig: () => h.cfg as Config }));
@@ -143,6 +144,22 @@ it("regenerate replaces the answer; a message id the chat doesn't have, or a mis
   expect(await turn({ id: "chat-regen-1", message: say("u2", "x"), trigger: "submit-message", messageId: "u1" })).toBe(400);
   expect(await turn({ id: "chat-regen-1", message: say("u2", "x"), extra: true })).toBe(400);
   expect(await loadChat(db, 9003, "chat-regen-1")).toHaveLength(2);
+});
+
+it("keeps a fact the user states, tells only that user and once, and uses it in the next answer", async () => {
+  await ready(9010);
+  await turn({ id: "chat-memory-1", message: say("u1", "Please remember that my left knee is sore") });
+  const remembered = async (chat: string) => (await (await GET(new Request(`http://localhost/api/coach?c=${chat}`))).json()).remembered;
+  const mine = h.user;
+  await ready(9011);
+  expect(await remembered("chat-memory-1")).toBeNull();
+  h.user = mine;
+  expect(await remembered("chat-memory-1")).toMatchObject({ ids: [expect.any(String)], text: "my left knee is sore" });
+  expect(await remembered("chat-memory-1")).toBeNull();
+  expect(await memoriesInUse(db, 9010)).toHaveLength(1);
+  expect(await memoriesInUse(db, 9011)).toHaveLength(0);
+  h.user = null;
+  expect((await GET(new Request("http://localhost/api/coach?c=chat-memory-1"))).status).toBe(401);
 });
 
 describe("log tools wait for the user's answer", () => {
