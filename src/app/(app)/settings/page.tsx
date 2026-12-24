@@ -10,10 +10,13 @@ import { listTokens } from "@/server/mcp/tokens"
 import { pushPublicKey } from "@/server/push"
 import { userCtx } from "@/server/queries/common"
 import { CoachSettings } from "../coach/CoachSettings"
+import { getTargetInputs } from "@/server/queries/nutrition"
 import { getSettings } from "@/server/queries/settings"
+import { getGoals, getPlan } from "@/server/targets"
 import { DetailShell } from "@/components/shells/DetailShell"
 import { OAuthToast } from "./SettingsClient"
 import { SettingsView } from "./SettingsView"
+import { TargetSettings } from "./TargetSettings"
 
 /** From 1280 px the app nav stays the 88 px rail (AppNav) and the sections panel sits beside it: the coach's frame (coach/page.tsx), keyed on `data-settings`. */
 const FRAME = "xl:-ml-[144px] xl:has-data-[settings=closed]:pl-[76px] xl:has-data-[settings=open]:pl-[284px]"
@@ -28,7 +31,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   await connection()
   const { s } = await searchParams
   const ctx = await userCtx()
-  const [vm, user, avatar, googleEmail, coach, coachState, tokens, grants] = await Promise.all([
+  const [vm, user, avatar, googleEmail, coach, coachState, tokens, grants, goals, plan, nutrition] = await Promise.all([
     getSettings(ctx),
     currentUser(),
     avatarSrc(ctx.db, ctx.userId),
@@ -37,6 +40,9 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     coachSetup(ctx.db, ctx.userId),
     listTokens(ctx.db, ctx.userId),
     listOAuthGrants(ctx.db, ctx.userId),
+    getGoals(ctx.db, ctx.userId),
+    getPlan(ctx.db, ctx.userId),
+    getTargetInputs(ctx),
   ])
   // Same rule as the admin gate: only a Google instance has an admin panel.
   const admin = getConfig().dataSource === "google" && (await isAdmin(ctx.db, ctx.userId))
@@ -54,6 +60,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             pushKey={pushPublicKey()}
             tokens={tokens}
             grants={grants}
+            targets={<TargetSettings goals={goals} plan={plan} custom={nutrition.custom} basis={nutrition.basis} />}
             coach={coach && <CoachSettings setup={coachState} providers={providerOptions()} providerLabel={providerLabel(coachState.provider)} notifications={pushPublicKey() !== null} />}
             account={{
               email: user?.email ?? null,

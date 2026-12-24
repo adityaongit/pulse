@@ -19,6 +19,7 @@ import { SectionShell } from "@/components/shells/SectionShell"
 import { Card, CARD_MATERIAL } from "@/components/ui/card"
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { ENERGY_INFO, STRAIN_RECOVERY_INFO, TONIGHT_INFO } from "./info"
+import { TargetRowSkeleton } from "./TargetRow"
 import { CAPTION, LABEL, LEGEND, STAT_ICON } from "./view"
 
 const rows = (n: number, Row: (i: number) => React.ReactNode) => Array.from({ length: n }, (_, i) => <Fragment key={i}>{Row(i)}</Fragment>)
@@ -236,6 +237,23 @@ export function RecoverySkeleton() {
   )
 }
 
+/** Goals and the Weekly plan: a card of target rows. */
+export function TargetListSkeleton({ title, rows: n }: { title: string; rows: number }) {
+  return (
+    <DetailShell
+      loading
+      title={title}
+      backHref="/strain"
+      dateSwitcher={{ mode: "day" }}
+      primary={
+        <Card className="mx-auto w-full max-w-[640px] gap-0 px-4 py-1 xl:px-5">
+          <div className="divide-y divide-border">{rows(n, () => <TargetRowSkeleton />)}</div>
+        </Card>
+      }
+    />
+  )
+}
+
 export function StrainSkeleton() {
   return (
     <DialDetail
@@ -249,9 +267,19 @@ export function StrainSkeleton() {
         </>
       }
       primary={
-        <CardSkeleton title="Heart rate">
-          <IntradayHrChartSkeleton />
-        </CardSkeleton>
+        <div className="flex flex-col gap-3 xl:gap-4">
+          <div className="grid gap-3 xl:grid-cols-2 xl:gap-4">
+            <CardSkeleton title="Today’s goals">
+              <div className="divide-y divide-border">{rows(7, () => <TargetRowSkeleton />)}</div>
+            </CardSkeleton>
+            <CardSkeleton title="Weekly plan">
+              <div className="divide-y divide-border">{rows(6, () => <TargetRowSkeleton />)}</div>
+            </CardSkeleton>
+          </div>
+          <CardSkeleton title="Heart rate">
+            <IntradayHrChartSkeleton />
+          </CardSkeleton>
+        </div>
       }
       secondary={[
         <SectionShell key="zones" variant="card" title="Time in zones" level={2} fill className="xl:row-span-2">

@@ -21,6 +21,7 @@ import {
   reports,
   sleepSessions,
   syncState,
+  userPrefs,
 } from "../db/schema";
 import { writeSamples } from "../samples";
 import { addUser, ctxFor, dayAt, NOW, seeded, USER } from "../testing";
@@ -30,10 +31,12 @@ import { getActivityCost } from "./activityCost";
 import { getCalendarMonth } from "./calendar";
 import type { QueryCtx } from "./common";
 import { getFitness, getHealthHub, getHealthspan, getMonitor, getStress } from "./health";
+import { getGoalsDay } from "./goals";
 import { dashboardKeys, getHome, activityLogContext } from "./home";
 import { getBehaviours, getJournal, getJournalInsights } from "./journal";
 import { getLog } from "./log";
 import { DETAIL_KEYS, getMetricDetail } from "./metric";
+import { getNutrition, getTargetInputs } from "./nutrition";
 import { getRecovery } from "./recovery";
 import { getReport, getReportArchive } from "./reports";
 import { getMore, getSettings, getShellStatus, getWearStreak, getYourData } from "./settings";
@@ -42,6 +45,7 @@ import { getStrain } from "./strain";
 import { getHrvStatus, getTraining } from "./training";
 import { getTrends } from "./trends";
 import { getTrendView } from "./trendView";
+import { getWeeklyPlan } from "./weeklyPlan";
 
 const TODAY = dayAt(179);
 const PAST = dayAt(170);
@@ -64,6 +68,8 @@ async function screens(ctx: QueryCtx, activityId: string | null, period: string 
     out[`journal@${d}`] = await getJournal(d, ctx);
     out[`training@${d}`] = await getTraining(d, ctx);
     out[`hrvStatus@${d}`] = await getHrvStatus(d, ctx);
+    out[`goals@${d}`] = await getGoalsDay(d, ctx);
+    out[`weeklyPlan@${d}`] = await getWeeklyPlan(d, ctx);
   }
   for (const key of DETAIL_KEYS) out[`metric:${key}`] = await getMetricDetail(key, TODAY, ctx);
   for (const m of ["recovery", "hrv", "steps", "weight", "glucose"] as const) out[`trends:${m}`] = await getTrends(m, ctx);
@@ -83,6 +89,8 @@ async function screens(ctx: QueryCtx, activityId: string | null, period: string 
     archive: await getReportArchive(ctx),
     behaviours: await getBehaviours(ctx),
     log: await getLog(TODAY, ctx),
+    nutrition: await getNutrition(ctx),
+    targetInputs: await getTargetInputs(ctx),
     more: await getMore(ctx),
     yourData: await getYourData(ctx),
     settings: await getSettings(ctx),
@@ -168,6 +176,11 @@ beforeAll(async () => {
     { ...user, id: "INTRUDER-food", type: "nutrition-log", ts: NOW - 3600, day: TODAY, data: { meal: "lunch", kcal: 777, proteinG: 77 }, createdAt: NOW },
   ]);
   await db.insert(dashboardMetrics).values(["glucose", "distance"].map((key, position) => ({ ...user, key, position })));
+  await db.insert(userPrefs).values([
+    { ...user, key: "goals", data: { targets: { steps: 7777 } }, updatedAt: NOW },
+    { ...user, key: "weekly_plan", data: { targets: { steps: 7777 } }, updatedAt: NOW },
+    { ...user, key: "nutrition_targets", data: { kcal: 7777 }, updatedAt: NOW },
+  ]);
   await db.insert(syncState).values([
     { ...user, type: "heart-rate", lastSuccessAt: NOW, backfillDaysDone: 7, backfillDaysTotal: 777, lastError: "[google] heart-rate: INTRUDER (HTTP 500)" },
     { ...user, type: "seed", lastSuccessAt: NOW - 777, lastError: "[seed] INTRUDER" },

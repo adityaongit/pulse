@@ -78,10 +78,10 @@ export default async function SleepPage({ searchParams }: PageProps<"/sleep">) {
         </SectionShell>
       }
       secondary={[
-        <SectionShell key="need" variant="card" title="Hours vs. needed" level={2}>
+        <SectionShell key="need" id="need" variant="card" title="Hours vs. needed" level={2}>
           <HoursVsNeed vm={vm} />
         </SectionShell>,
-        <SectionShell key="consistency" variant="card" title="Sleep consistency" level={2}>
+        <SectionShell key="consistency" id="consistency" variant="card" title="Sleep consistency" level={2}>
           <SleepConsistency vm={vm} />
         </SectionShell>,
         <SectionShell key="efficiency" variant="card" title="Sleep efficiency" level={2}>

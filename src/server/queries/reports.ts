@@ -1,9 +1,11 @@
-import type { Report } from "@/core/algorithms/reports";
+import { periodBounds, previousPeriod, type Report } from "@/core/algorithms/reports";
 import { and, asc, desc, eq, gt, like, lt } from "drizzle-orm";
 import { journalTags, reports } from "../db/schema";
 import { MOOD_LABEL, MOOD_TAG } from "../pipeline/mood";
-import { finite, loadDays, none, ok, type QueryCtx, dayStrainOf } from "./common";
+import { getPlan } from "../targets";
+import { exercisesBetween, finite, loadDays, none, ok, type QueryCtx, dayStrainOf } from "./common";
 import { latestReport } from "./home";
+import { performanceOf } from "./performance";
 import type { DriverItem, KeyStat, Metric, ReportVM, StackedSegment } from "./types";
 
 const readReport = async (ctx: QueryCtx, period: string) => {
@@ -38,7 +40,16 @@ export async function getReport(period: string, ctx: QueryCtx): Promise<ReportVM
   if (!r || r.days === 0) return null;
   const kind = r.kind;
   const pattern = kind === "week" ? "____-W__" : "____-__";
-  const [prev, next, rows] = await Promise.all([neighbour(ctx, pattern, period, -1), neighbour(ctx, pattern, period, 1), loadDays(ctx, r.start, r.end)]);
+  // The Performance Assessment reads the calendar period before this one, whether or not it has a report.
+  const before = periodBounds(previousPeriod(period)).start;
+  const [prev, next, both, exs, plan] = await Promise.all([
+    neighbour(ctx, pattern, period, -1),
+    neighbour(ctx, pattern, period, 1),
+    loadDays(ctx, before, r.end),
+    exercisesBetween(ctx, before, r.end),
+    getPlan(ctx.db, ctx.userId),
+  ]);
+  const rows = new Map([...both].filter(([day]) => day >= r.start));
   const [prevReport, latestWeek, latestMonth, labels] = await Promise.all([
     prev ? readReport(ctx, prev) : null,
     latestReport(ctx, "week"),
@@ -124,6 +135,7 @@ export async function getReport(period: string, ctx: QueryCtx): Promise<ReportVM
             { label: "Worst day", day: r.worst.day, recovery: r.worst.recovery, strain: strainOf(r.worst.day) },
           ]
         : null,
+    performance: performanceOf(both, exs, r.start, kind, plan),
   };
 }
 

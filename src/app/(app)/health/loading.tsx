@@ -76,6 +76,12 @@ export default function Loading() {
             <SkeletonText className={`${CAPTION} w-28`} />
           </div>
         </SectionShell>
+        <SectionShell variant="card" level={2} title="Nutrition" info={false} href="/nutrition">
+          <div aria-hidden className="space-y-1">
+            <p className={LABEL}>Calories eaten</p>
+            <SkeletonText className={`${TILE} w-[5ch]`} />
+          </div>
+        </SectionShell>
       </div>
       <p className={`${CAPTION} text-center`}>Estimates for personal insight, not medical advice.</p>
     </PageShell>
