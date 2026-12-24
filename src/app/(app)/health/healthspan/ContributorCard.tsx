@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { ArrowRight, ChevronDown, CircleGauge, Dumbbell, Footprints, Heart, Moon, Timer } from "lucide-react"
+import { ArrowRight, ChevronDown, CircleGauge, Dumbbell, Footprints, Heart, Moon, PersonStanding, Timer } from "lucide-react"
 import { useSearchParams } from "next/navigation"
 import { formatValue, isSymbolUnit, NBSP, type FormatKey } from "@/lib/format"
 import type { HealthspanContributor } from "@/server/queries/types"
@@ -13,24 +13,24 @@ import { Accordion as AccordionPrimitive } from "radix-ui"
 const ICON: Record<string, React.ReactNode> = {
   sleepHours: <Moon />,
   sri: <Moon />,
-  zone13: <Timer />,
-  zone45: <Timer />,
+  cardio: <Timer />,
   strength: <Dumbbell />,
   steps: <Footprints />,
   vo2max: <CircleGauge />,
   restingHr: <Heart />,
+  leanMass: <PersonStanding />,
 }
 
 const SHOW: Record<string, { format: FormatKey; unit?: string; scale?: number }> = {
   sleepHours: { format: "duration", scale: 60 },
   sri: { format: "int", unit: "%" },
-  zone13: { format: "duration" },
-  zone45: { format: "duration" },
+  cardio: { format: "duration" },
   strength: { format: "duration" },
   steps: { format: "grouped" },
   vo2max: { format: "decimal1", unit: "ml/kg/min" },
   restingHr: { format: "int", unit: "bpm" },
-  leanMass: { format: "decimal1", unit: "kg" },
+  // Lean mass as a share of body weight, the engine's term, not kilograms.
+  leanMass: { format: "decimal1", unit: "%" },
 }
 
 const withUnit = (text: string, unit?: string) => (unit ? `${text}${isSymbolUnit(unit) ? "" : NBSP}${unit}` : text)
@@ -46,7 +46,7 @@ export function ContributorCard({ title, items, className }: { title: string; it
     <SectionShell
       variant="card"
       title={title}
-      info={{ title: `${title} and Pulse Age`, body: "Each factor's bar marks your 6-month average above it and your 30-day average below it, from poor to good for your age. Pulse Age uses the 6-month average; Pace of Aging compares the 30 days with it." }}
+      info={{ title: `${title} and Pulse Age`, body: "Each factor's bar marks your average over the 28 days up to the latest Sunday, from poor to good for your age. The years beside it are what that factor adds to or takes off Pulse Age." }}
       className={className}
       fill
     >
@@ -64,7 +64,6 @@ export function ContributorCard({ title, items, className }: { title: string; it
                     icon={ICON[c.key]}
                     label={c.label}
                     metric={c.metric.value === null ? c.metric : { ...c.metric, value: c.metric.value * k }}
-                    recent={c.recent === null ? null : c.recent * k}
                     unit={s.unit}
                     format={s.format}
                     domain={[c.domain[0] * k, c.domain[1] * k]}

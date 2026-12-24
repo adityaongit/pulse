@@ -5,7 +5,7 @@ import { SettingsView } from "./SettingsView"
 
 // The Disconnect button's server action touches the database; the view only needs its shape.
 vi.mock("./actions", () => ({ disconnectGoogle: vi.fn() }))
-vi.mock("@/server/actions/profile", () => ({ saveProfileAction: vi.fn() }))
+vi.mock("@/server/actions/profile", () => ({ saveProfileAction: vi.fn(), saveSleepGoalAction: vi.fn(), saveHrZonesAction: vi.fn() }))
 vi.mock("@/server/actions/avatar", () => ({ uploadAvatar: vi.fn(), removeAvatar: vi.fn() }))
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), usePathname: () => "/settings", useSearchParams: () => new URLSearchParams() }))
 
@@ -19,7 +19,9 @@ const base: SettingsVM = {
     { key: "sleep", label: "Sleep", lastSuccessAt: NOW - 3 * 3600_000, status: "stale", error: null },
     { key: "steps", label: "Steps", lastSuccessAt: null, status: "error", error: "HTTP 429" },
   ],
-  profile: { birthDate: "1990-01-01", age: 36, sex: "male", maxHr: 186, maxHrSource: "estimated", timeZone: "Asia/Kolkata", timeFormat: "24", heightCm: null },
+  profile: { birthDate: "1990-01-01", age: 36, sex: "male", maxHr: 186, maxHrSource: "estimated", timeZone: "Asia/Kolkata", timeFormat: "24", heightCm: null, waistCm: null },
+  sleepGoal: { hours: 7.5, method: "manual", estimate: null },
+  zones: { own: null, auto: [92, 111, 129, 148, 166], maxHr: 184 },
   version: "0.1.0",
   scoringVersion: 2,
 }
@@ -78,14 +80,14 @@ describe("Settings view", () => {
     expect(within(source()).queryByRole("link")).not.toBeInTheDocument()
     expect(screen.getByText(/DATA_SOURCE=google/)).toBeInTheDocument()
     expect(screen.queryByRole("region", { name: "About" })).not.toBeInTheDocument()
-    expect(screen.getAllByRole("button", { name: /^(Account|Data source|App)/ }).map((b) => b.textContent?.split(/(?=[A-Z][a-z]+ )/)[0])).toHaveLength(3)
+    expect(screen.getAllByRole("button", { name: /^(Account|Goals|Data source|App)/ }).map((b) => b.textContent?.split(/(?=[A-Z][a-z]+ )/)[0])).toHaveLength(4)
   })
 
   it("profile is editable", () => {
     render(<SettingsView initial="account" vm={base} now={NOW} account={account} />)
     const profile = screen.getByRole("region", { name: "Profile" })
     expect(within(profile).getByRole("button", { name: "Edit profile" })).toBeInTheDocument()
-    expect(within(profile).getByText("Not set")).toBeInTheDocument()
+    expect(within(profile).getAllByText("Not set")).toHaveLength(2)
     expect(within(profile).getByText("24-hour")).toBeInTheDocument()
   })
 

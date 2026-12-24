@@ -57,7 +57,7 @@ export const METRICS: KitEntry[] = [
           <div className={row}>
             <ScoreDial variant="sleep" size="md" value={74} href="/sleep" />
             <ScoreDial variant="recovery" size="md" value={85} href="/recovery" />
-            <ScoreDial variant="strain" size="md" value={9.4} target={[12, 15]} extraTags={["so_far"]} href="/strain" />
+            <ScoreDial variant="strain" size="md" value={9.4} target={[56, 72]} extraTags={["so_far"]} href="/strain" />
           </div>
         ),
       },
@@ -68,17 +68,17 @@ export const METRICS: KitEntry[] = [
           <div className="flex items-start justify-center gap-1">
             <ScoreDial variant="sleep" size="md" value={100} href="/sleep" />
             <ScoreDial variant="recovery" size="md" value={100} href="/recovery" />
-            <ScoreDial variant="strain" size="md" value={21} target={[12, 15]} extraTags={["so_far"]} href="/strain" />
+            <ScoreDial variant="strain" size="md" value={104} target={[56, 72]} extraTags={["so_far"]} href="/strain" />
           </div>
         ),
       },
       {
-        name: "md, extremes: 0%, 7%, 0.0",
+        name: "md, extremes: 0%, 7%, 0%",
         node: (
           <div className={row}>
             <ScoreDial variant="sleep" size="md" value={0} />
             <ScoreDial variant="recovery" size="md" value={7} />
-            <ScoreDial variant="strain" size="md" value={0} target={[12, 15]} />
+            <ScoreDial variant="strain" size="md" value={0} target={[56, 72]} />
           </div>
         ),
       },
@@ -109,10 +109,10 @@ export const METRICS: KitEntry[] = [
       { name: "lg recovery, yellow, baseline stale", center: true, node: <ScoreDial variant="recovery" size="lg" value={58} tags={["stale_baseline"]} /> },
       { name: "lg recovery, red, two tags (widest stack)", center: true, node: <ScoreDial variant="recovery" size="lg" value={8} provisional tags={["stale_baseline"]} /> },
       { name: "lg recovery, 100%", center: true, node: <ScoreDial variant="recovery" size="lg" value={100} /> },
-      { name: "lg strain, target, So far", center: true, node: <ScoreDial variant="strain" size="lg" value={13.1} target={[12, 15]} extraTags={["so_far"]} /> },
-      { name: "lg strain, 0.0 at the start of the day", center: true, node: <ScoreDial variant="strain" size="lg" value={0} target={[12, 15]} extraTags={["so_far"]} /> },
-      { name: "lg strain, 21.0 past the target", center: true, node: <ScoreDial variant="strain" size="lg" value={21} target={[12, 15]} /> },
-      { name: "lg strain, no target", center: true, node: <ScoreDial variant="strain" size="lg" value={4.2} /> },
+      { name: "lg strain, target, So far", center: true, node: <ScoreDial variant="strain" size="lg" value={62} target={[56, 72]} extraTags={["so_far"]} /> },
+      { name: "lg strain, 0% at the start of the day", center: true, node: <ScoreDial variant="strain" size="lg" value={0} target={[56, 72]} extraTags={["so_far"]} /> },
+      { name: "lg strain, 104% past the target", center: true, node: <ScoreDial variant="strain" size="lg" value={104} target={[56, 72]} /> },
+      { name: "lg strain, no target", center: true, node: <ScoreDial variant="strain" size="lg" value={20} /> },
       { name: "lg sleep, status bar and Updated (tallest stack)", center: true, node: <ScoreDial variant="sleep" size="lg" value={84} status="sufficient" tags={["updated"]} /> },
       { name: "lg sleep, 100%, optimal", center: true, node: <ScoreDial variant="sleep" size="lg" value={100} status="optimal" /> },
       { name: "lg sleep, 7%, poor, provisional", center: true, node: <ScoreDial variant="sleep" size="lg" value={7} status="poor" provisional /> },
@@ -128,16 +128,16 @@ export const METRICS: KitEntry[] = [
         ),
       },
       { name: "lg, loading", center: true, node: <ScoreDialSkeleton size="lg" variant="recovery" label="Recovery" /> },
-      { name: "lg gauge (Stress)", center: true, node: <ScoreDial variant="gauge" size="lg" value={1.5} caption="Last updated 15:05" /> },
+      { name: "lg gauge (Stress)", center: true, node: <ScoreDial variant="gauge" size="lg" value={50} caption="Last updated 15:05" /> },
       { name: "lg gauge, reason", center: true, node: <ScoreDial variant="gauge" size="lg" value={null} reason="band_not_worn" /> },
       {
         name: "compact (sticky header): recovery, strain, sleep, gauge",
         node: (
           <div className="flex items-center justify-center gap-3">
             <ScoreDial variant="recovery" size="lg" value={85} compact />
-            <ScoreDial variant="strain" size="lg" value={13.1} target={[12, 15]} compact />
+            <ScoreDial variant="strain" size="lg" value={62} target={[56, 72]} compact />
             <ScoreDial variant="sleep" size="lg" value={100} compact />
-            <ScoreDial variant="gauge" size="lg" value={2.4} compact />
+            <ScoreDial variant="gauge" size="lg" value={80} compact />
           </div>
         ),
       },
@@ -147,7 +147,7 @@ export const METRICS: KitEntry[] = [
           <div className="flex flex-wrap items-start justify-center gap-4">
             <ScoreDial variant="stat" size="sm" value={71} max={100} color="recovery-green" unit="%" label="Tomorrow" extraTags={["estimate"]} />
             <ScoreDial variant="stat" size="sm" value={100} max={100} color="recovery-green" unit="%" label="Best" />
-            <ScoreDial variant="stat" size="sm" value={11.2} max={21} color="strain" format="decimal1" label="Avg strain" />
+            <ScoreDial variant="stat" size="sm" value={53} max={100} unit="%" color="strain" label="Avg strain" />
             <ScoreDial variant="stat" size="sm" value={null} reason="calibrating" label="Forecast" />
             <ScoreDialSkeleton size="sm" />
           </div>
@@ -167,7 +167,7 @@ export const METRICS: KitEntry[] = [
         name: "Values: 0, mid, max",
         node: (
           <div className="flex flex-wrap items-center justify-center gap-3">
-            {(["sleep", "recovery", "strain"] as const).map((v) => [0, v === "strain" ? 10.5 : 50, v === "strain" ? 21 : 100].map((n) => <MiniRing key={`${v}${n}`} variant={v} value={n} />))}
+            {(["sleep", "recovery", "strain"] as const).map((v) => [0, 50, 100].map((n) => <MiniRing key={`${v}${n}`} variant={v} value={n} />))}
           </div>
         ),
       },
@@ -190,7 +190,7 @@ export const METRICS: KitEntry[] = [
             {fx.keyStats.map(({ key, ...s }) => (
               <KeyStatRow key={key} variant="row" icon={STAT_ICON[key]} href="/recovery" {...s} />
             ))}
-            <KeyStatRow variant="row" label="Strain Target" metric={fx.ok(12)} format="decimal1" direction="none" caption="Estimate" />
+            <KeyStatRow variant="row" label="Strain Target" metric={fx.ok(56)} unit="%" format="int" direction="none" caption="Estimate" />
           </div>
         ),
       },
@@ -360,12 +360,12 @@ export const METRICS: KitEntry[] = [
             variant="marker"
             label="Pace of Aging"
             metric={fx.ok(0.8)}
-            min={-1}
+            min={0.4}
             max={3}
             format="decimal1"
             unit="x"
-            describe="aging slower than your 6-month average"
-            ends={["−1.0x", "1.0x", "3.0x"]}
+            describe="your body behaves younger than your age"
+            ends={["0.4x", "1.0x", "1.6x"]}
             leading={<><Turtle aria-hidden strokeWidth={1.75} />Slow</>}
             trailing={<>Fast<Rabbit aria-hidden strokeWidth={1.75} /></>}
           />
@@ -400,8 +400,8 @@ export const METRICS: KitEntry[] = [
         name: "marker past both ends",
         node: (
           <div className="space-y-4">
-            <TickScale variant="marker" label="Pace of Aging" metric={fx.ok(-1.6)} min={-1} max={3} format="decimal1" unit="x" ends={["−1.0x", "3.0x"]} />
-            <TickScale variant="marker" label="Pace of Aging" metric={fx.ok(3.4)} min={-1} max={3} format="decimal1" unit="x" ends={["−1.0x", "3.0x"]} />
+            <TickScale variant="marker" label="Pace of Aging" metric={fx.ok(0.3)} min={0.4} max={1.6} format="decimal1" unit="x" ends={["0.4x", "1.6x"]} />
+            <TickScale variant="marker" label="Pace of Aging" metric={fx.ok(1.8)} min={0.4} max={1.6} format="decimal1" unit="x" ends={["0.4x", "1.6x"]} />
           </div>
         ),
       },
@@ -413,7 +413,7 @@ export const METRICS: KitEntry[] = [
               <TickScale key={r} variant="meter" label="Energy" metric={metric} min={0} max={100} format="int" unit="%" />
             ))}
             <TickScale variant="meter" label="Energy" metric={undefined} min={0} max={100} format="int" unit="%" />
-            <TickScale variant="marker" label="Pace of Aging" metric={undefined} min={-1} max={3} format="decimal1" />
+            <TickScale variant="marker" label="Pace of Aging" metric={undefined} min={0.4} max={1.6} format="decimal1" />
           </div>
         ),
       },
@@ -470,7 +470,7 @@ export const METRICS: KitEntry[] = [
           <div className="space-y-1.5">
             <ActivityCard {...fx.timeline.run} timeZone={fx.TZ} />
             <ActivityCard {...fx.timeline.strength} timeZone={fx.TZ} />
-            <ActivityCard name="Cycling" kind="ride" strain={fx.ok(21)} start={fx.DAY0 + 6 * 3_600_000} end={fx.DAY0 + 9 * 3_600_000 + 42 * 60_000} href="/activity/ride-1" timeZone={fx.TZ} />
+            <ActivityCard name="Cycling" kind="ride" strain={fx.ok(104)} start={fx.DAY0 + 6 * 3_600_000} end={fx.DAY0 + 9 * 3_600_000 + 42 * 60_000} href="/activity/ride-1" timeZone={fx.TZ} />
             <ActivityCard name="Workout" kind="workout" strain={fx.ok(0)} start={fx.DAY0 + 20 * 3_600_000} end={fx.DAY0 + 20 * 3_600_000 + 4 * 60_000} href="/activity/w-1" timeZone={fx.TZ} />
           </div>
         ),

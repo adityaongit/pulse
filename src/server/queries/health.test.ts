@@ -66,18 +66,17 @@ describe("getMonitor measurements", () => {
 });
 
 describe("getHealthspan factors", () => {
-  it("each factor carries its 6-month and 30-day means, how it stands and its Trend View", async () => {
+  it("each factor carries how it stands and its Trend View", async () => {
     const vm = await getHealthspan(dayAt(170), ctxFor(db));
     const shown = vm.contributors.filter((c) => c.metric.value !== null);
     expect(shown.length).toBeGreaterThan(5);
     for (const c of shown) {
-      expect(c.recent, c.key).not.toBeNull();
       expect(c.state?.title, c.key).toMatch(/^(Outperforming|On track|Room to improve)$/);
     }
     expect(Object.fromEntries(vm.contributors.map((c) => [c.key, c.trendHref]))).toMatchObject({
       sleepHours: "/trend/hours",
       sri: "/trend/consistency",
-      zone13: "/trend/zones13",
+      cardio: "/trend/zones13",
       restingHr: "/trend/rhr",
       vo2max: "/trend/vo2max",
       leanMass: "/trend/lean_mass",

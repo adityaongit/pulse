@@ -6,6 +6,7 @@ import type { Db } from "../db";
 import { dailyMetrics, exercises as exercisesTable, intradaySeries, sleepSessions } from "../db/schema";
 import { sampleRange } from "../samples";
 import { addDays, daysBetween, localDay, localMidnight } from "../time";
+import { primaryOf, type Stage } from "@/core/engine/context";
 import type { PipelineOptions } from "./types";
 
 export type Session = {
@@ -47,7 +48,9 @@ export type Metrics = {
   hrvRangeLow: number | null;
   hrvRangeHigh: number | null;
 };
-export type Segment = { sessionId: string; startTs: number; endTs: number; stage: "awake" | "light" | "deep" | "rem" };
+export type Segment = { sessionId: string; startTs: number; endTs: number; stage: Stage };
+/** One heart-rate variability reading (RMSSD, ms). */
+export type HrvSample = { ts: number; ms: number };
 
 export type Data = Awaited<ReturnType<typeof load>> & {};
 
@@ -112,8 +115,9 @@ export async function load(db: Db, { userId, timeZone: tz }: PipelineOptions) {
   const sessionsByDay = groupBy(sessions, (s) => s.day);
   const mainOf = new Map<string, Session>();
   for (const [day, list] of sessionsByDay) {
-    const mains = list.filter((s) => s.isMain).sort((a, b) => b.endTs - b.startTs - (a.endTs - a.startTs) || a.id.localeCompare(b.id));
-    if (mains.length) mainOf.set(day, mains[0]);
+    // The longest; on a tie, the one that ends first (the Pulse engine's fix 13, context.ts primaryOf).
+    const main = primaryOf(list.filter((s) => s.isMain));
+    if (main) mainOf.set(day, main);
   }
   return {
     days,

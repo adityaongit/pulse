@@ -1,7 +1,8 @@
 import type { Report } from "@/core/algorithms/reports";
 import { and, asc, desc, eq, gt, like, lt } from "drizzle-orm";
 import { journalTags, reports } from "../db/schema";
-import { finite, loadDays, none, ok, type QueryCtx, toStrain } from "./common";
+import { MOOD_LABEL, MOOD_TAG } from "../pipeline/mood";
+import { finite, loadDays, none, ok, type QueryCtx, dayStrainOf } from "./common";
 import { latestReport } from "./home";
 import type { DriverItem, KeyStat, Metric, ReportVM, StackedSegment } from "./types";
 
@@ -69,17 +70,14 @@ export async function getReport(period: string, ctx: QueryCtx): Promise<ReportVM
   let withTarget = 0;
   for (const row of rows.values()) {
     const t = row.strainTarget;
-    if (t?.reason === null && row.s1?.effort != null) {
+    const s = dayStrainOf(row.s1);
+    if (t?.reason === null && s != null) {
       withTarget++;
-      const s = toStrain(row.s1.effort);
       if (s >= t.low && s <= t.high) inTarget++;
     }
   }
   const tb = r.trainingBalance ? BALANCE[r.trainingBalance.status as keyof typeof BALANCE] : null;
-  const strainOf = (day: string) => {
-    const e = rows.get(day)?.s1?.effort;
-    return e == null ? null : toStrain(e);
-  };
+  const strainOf = (day: string) => dayStrainOf(rows.get(day)?.s1);
 
   const impacts: DriverItem[] = r.topImpacts.map((t) => ({
     key: t.tag,
@@ -131,7 +129,7 @@ export async function getReport(period: string, ctx: QueryCtx): Promise<ReportVM
 
 async function tagLabels(ctx: QueryCtx) {
   const rows = await ctx.db.select({ tag: journalTags.tag, label: journalTags.label }).from(journalTags).where(eq(journalTags.userId, ctx.userId));
-  return new Map(rows.map((r) => [r.tag, r.label]));
+  return new Map<string, string>([...rows.map((r) => [r.tag, r.label] as const), [MOOD_TAG, MOOD_LABEL]]);
 }
 
 function insightOf(r: Report, word: string, inTarget: number, withTarget: number): string | null {

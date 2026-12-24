@@ -22,21 +22,15 @@ export const RECOVERY_INFO: InfoContent = {
   title: "How Recovery works",
   body: (
     <>
-      <p>
-        Recovery shows how ready your body is to take on strain, from 0 to 100%. Pulse scores it each morning from last night’s heart rate
-        variability, resting heart rate, respiratory rate, sleep performance and skin temperature, each compared with your own baseline.
-      </p>
+      <p>Recovery shows how ready your body is to take on strain, from 1 to 100%. Pulse scores it each morning from last night’s heart rate variability (40%), resting heart rate (30%) and Sleep Performance (30%), the first two against your last 60 days. Breathing faster than usual, or running warm, lowers it.</p>
       <Rows
         rows={[
           ["bg-recovery-green", "Green, 67-100%: your body is primed for strain."],
           ["bg-recovery-yellow", "Yellow, 34-66%: you are maintaining; moderate strain fits."],
-          ["bg-recovery-red", "Red, 0-33%: your body needs rest."],
+          ["bg-recovery-red", "Red, 1-33%: your body needs rest."],
         ]}
       />
-      <p>
-        Recovery needs 7&nbsp;nights of HRV before the first score and stays provisional until 14. A day without HRV or processed sleep gets no score
-        rather than a guess.
-      </p>
+      <p>Recovery shows from your second night and stays provisional until your data spans 60 days. A night without HRV, heart rate or processed sleep gets no score rather than a guess.</p>
       {SOURCE_NOTE}
     </>
   ),
@@ -46,16 +40,13 @@ export const STRAIN_INFO: InfoContent = {
   title: "How Strain works",
   body: (
     <>
-      <p>
-        Strain measures the cardiovascular load of your day on a 0 to 21 scale, from the time you spend at higher heart rates. The scale is
-        non-linear: each point is harder to earn than the last.
-      </p>
+      <p>Strain is the load of your day as a percent: 0 to 100 on most days, above 100 on a very big day. It builds from the time you spend in higher heart-rate zones and the steps you take while awake, and each point is harder to earn than the last.</p>
       <Rows
         rows={[
-          [null, "Light: up to 10.0"],
-          [null, "Moderate: 10.1 - 14.0"],
-          [null, "Strenuous: 14.1 - 18.0"],
-          [null, "All Out: 18.1 - 21"],
+          [null, "Light: up to 40%"],
+          [null, "Moderate: 41 - 60%"],
+          [null, "Strenuous: 61 - 79%"],
+          [null, "All Out: 80% and above"],
         ]}
       />
       <p>
@@ -70,10 +61,7 @@ export const STRAIN_INFO: InfoContent = {
 export const STRAIN_TARGET_INFO: InfoContent = {
   title: "Strain Target",
   body: (
-    <p>
-      Your Strain Target is a range for today, set from your Recovery and your training load over the last 28&nbsp;days. Inside it, training builds
-      fitness without digging a recovery hole.
-    </p>
+    <p>Your Strain Target is a range for today, set from your Recovery and your Strain over the last 14 days. Inside it, training builds fitness without digging a recovery hole.</p>
   ),
 }
 
@@ -81,15 +69,8 @@ export const SLEEP_INFO: InfoContent = {
   title: "How Sleep works",
   body: (
     <>
-      <p>
-        Sleep Performance compares the sleep you got with the sleep you needed, adjusted for consistency, efficiency and restorative sleep. Your
-        need is your personal baseline: the upper quartile of your last 28&nbsp;nights, between 8 and 9.5&nbsp;hours. Strain, sleep debt and naps change
-        tonight’s need in the sleep planner, not this score.
-      </p>
-      <p>
-        Sleep consistency is the Sleep Regularity Index: how closely your sleep and wake times match from one day to the next, over the last 7
-        days.
-      </p>
+      <p>Sleep Performance scores last night against your need from six parts: time asleep, deep and REM sleep, how far your heart rate dipped, efficiency and how rarely you woke. Your need is a 7.5-hour goal, plus up to 1.7 hours for the day’s Strain, plus half your sleep debt (at most an hour).</p>
+      <p>Sleep debt comes from the last 7 days’ sleep, naps included, against 7.5 hours each, recent nights counting most. Sleep consistency is how closely the times you are asleep agree across those days.</p>
       {SOURCE_NOTE}
     </>
   ),
@@ -109,10 +90,7 @@ export const ENERGY_INFO: InfoContent = {
   title: "Energy Bank",
   body: (
     <>
-      <p>
-        Energy Bank estimates how much energy you have left today, from 0 to 100. It starts each morning from your Recovery and Sleep, drains
-        with exertion and stressful stretches, and recharges during calm, still periods and naps. It is an estimate, not a measurement.
-      </p>
+      <p>Energy Bank estimates how much energy you have in reserve, from 1 to 100. Sleep charges it, calm awake time charges it a little, and stress, including the stress of a workout, drains it. The level carries over from one day to the next, and shows from your eighth day. It is an estimate, not a measurement.</p>
       <Rows
         rows={[
           ["bg-recovery-green", "67-100: plenty in reserve."],
@@ -128,7 +106,7 @@ export const STRAIN_RECOVERY_INFO: InfoContent = {
   title: "Strain & recovery",
   body: (
     <>
-      <p>Your last 7&nbsp;days side by side: Day Strain in blue on the left scale, from 0 to 21, and Recovery on the right scale, from 0 to 100%.</p>
+      <p>Your last 7&nbsp;days side by side: Day Strain in blue on the left scale and Recovery on the right, both from 0 to 100%.</p>
       <p>High strain on one day often shows up as lower Recovery the next morning. Days without a score are left as gaps.</p>
     </>
   ),

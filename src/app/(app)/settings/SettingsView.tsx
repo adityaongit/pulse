@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { GoogleFit } from "@/components/brand/GoogleFit"
 import { Mark } from "@/components/brand/Mark"
+import { HeartRateZonesCard, SleepGoalCard } from "./GoalSettings"
 import { AppSettings, SignOutForm } from "./AppSettings"
 import { AvatarButtons, ChangePasswordButton, DeleteAccountButton, DisconnectButton, EditProfileButton, SwitchGoogleButton, ThemePicker } from "./SettingsClient"
 import { SettingsLayout, type SettingsSection } from "./SettingsLayout"
@@ -236,6 +237,7 @@ export function Profile({ profile }: { profile: SettingsVM["profile"] }) {
     ["Age", String(profile.age)],
     ["Sex", profile.sex === "male" ? "Male" : "Female"],
     ["Height", profile.heightCm ? `${profile.heightCm}\u00a0cm` : "Not set"],
+    ["Waist", profile.waistCm ? `${profile.waistCm}\u00a0cm` : "Not set"],
     ["Max heart rate", `${profile.maxHr}\u00a0bpm, ${profile.maxHrSource}`],
     ["Time zone", profile.timeZone],
     ["Time format", profile.timeFormat === "12" ? "12-hour" : "24-hour"],
@@ -247,7 +249,7 @@ export function Profile({ profile }: { profile: SettingsVM["profile"] }) {
       title="Profile"
       action={
         <EditProfileButton
-          defaults={{ birthDate: profile.birthDate, sex: profile.sex, maxHr: profile.maxHrSource === "set" ? profile.maxHr : null, heightCm: profile.heightCm, timeZone: profile.timeZone, timeFormat: profile.timeFormat }}
+          defaults={{ birthDate: profile.birthDate, sex: profile.sex, maxHr: profile.maxHrSource === "set" ? profile.maxHr : null, heightCm: profile.heightCm, waistCm: profile.waistCm, timeZone: profile.timeZone, timeFormat: profile.timeFormat }}
         />
       }
     >
@@ -283,6 +285,16 @@ export function SettingsView({ vm, now, account, coach, pushKey = null, initial 
               <DeleteAccountButton />
             </div>
           )}
+        </>
+      ),
+    },
+    {
+      id: "goals",
+      label: "Goals & zones",
+      node: (
+        <>
+          <SleepGoalCard goal={vm.sleepGoal} />
+          <HeartRateZonesCard zones={vm.zones} />
         </>
       ),
     },

@@ -189,6 +189,21 @@ export const stepsDays = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.bucket] })],
 );
 
+/**
+ * HRV samples (RMSSD, ms), same layout as hr_days: Fitbit writes one every 5 minutes through the night. The engine labels
+ * them by sleep stage for Stress and Energy Bank; the nightly mean stays in daily_metrics.hrv_ms.
+ */
+export const hrvDays = pgTable(
+  "hrv_days",
+  {
+    userId: userId(),
+    bucket: integer("bucket").notNull(),
+    offsets: integer("offsets").array().notNull(),
+    values: real("values").array().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.bucket] })],
+);
+
 export const dailyMetrics = pgTable(
   "daily_metrics",
   {
@@ -379,6 +394,8 @@ export const dailyScores = pgTable(
     strain: jsonb("strain"),
     activities: jsonb("activities"),
     sessionRhrBpm: real("session_rhr_bpm"),
+    /** Stretches of elevated heart rate with no workout recorded (autoWorkout.ts), shown only. */
+    detected: jsonb("detected"),
     // Stage 2
     recovery: jsonb("recovery"),
     sleep: jsonb("sleep"),
@@ -391,6 +408,8 @@ export const dailyScores = pgTable(
     healthspan: jsonb("healthspan"),
     fitness: jsonb("fitness"),
     journalImpact: jsonb("journal_impact"),
+    hrvStatus: jsonb("hrv_status"),
+    training: jsonb("training"),
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
@@ -462,6 +481,13 @@ export const profile = pgTable("profile", {
   /** Measured max HR; null means estimate it from age. */
   maxHr: integer("max_hr"),
   heightCm: real("height_cm"),
+  /** Waist, cm: sharpens Pulse's own VO2 max estimate (Nes 2011). */
+  waistCm: real("waist_cm"),
+  /** The sleep goal in hours, and whether the person set it or took the automatic estimate. Null: 7.5 h. */
+  sleepGoalHours: real("sleep_goal_hours"),
+  sleepGoalMethod: text("sleep_goal_method", { enum: ["manual", "automatic"] }),
+  /** The person's own lower bounds of zones 1 to 5, bpm. Null: 50, 60, 70, 80 and 90 % of max HR. */
+  hrZones: jsonb("hr_zones").$type<number[]>(),
   /** IANA zone the person lives in: their days start at local midnight there. Chosen at onboarding. */
   timeZone: text("time_zone").notNull(),
   /** How clock times are shown. Display only: a change does not recompute scores. */

@@ -1,5 +1,5 @@
 import { connection } from "next/server"
-import { Archive, BookOpen, CalendarDays, CalendarRange, ChartLine, Database, ListChecks, Palette, Plug, UserRound, BotMessageSquare } from "lucide-react"
+import { Archive, BookOpen, CalendarDays, CalendarRange, ChartLine, Database, ListChecks, Palette, Plug, Target, UserRound, BotMessageSquare } from "lucide-react"
 import { formatDay, rangeLabel } from "@/lib/format"
 import { coachAccess } from "@/server/coach/store"
 import { userCtx } from "@/server/queries/common"
@@ -19,6 +19,7 @@ export default async function MorePage() {
   // Below 1280 px (where the sidebar lists Settings) each part of Settings is a row here, as the reference app's "Account & settings".
   const settings: LinkListRow[] = [
     { icon: UserRound, label: "Account", href: "/settings?s=account" },
+    { icon: Target, label: "Goals & zones", href: "/settings?s=goals" },
     { icon: Plug, label: "Data source", href: "/settings?s=source" },
     { icon: Palette, label: "App", href: "/settings?s=app" },
     ...(coach ? [{ icon: BotMessageSquare, label: "Coach", href: "/settings?s=coach" }] : []),

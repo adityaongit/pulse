@@ -34,6 +34,7 @@ import {
   mapExtra,
   mapHeartRate,
   mapHeight,
+  mapHrv,
   mapLogEntries,
   mapRecords,
   mapRollup,
@@ -67,7 +68,7 @@ type Job =
   | { key: string; kind: "rollup"; type: RollupType }
   | { key: string; kind: "extra"; type: ExtraType }
   | { key: string; kind: "records"; type: "electrocardiogram" | "irregular-rhythm-notification" }
-  | { key: string; kind: "sleep" | "exercise" | "hr" | "steps" | "height"; type: DataTypeId };
+  | { key: string; kind: "sleep" | "exercise" | "hr" | "hrv" | "steps" | "height"; type: DataTypeId };
 
 /** Shown-only extras (src/lib/extraMetrics.ts). heart-rate's roll-up gets its own key: "heart-rate" is the sample list. */
 export const EXTRA_JOBS: Job[] = [
@@ -95,6 +96,7 @@ const JOBS: Job[] = [
   { key: "time-in-heart-rate-zone", kind: "rollup", type: "time-in-heart-rate-zone" },
   // Personal ranges (rhr/hrv) are not fetched: the API answers UNSUPPORTED_DATA_TYPE_ACTION to a roll-up on the
   // daily types (checked on a real account, 2026-10-03), so Health Monitor keeps Pulse's own ranges.
+  { key: "heart-rate-variability", kind: "hrv", type: "heart-rate-variability" },
   { key: "heart-rate", kind: "hr", type: "heart-rate" },
   // Last, so the scored data lands first; each fails on its own (a scope granted later, a 400 on a new type).
   ...EXTRA_JOBS,
@@ -387,6 +389,12 @@ function writer(tz: string, userId: number) {
       }
       case "hr":
         return writeHr(db, mapHeartRate(points), win);
+      case "hrv": {
+        // As heart rate (writeHr): an empty or unreadable answer never wipes a window.
+        const hrv = mapHrv(points);
+        if (hrv.size) for (const ts of await mergeSamples(db, "hrv", userId, win, hrv, "replace")) dirty.add(dayOf(ts));
+        break;
+      }
       case "steps": {
         // Max with the stored minute too: a multi-minute interval that starts before the re-fetch
         // window must not shrink the minutes it spills into.

@@ -93,29 +93,30 @@ export async function getStrain(day: string, ctx: QueryCtx): Promise<StrainVM> {
   };
 }
 
-const fmt1 = (x: number) => x.toFixed(1);
+/** Strain as a whole percent: "42%". */
+const pct = (x: number) => `${Math.round(x)}%`;
 
 /** Strain Coach copy (spec §7.3), by position against today's target. */
 export function coach(strain: Metric<number>, target: { low: number; high: number } | null, row: DayRow | undefined): string | null {
   if (strain.value == null || !target) return null;
   const { low, high } = target;
-  const range = `${fmt1(low)} - ${fmt1(high)}`;
+  const range = `${Math.round(low)} - ${pct(high)}`;
   if (row?.recovery?.value != null && row.recovery.value < 34) return `Your body needs rest today. Keep strain between ${range.replace(" - ", " and ")}.`;
   if (strain.value < low) {
-    // ponytail: about 8 minutes of moderate activity per strain point near the target; a rough guide, not a model.
-    const minutes = Math.max(10, Math.round(((low - strain.value) * 8) / 5) * 5);
-    return `Your target today is ${range}. You are at ${fmt1(strain.value)}, so about ${minutes} minutes of moderate activity would put you in range.`;
+    // ponytail: about 1.7 minutes of moderate activity per strain percent near the target; a rough guide, not a model.
+    const minutes = Math.max(10, Math.round(((low - strain.value) * 1.7) / 5) * 5);
+    return `Your target today is ${range}. You are at ${pct(strain.value)}, so about ${minutes} minutes of moderate activity would put you in range.`;
   }
   if (strain.value <= high) return `You are inside today’s target of ${range}. More strain from here adds load faster than benefit.`;
   return "You are past today’s target. Prioritise sleep tonight to recover.";
 }
 
 export const zoneBounds = (lower: number[]): ZoneRow[] =>
-  lower.map((min, i) => ({ zone: i + 1, label: ZONE_NAMES[i], min: Math.round(min), max: i < lower.length - 1 ? Math.round(lower[i + 1]) - 1 : null, seconds: 0 }));
+  lower.map((min, i) => ({ zone: i + 1, label: ZONE_NAMES[i], min: Math.ceil(min), max: i < lower.length - 1 ? Math.ceil(lower[i + 1]) - 1 : null, seconds: 0 }));
 
 /** How the day's zones are set, under the zone rows. */
 export const zoneNote = (row: DayRow | undefined, ctx: QueryCtx) =>
-  `Zones on your heart-rate reserve: resting ${Math.round(row?.s1?.restingHr ?? 0)} to max ${row?.s1?.maxHr ?? ctx.profile.maxHr} bpm.`;
+  row?.s1?.engine?.strain?.zones ? "Your own heart-rate zones, set in Settings." : `Zones as a share of your max heart rate, ${row?.s1?.maxHr ?? ctx.profile.engineMaxHr} bpm.`;
 
 export function zoneRows(row: DayRow | undefined, seconds = row?.s1?.zoneSeconds, below = row?.s1?.zoneBelowSeconds): Metric<ZoneRow[]> {
   const s1 = row?.s1;

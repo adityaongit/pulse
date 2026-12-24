@@ -13,6 +13,7 @@ import type {
   FitnessRow,
   HealthMonitorRow,
   HealthspanRow,
+  HrvStatusRow,
   RecoveryRow,
   SleepPlannerRow,
   SleepRow,
@@ -21,9 +22,12 @@ import type {
   StrainTargetRow,
   StressRow,
   TrainingLoadRow,
+  TrainingRow,
 } from "../pipeline";
 import { STRENGTH_TYPES } from "@/core/algorithms/healthspan";
-import { toStrainScale } from "@/core/scoring/strain";
+import type { DetectedActivity } from "@/core/algorithms/autoWorkout";
+import { zonesOf as engineZones } from "@/core/engine/strain";
+import { dayRestingHr } from "../pipeline/restingHr";
 import { stressLevel } from "@/lib/bands";
 import { addDays, localDay, localMidnight } from "../time";
 import type { ActivityKind, DayPoint, Metric, MetricTag, ReasonCode, SleepPlanVM, Span, StressDayChart, TimelineItem, TimePoint } from "./types";
@@ -87,7 +91,11 @@ export type DayRow = {
   day: string;
   s1: Stage1Day | null;
   activities: Stage1Activity[];
+  /** Workouts stage 1 found from raised heart rate with none recorded (autoWorkout.ts): shown, never scored. */
+  detected: DetectedActivity[];
   sessionRhr: number | null;
+  /** The day's resting HR (dayRestingHr), the one Recovery and Health Monitor score and every screen shows. */
+  rhr: number | null;
   recovery: RecoveryRow | null;
   sleep: SleepRow | null;
   trainingLoad: TrainingLoadRow | null;
@@ -98,10 +106,27 @@ export type DayRow = {
   healthMonitor: HealthMonitorRow | null;
   healthspan: HealthspanRow | null;
   fitness: FitnessRow | null;
+  hrvStatus: HrvStatusRow | null;
+  training: TrainingRow | null;
   metrics: MetricsRow | null;
   /** Google's shown-only daily roll-ups (src/lib/extraMetrics.ts); a key is absent when that day has none. */
   extra: Partial<Record<ExtraKey, number>>;
 };
+
+/**
+ * The screens' zones are the Pulse engine's (% of max HR): a stored day or workout with engine zone seconds shows those,
+ * zone 0 as the time below zone 1, with the engine's lower bounds (the person's own when the day was scored on them).
+ */
+function engineZoned(s1: Stage1Day): Stage1Day {
+  const st = s1.engine?.strain;
+  if (!st?.zoneS || st.maxHr == null) return s1;
+  return { ...s1, zoneSeconds: st.zoneS.slice(1), zoneBelowSeconds: st.zoneS[0], zoneLower: [...engineZones(st.maxHr, st.zones).lowest], maxHr: st.maxHr };
+}
+
+function engineZonedActivity(a: Stage1Activity, s1: Stage1Day | null): Stage1Activity {
+  const z = a.engine?.zoneS;
+  return z && s1?.engine?.strain?.maxHr != null ? { ...a, zoneSeconds: z.slice(1), zoneBelowSeconds: z[0] } : a;
+}
 
 /** Every day in [from, to], one query per table (in parallel); days without rows come back empty. */
 export async function loadDays(ctx: QueryCtx, from: string, to: string): Promise<Map<string, DayRow>> {
@@ -115,6 +140,7 @@ export async function loadDays(ctx: QueryCtx, from: string, to: string): Promise
         day: s.day,
         strain: s.strain,
         activities: s.activities,
+        detected: s.detected,
         sessionRhr: s.sessionRhrBpm,
         recovery: s.recovery,
         sleep: s.sleep,
@@ -126,6 +152,8 @@ export async function loadDays(ctx: QueryCtx, from: string, to: string): Promise
         healthMonitor: s.healthMonitor,
         healthspan: s.healthspan,
         fitness: s.fitness,
+        hrvStatus: s.hrvStatus,
+        training: s.training,
       })
       .from(s)
       .where(and(eq(s.userId, userId), gte(s.day, from), lte(s.day, to))),
@@ -162,11 +190,14 @@ export async function loadDays(ctx: QueryCtx, from: string, to: string): Promise
   const out = new Map<string, DayRow>();
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const r = scores.get(d);
+    const s1 = (r?.strain as Stage1Day | null) ?? null;
     out.set(d, {
       day: d,
-      s1: (r?.strain as Stage1Day | null) ?? null,
-      activities: (r?.activities as Stage1Activity[] | null) ?? [],
+      s1: s1 && engineZoned(s1),
+      activities: ((r?.activities as Stage1Activity[] | null) ?? []).map((a) => engineZonedActivity(a, s1)),
+      detected: (r?.detected as DetectedActivity[] | null) ?? [],
       sessionRhr: r?.sessionRhr ?? null,
+      rhr: dayRestingHr(metrics.get(d)?.rhrBpm, r?.sessionRhr),
       recovery: (r?.recovery as RecoveryRow | null) ?? null,
       sleep: (r?.sleep as SleepRow | null) ?? null,
       trainingLoad: (r?.trainingLoad as TrainingLoadRow | null) ?? null,
@@ -177,6 +208,8 @@ export async function loadDays(ctx: QueryCtx, from: string, to: string): Promise
       healthMonitor: (r?.healthMonitor as HealthMonitorRow | null) ?? null,
       healthspan: (r?.healthspan as HealthspanRow | null) ?? null,
       fitness: (r?.fitness as FitnessRow | null) ?? null,
+      hrvStatus: (r?.hrvStatus as HrvStatusRow | null) ?? null,
+      training: (r?.training as TrainingRow | null) ?? null,
       metrics: metrics.get(d) ?? null,
       extra: extra.get(d) ?? {},
     });
@@ -233,7 +266,23 @@ export const maybe = (v: number | null | undefined, reason: ReasonCode, provisio
 /** Why strain-type (HR) data is missing. */
 export const hrReason = (s1: Stage1Day | null): ReasonCode => (!s1 || s1.hrCount === 0 ? "band_not_worn" : "insufficient_hr_data");
 
-export const toStrain = toStrainScale;
+/** Daily Strain, a percent (the Pulse engine, stage 1's `engine.strain`); null on a day without one. */
+export const dayStrainOf = (s1: Stage1Day | null | undefined): number | null => s1?.engine?.strain?.value ?? null;
+
+/** A workout's strain, a percent; null without one. */
+export const activityStrainOf = (a: Stage1Activity | null | undefined): number | null => a?.engine?.strain ?? null;
+
+/** The night's need in minutes: the full need it was scored against (baseline + strain + debt − naps), else the baseline. */
+export const nightNeedMin = (s: Pick<SleepRow, "needHours" | "needMin"> | null | undefined): number | null => (s ? (s.needMin ?? s.needHours * 60) : null);
+
+/** The day's VO2 max: Google's (the latest run in 90 days, else the latest daily value), else Pulse's own estimate. */
+export const vo2Of = (r: DayRow): { value: number; estimate: boolean } | null =>
+  r.fitness?.reason === null
+    ? { value: r.fitness.vo2max, estimate: false }
+    : r.healthspan?.fitnessEstimate
+      ? { value: r.healthspan.fitnessEstimate.vo2max, estimate: true }
+      : null;
+
 export const ms = (s: number) => s * 1000;
 
 export function meanSd(xs: (number | null | undefined)[]) {
@@ -309,7 +358,8 @@ export function exercisesBetween(ctx: QueryCtx, from: string, to: string): Promi
 export function activityItem(e: ExerciseRow, row: DayRow | undefined): Extract<TimelineItem, { kind: "activity" }> {
   const kind = activityKind(e.type);
   const a = row?.activities.find((x) => x.id === e.id);
-  const strain = a?.effort != null ? ok(toStrain(a.effort)) : none<number>(a && a.hrCount > 0 ? "insufficient_hr_data" : "band_not_worn");
+  const value = activityStrainOf(a);
+  const strain = value != null ? ok(value) : none<number>(a && a.hrCount > 0 ? "insufficient_hr_data" : "band_not_worn");
   return { kind: "activity", id: e.id, day: e.day, name: ACTIVITY_NAME[kind], activityKind: kind, strain, start: ms(e.startTs), end: ms(e.endTs), ...distanceOf(e) };
 }
 
@@ -400,7 +450,8 @@ export function sleepMetric(row: DayRow | undefined, isToday: boolean): Metric<n
 
 export function strainMetric(row: DayRow | undefined): Metric<number> {
   const s1 = row?.s1;
-  return s1?.effort != null ? ok(toStrain(s1.effort)) : none(hrReason(s1 ?? null));
+  const v = dayStrainOf(s1);
+  return v != null ? ok(v) : none(hrReason(s1 ?? null));
 }
 
 /** The day's stress line for the Stress Monitor screen and Home's tile: every 2nd still minute, spans, now (spec §7.9). */

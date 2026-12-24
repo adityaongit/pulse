@@ -58,7 +58,7 @@ export function Evidence({ name, output }: { name: string; output: unknown }) {
     const d = output as CoachOutputs["get_activities"]
     if (!d.workouts) return <BasedOn href="/activities">Workouts</BasedOn>
     return <div className="space-y-2"><Card title={`Workouts · ${d.start} to ${d.end}`}>
-      {d.workouts.length ? d.workouts.slice(0, 5).map((v) => <KeyStatRow key={v.id} variant="row" label={v.name} metric={metric(v.strain)} format="decimal1" direction="none" caption={`${v.day} · ${v.minutes} min · Strain`} href={`/activity/${encodeURIComponent(v.id)}`} />) : <p className="text-[13px] text-muted-foreground">No workouts recorded in this period.</p>}
+      {d.workouts.length ? d.workouts.slice(0, 5).map((v) => <KeyStatRow key={v.id} variant="row" label={v.name} metric={metric(v.strain)} unit="%" format="int" direction="none" caption={`${v.day} · ${v.minutes} min · Strain`} href={`/activity/${encodeURIComponent(v.id)}`} />) : <p className="text-[13px] text-muted-foreground">No workouts recorded in this period.</p>}
       {d.total > 5 && <p className="mt-2 text-[12px] text-muted-foreground">Showing 5 of {d.total} recorded workouts.</p>}
     </Card><BasedOn href="/activities">Recorded workouts · {d.start} to {d.end}</BasedOn></div>
   }
@@ -67,7 +67,7 @@ export function Evidence({ name, output }: { name: string; output: unknown }) {
     const a = d.workout
     if (!a) return <p className="text-[13px] text-muted-foreground">That workout is unavailable.</p>
     return <div className="space-y-2"><Card title={`${a.name} · ${a.day}`}>
-      <KeyStatRow variant="row" label="Activity strain" metric={metric(a.strain)} format="decimal1" direction="none" />
+      <KeyStatRow variant="row" label="Activity strain" metric={metric(a.strain)} unit="%" format="int" direction="none" />
       {a.stats.slice(0, 3).map((v) => <KeyStatRow key={v.label} variant="row" label={v.label} metric={metric(v)} unit={v.unit ?? undefined} format="decimal1" average={v.baseline} direction="none" />)}
       <ZoneBars variant="rows" data={a.zones} note={a.zoneNote} />
     </Card><BasedOn href={`/activity/${encodeURIComponent(a.id)}`}>{a.name} · {a.day}</BasedOn></div>
@@ -93,7 +93,7 @@ export function Evidence({ name, output }: { name: string; output: unknown }) {
     const d = output as CoachOutputs["get_report"]
     if (!("scores" in d) || !d.scores) return <p className="text-[13px] text-muted-foreground">No report available yet.</p>
     return <div className="space-y-2"><Card title={`Report · ${d.start} to ${d.end}${d.partial ? " · Partial" : ""}`}>
-      {d.scores.map((v) => <KeyStatRow key={v.score} variant="row" label={v.score} metric={metric(v)} format="decimal1" direction="none" />)}
+      {d.scores.map((v) => <KeyStatRow key={v.score} variant="row" label={v.score} metric={metric(v)} unit="%" format="int" direction="none" />)}
     </Card><BasedOn href={d.period ? `/reports/${encodeURIComponent(d.period)}` : "/reports"}>Report · {d.start} to {d.end}</BasedOn></div>
   }
   if (name === "get_profile") return <BasedOn href="/settings?s=account">Your profile</BasedOn>

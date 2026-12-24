@@ -282,7 +282,7 @@ function StartActivitySheet({
               <div className="rounded-t-[28px] bg-sheet px-4 pt-4 pb-[max(env(safe-area-inset-bottom),16px)] shadow-sheet">
                 <div className="flex min-h-14 items-center gap-4">
                   <span className="font-numeric text-xl leading-7 font-bold tabular-nums">
-                    {strainTarget ? `${formatValue("decimal1", strainTarget[0])}–${formatValue("decimal1", strainTarget[1])}` : MISSING}
+                    {strainTarget ? `${formatValue("int", strainTarget[0])}–${formatValue("pct", strainTarget[1])}` : MISSING}
                   </span>
                   <Label htmlFor="start-target" className="flex-1 text-xs leading-4 font-bold tracking-[0.1em] uppercase">
                     Strain target

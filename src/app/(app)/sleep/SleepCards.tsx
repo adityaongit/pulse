@@ -1,4 +1,4 @@
-// Sleep's measure cards drawn the way WHOOP draws them: hours against need as two bars, the last five nights' bed and
+// Sleep's measure cards: hours against need as two bars, the last five nights' bed and
 // wake times against your usual ones, efficiency as asleep and awake bars marked where you woke, and sleep stress by
 // level. Plain DOM meters, except the stress line.
 import { cn } from "@/lib/utils"
@@ -261,7 +261,7 @@ const LEVELS: StressLevel[] = ["high", "medium", "low"]
 
 /**
  * The reference app's Sleep Stress card (sleep-stress-card, sleep-stress-card-2): the share of the night in high stress against the prior
- * 30 nights, the night's 0-3 line, then a row per level with its share, time and a filled hatched track. Built and off
+ * 30 nights, the night's 0-100 line, then a row per level with its share, time and a filled hatched track. Built and off
  * (`FEATURES.sleepStress`) until Pulse scores stress during sleep.
  */
 export function SleepStress({ vm }: { vm: SleepVM }) {

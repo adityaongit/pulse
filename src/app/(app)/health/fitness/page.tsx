@@ -17,26 +17,24 @@ import { LoadChart } from "./LoadChart"
 export const metadata = { title: "Fitness" }
 
 const BODY = "text-[15px] leading-[22px] text-pretty text-foreground-secondary"
-// Both thresholds follow the pipeline: ACWR shows after 14 days of strain (readiness `minChronic`), fitness and fatigue
-// after 14 days in a row (training load `minimumDays`).
-const NO_LOAD = "Training load needs 14 days of strain."
-const NO_FFS = "Fitness, fatigue and form need 14 days of strain in a row."
+// The engine's load calibrates until its confidence reaches 0.35: active days in the last 42, and recent ones.
+const NO_LOAD = "Needs workouts on about 10 of the last 42 days, a few of them recent."
 
 const INFO = {
   title: "About Fitness",
   body: (
     <p>
       VO2 max is the most oxygen your body can use during hard exercise. Pulse ranks it against people of your age and sex from the FRIEND registry.
-      Training load compares your last 7 days of strain with your last 28 (the acute to chronic ratio); 0.8 to 1.3 is the usual sweet spot.
+      Training load compares your last week of workout load with your last six weeks. 0.8 to 1.5 is optimal; 1.5 and above is a spike.
     </p>
   ),
 }
 
 const STATUS: Record<NonNullable<FitnessVM["trainingLoad"]["value"]>["status"], { word: string; body: string }> = {
-  detraining: { word: "Detraining", body: "Detraining: your recent load is well below your usual. Fitness slowly drops if this lasts." },
-  optimal: { word: "Optimal", body: "Optimal: your recent load matches what you are used to." },
-  pushing: { word: "Pushing", body: "Pushing: load is rising faster than usual. Watch your Recovery." },
-  high_risk: { word: "High risk", body: "High risk: load jumped well above your usual. Injury and illness risk rise." },
+  detraining: { word: "Detraining", body: "Your recent load is below your usual and your fitness is falling." },
+  optimal: { word: "Optimal", body: "Your recent load matches what you are used to." },
+  pushing: { word: "Pushing", body: "Load is above your usual while your Recovery is low. Ease off." },
+  high_risk: { word: "High risk", body: "Load jumped well above your usual. Injury and illness risk rise." },
 }
 const CATEGORIES = ["Poor", "Fair", "Good", "Excellent", "Superior"]
 
@@ -50,7 +48,7 @@ function Hero({ vo2 }: { vo2: FitnessVM["vo2"] }) {
         <span className={LABEL}>VO2 max</span>
         <span className={cn(LABEL, categoryTone(v.category))}>{categoryWord(v.category)}</span>
       </p>
-      <p className={CAPTION}>{v.source === "run" ? `From a run on ${formatDay(v.sourceDay, DAY.monthDay)}` : "Daily estimate from Fitbit"}</p>
+      <p className={CAPTION}>{v.source === "run" ? `From a run on ${formatDay(v.sourceDay, DAY.monthDay)}` : v.source === "daily" ? "Daily estimate from Fitbit" : "Pulse estimate from resting heart rate and activity"}</p>
       {vo2.provisional && <MetricTags extra={["estimate"]} />}
     </div>
   )
@@ -127,7 +125,7 @@ export default async function FitnessPage() {
                 max={2}
                 format="decimal2"
                 bands={[
-                  { from: 0.8, to: 1.3, tone: "optimal" },
+                  { from: 0.8, to: 1.49, tone: "optimal" },
                   { from: 1.5, to: 2, tone: "warning" },
                 ]}
                 ends={["0.5", "1.0", "1.5", "2.0"]}
@@ -138,13 +136,13 @@ export default async function FitnessPage() {
             <ReasonPlaceholder reason="calibrating" size="md" copy={NO_LOAD} />
           )}
         </SectionShell>,
-        <SectionShell key="ffs" variant="card" title="Fitness, fatigue and form">
+        <SectionShell key="ffs" variant="card" title="Load and form">
           {vm.loadReason ? (
-            <ReasonPlaceholder reason={vm.loadReason.reason} size="md" copy={NO_FFS} />
+            <ReasonPlaceholder reason={vm.loadReason.reason} size="md" copy={NO_LOAD} />
           ) : (
             <>
               <LoadChart load={vm.load} />
-              <p className={cn(CAPTION, "mt-2")}>Fitness is your 42-day load, fatigue your 7-day load, form the difference.</p>
+              <p className={cn(CAPTION, "mt-2")}>Long-term load is your last 42 days of workouts, short-term your last 7, and form the difference.</p>
             </>
           )}
         </SectionShell>,

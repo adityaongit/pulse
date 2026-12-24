@@ -8,7 +8,9 @@
 // Determinism: the same database gives byte-identical daily_scores, and writes only touch rows whose
 // JSON differs, so an unchanged recompute writes nothing.
 import { type Db, getDb, row, sql } from "../db";
-import { getProfile } from "../profile";
+import { learnMaxHr } from "../maxHr";
+import { getProfile, type Profile } from "../profile";
+import { localDay } from "../time";
 import { load } from "./data";
 import { stage1 } from "./stage1";
 import { stage2 } from "./stage2";
@@ -24,11 +26,28 @@ export async function recomputeIfNeeded(userId: number, changed: boolean): Promi
   const db = getDb();
   if (!changed && !(await needsRecompute(db, userId))) return;
   // Scores need age and sex: before onboarding, sync keeps importing and scoring waits.
-  const profile = await getProfile(db, userId);
+  let profile = await getProfile(db, userId);
   if (!profile) return;
-  await recompute(db, { userId, timeZone: profile.timeZone, profile });
+  if (await learnMaxHr(db, userId, profile, localDay(Math.floor(Date.now() / 1000), profile.timeZone))) profile = (await getProfile(db, userId))!;
+  await recompute(db, pipelineOptions(userId, profile));
   console.info(`[pipeline] user ${userId} recomputed in ${lastRun.ms} ms (stage 1: ${lastRun.stage1Days.length} days, stage 2: ${lastRun.stage2Days} days)`);
 }
+
+/** The scorers' options from the stored profile. */
+export const pipelineOptions = (userId: number, p: Profile): PipelineOptions => ({
+  userId,
+  timeZone: p.timeZone,
+  profile: {
+    birthDate: p.birthDate,
+    sex: p.sex,
+    maxHr: p.maxHr,
+    engineMaxHr: p.engineMaxHr,
+    heightCm: p.heightCm,
+    waistCm: p.waistCm,
+    sleepGoalHours: p.sleepGoal?.hours ?? null,
+    hrZones: p.hrZones,
+  },
+});
 
 /** A dirty day, a row from another scoring version, or a newest daily row not yet scored. One round trip. */
 export async function needsRecompute(db: Db, userId: number): Promise<boolean> {

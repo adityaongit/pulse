@@ -26,6 +26,7 @@ import { writeSamples } from "../samples";
 import { addUser, ctxFor, dayAt, NOW, seeded, USER } from "../testing";
 import { getActivities } from "./activities";
 import { getActivity } from "./activity";
+import { getActivityCost } from "./activityCost";
 import { getCalendarMonth } from "./calendar";
 import type { QueryCtx } from "./common";
 import { getFitness, getHealthHub, getHealthspan, getMonitor, getStress } from "./health";
@@ -38,6 +39,7 @@ import { getReport, getReportArchive } from "./reports";
 import { getMore, getSettings, getShellStatus, getWearStreak, getYourData } from "./settings";
 import { getSleep } from "./sleep";
 import { getStrain } from "./strain";
+import { getHrvStatus, getTraining } from "./training";
 import { getTrends } from "./trends";
 import { getTrendView } from "./trendView";
 
@@ -60,6 +62,8 @@ async function screens(ctx: QueryCtx, activityId: string | null, period: string 
     out[`stress@${d}`] = await getStress(d, ctx);
     out[`healthspan@${d}`] = await getHealthspan(d, ctx);
     out[`journal@${d}`] = await getJournal(d, ctx);
+    out[`training@${d}`] = await getTraining(d, ctx);
+    out[`hrvStatus@${d}`] = await getHrvStatus(d, ctx);
   }
   for (const key of DETAIL_KEYS) out[`metric:${key}`] = await getMetricDetail(key, TODAY, ctx);
   for (const m of ["recovery", "hrv", "steps", "weight", "glucose"] as const) out[`trends:${m}`] = await getTrends(m, ctx);
@@ -69,6 +73,7 @@ async function screens(ctx: QueryCtx, activityId: string | null, period: string 
     activityLog: await activityLogContext(ctx),
     hub: await getHealthHub(ctx),
     fitness: await getFitness(ctx),
+    activityCost: await getActivityCost(ctx),
     activities: await getActivities(3650, ctx),
     activity: activityId && (await getActivity(activityId, ctx)),
     calendar: await getCalendarMonth("2026-09", ctx),

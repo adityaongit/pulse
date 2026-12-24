@@ -17,7 +17,7 @@ import {
   recoveryBand,
   recoveryMetric,
   todayOf,
-  toStrain,
+  dayStrainOf,
   vitalReason,
 } from "./common";
 import type { Contributor, KeyStat, Metric, RecoveryVM } from "./types";
@@ -72,7 +72,7 @@ export async function getRecovery(day: string, ctx: QueryCtx): Promise<RecoveryV
 /** Each row's value on a day, for its prior 30-day mean (the same inputs the score uses, else the raw nightly value). */
 const PICK: Record<"hrv" | "rhr" | "resp" | "sleep", (r: DayRow) => number | null | undefined> = {
   hrv: (r) => r.recovery?.inputs.hrv ?? r.metrics?.hrvMs,
-  rhr: (r) => r.recovery?.inputs.rhr ?? r.sessionRhr,
+  rhr: (r) => r.recovery?.inputs.rhr ?? r.rhr,
   resp: (r) => r.recovery?.inputs.resp ?? r.metrics?.respBpm,
   sleep: (r) => (r.recovery?.inputs.sleepPerf != null ? r.recovery.inputs.sleepPerf * 100 : r.sleep?.performance),
 };
@@ -88,7 +88,7 @@ function behaviors(rows: Map<string, DayRow>, exs: ExerciseRow[], day: string, t
     const r = rows.get(d);
     const next = rows.get(addDays(d, 1));
     const perf = next?.sleep?.performance;
-    const effort = r?.s1?.effort;
+    const strain = dayStrainOf(r?.s1);
     const worn = (r?.s1?.hrCount ?? 0) > 0;
     const workouts = exs.filter((e) => e.day === d);
     const w = wake(addDays(d, 1));
@@ -97,7 +97,7 @@ function behaviors(rows: Map<string, DayRow>, exs: ExerciseRow[], day: string, t
       day: d,
       holds: {
         ...(finite(perf) && { sleep86: perf >= 86 }),
-        ...(finite(effort) && { strain7: toStrain(effort) >= 7 }),
+        ...(finite(strain) && { strain7: strain >= 33 }),
         ...((workouts.length || worn) && { earlyWorkout: workouts.some((e) => localMinutes(e.startTs, tz) < 8 * 60) }),
         ...(w !== null && usual.length >= 7 && { consistentWake: Math.abs(w - usual[Math.floor(usual.length / 2)]) <= 30 }),
       },
@@ -137,7 +137,7 @@ export function contributors(row: DayRow | undefined, isToday: boolean): Contrib
       key: "rhr",
       label: "Resting heart rate",
       unit: "bpm",
-      metric: metric("rhr", inputs?.rhr ?? row?.sessionRhr, missing),
+      metric: metric("rhr", inputs?.rhr ?? row?.rhr, missing),
       baseline: base(b?.rhr, usable(b?.rhr)),
       points: pts("rhr"),
       direction: "down",

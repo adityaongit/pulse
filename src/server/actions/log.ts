@@ -6,7 +6,7 @@ import { currentUser, SIGNED_OUT } from "../auth";
 import { getConfig } from "../config";
 import { getDb } from "../db";
 import { deleteEntry, isReadable, rewindSync } from "../log";
-import { LOG_MESSAGE, logFor, logWriter, type LogInput } from "../logging";
+import { LOG_MESSAGE, logFor, logWriter, rescoreDays, type LogInput } from "../logging";
 import { userTimeZone } from "../profile";
 import { requestSync } from "../worker";
 import type { ActionResult } from "./journal";
@@ -34,6 +34,7 @@ export async function deleteLogEntry(input: z.input<typeof Delete>): Promise<Act
   const res = await deleteEntry(getDb(), userId, r.data.id, dataSource === "google" ? logWriter(userId, tz) : null);
   revalidatePath("/journal");
   if (!res.ok) return { ok: false, error: LOG_MESSAGE[res.reason] };
+  if (res.type === "moods" && res.day) await rescoreDays(getDb(), userId, [res.day]);
   if (dataSource === "google" && res.type && res.day && isReadable(res.type)) {
     await rewindSync(getDb(), userId, res.type, res.day, tz);
     requestSync({ userId, force: true });

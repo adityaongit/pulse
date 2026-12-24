@@ -38,8 +38,11 @@ import {
   dayStartOf,
   finite,
   recoveryBand,
-  toStrain,
+  dayStrainOf,
+  nightNeedMin,
+  vo2Of,
 } from "./common";
+import { detectedItem } from "./activityCost";
 import type { ActivityKind, EnergyBankVM, HomeVM, KeyStat, Metric, VitalKey } from "./types";
 
 export const VITAL_LABEL: Record<VitalKey, string> = {
@@ -97,7 +100,7 @@ export async function getHome(day: string, ctx: QueryCtx): Promise<HomeVM> {
     stress: stressNow(row, isToday),
     plan: null,
     stressChart: keys.includes("stress") ? stressChartOf(ctx, row, day, isToday, stressSeries, exs) : null,
-    activities: { title: isToday ? "Today’s activities" : "Activities", items: timelineOf(row, day, exs) },
+    activities: { title: isToday ? "Today’s activities" : "Activities", items: timelineOf(row, day, exs), detected: (row?.detected ?? []).map(detectedItem) },
     energyBank: energyBankVM(ctx, row, day, isToday, ebSeries),
     tonight: planVM(ctx, row, isToday),
     keyStats: keyStats(rows, day, isToday, keys, strength),
@@ -110,34 +113,36 @@ export async function getHome(day: string, ctx: QueryCtx): Promise<HomeVM> {
     strainRecovery: Array.from({ length: 7 }, (_, k) => {
       const d = addDays(day, k - 6);
       const r = rows.get(d);
-      const e = r?.s1?.effort;
+      const e = dayStrainOf(r?.s1);
       const rec = r?.recovery?.value;
       // A day without accrued effort is a gap; zero would show a misleading drop in Strain.
       const scored = finite(e) && (d !== today || e > 0);
-      return { day: d, strain: scored ? toStrain(e) : null, recovery: finite(rec) ? rec : null };
+      return { day: d, strain: scored ? e : null, recovery: finite(rec) ? rec : null };
     }),
   };
 }
 
 export const REVIEW_FROM_MIN = 17 * 60;
-const f1 = (x: number) => x.toFixed(1);
+/** Strain as a whole percent: "42%". */
+const pct = (x: number) => `${Math.round(x)}%`;
 
 type DayScores = { recovery: Metric<number>; strain: Metric<number>; target: [number, number] | null };
 
 export function outlookOf(ctx: QueryCtx, row: DayRow | undefined, s: DayScores, isToday: boolean): HomeVM["outlook"] {
   const review = !isToday || localMinutes(ctx.now, ctx.timeZone) >= REVIEW_FROM_MIN;
   const rec = s.recovery.value;
-  const target = s.target ? `${f1(s.target[0])} - ${f1(s.target[1])}` : null;
+  const target = s.target ? `${Math.round(s.target[0])} - ${pct(s.target[1])}` : null;
   const parts: string[] = [];
   if (!review) {
     if (rec != null) parts.push(`Your Recovery is ${Math.round(rec)}%, ${recoveryBand(rec)}.`);
     if (target) parts.push(`Today’s Strain Target is ${target}.`);
     const main = row?.sleep?.main;
-    if (main && row?.sleep?.needHours) parts.push(`You slept ${hmm(main.asleepMin)} of the ${hmm(row.sleep.needHours * 60)} you needed.`);
+    const need = nightNeedMin(row?.sleep);
+    if (main && need) parts.push(`You slept ${hmm(main.asleepMin)} of the ${hmm(need)} you needed.`);
   } else {
     const n = row?.activities.length ?? 0;
     const acts = n ? `, with ${n} ${n === 1 ? "activity" : "activities"}` : "";
-    if (s.strain.value != null) parts.push(`Day Strain ${isToday ? "is" : "was"} ${f1(s.strain.value)}${target ? ` against a target of ${target}` : ""}${acts}.`);
+    if (s.strain.value != null) parts.push(`Day Strain ${isToday ? "is" : "was"} ${pct(s.strain.value)}${target ? ` against a target of ${target}` : ""}${acts}.`);
     if (rec != null) parts.push(`Recovery ${isToday ? "is" : "was"} ${Math.round(rec)}%.`);
     const st = row?.stress;
     if (st && st.average != null) parts.push(`You spent ${hmm(st.highMin)} in high stress.`);
@@ -206,9 +211,10 @@ export function energyBankVM(ctx: QueryCtx, row: DayRow | undefined, day: string
   if (!eb) return none(isToday ? "awaiting_sleep_sync" : "band_not_worn");
   if (eb.value == null) return none(nightReason(eb.reason, isToday), row?.recovery?.nightsLeft);
   const start = dayStartOf(ctx, day);
-  const wakeM = Math.max(0, Math.floor((eb.wake - start) / 60));
+  // From where the curve starts: midnight when it carries on from yesterday (the night's recharge shows), else wake.
+  const fromM = Math.max(0, Math.floor(((eb.from ?? eb.wake) - start) / 60));
   const untilM = Math.ceil((eb.until - start) / 60);
-  const curve = minutePoints(series, start, 5, wakeM, untilM).filter((p) => p.v != null);
+  const curve = minutePoints(series, start, 5, fromM, untilM).filter((p) => p.v != null);
   return ok(
     {
       current: eb.value,
@@ -264,7 +270,7 @@ const weekly = (rows: Map<string, DayRow>, pick: (r: DayRow) => number | null | 
 
 function statSpecs(row: DayRow | undefined, isToday: boolean, rows: Map<string, DayRow> = new Map(), strength: Map<string, number> = new Map()): Record<DashboardKey, StatSpec> {
   const m = row?.metrics;
-  const rhr = (r: DayRow) => r.metrics?.rhrBpm ?? r.sessionRhr ?? null;
+  const rhr = (r: DayRow) => r.rhr;
   const skin = (r: DayRow) => r.recovery?.inputs.skinTempDev ?? null;
   const skinReason = m?.nightlyTempC != null ? "calibrating" : vitalReason(row, isToday);
   const dailyReason = !row?.s1 || row.s1.hrCount === 0 ? hrReason(row?.s1 ?? null) : "no_data";
@@ -277,7 +283,7 @@ function statSpecs(row: DayRow | undefined, isToday: boolean, rows: Map<string, 
     steps: spec((r) => r.metrics?.steps, maybe(m?.steps, dailyReason), undefined, "up", metricHref("steps")),
     spo2: spec((r) => r.metrics?.spo2Pct, maybe(m?.spo2Pct, vitalReason(row, isToday)), "%", "up", metricHref("spo2")),
     skin: spec(skin, maybe(row && skin(row), skinReason), "°C", "toward_zero", metricHref("skin")),
-    stress: spec((r) => r.stress?.average, maybe(row?.stress?.average, dailyReason), undefined, "down", "/health/stress", "decimal1"),
+    stress: spec((r) => r.stress?.average, maybe(row?.stress?.average, dailyReason), undefined, "down", "/health/stress", "int"),
   } as Record<DashboardKey, StatSpec>;
   // The reference app's rows (dashboard-customize-*, dashboard-tiles-new-metrics*); each opens its Trend View, or its screen where it has none.
   const sleepMain = (r: DayRow) => r.sleep?.main;
@@ -297,12 +303,12 @@ function statSpecs(row: DayRow | undefined, isToday: boolean, rows: Map<string, 
     restorative_pct: scored((r) => { const x = restorative(r); const s = sleepMain(r); return x != null && s?.asleepMin ? (x / s.asleepMin) * 100 : null }, night, "%", "up", trendHref("restorative"), "int"),
     restorative: scored(restorative, night, "min", "up", trendHref("restorative")),
     debt: scored((r) => (sleepMain(r) ? r.sleep!.debtMin : null), night, "min", "down", "/sleep"),
-    strain: scored((r) => (finite(r.s1?.effort) ? toStrain(r.s1.effort) : null), dailyReason, undefined, "neutral", trendHref("strain"), "decimal1"),
+    strain: scored((r) => dayStrainOf(r.s1), dailyReason, "%", "neutral", trendHref("strain"), "int"),
     zones13: scored(weekly(rows, zoneSum(0, 3)), dailyReason, "min", "up", trendHref("zones13")),
     zones45: scored(weekly(rows, zoneSum(3, 5)), dailyReason, "min", "up", trendHref("zones45")),
     zones_all: scored(weekly(rows, zoneSum(0, 5)), dailyReason, "min", "up", "/strain"),
     strength: scored(weekly(rows, strengthDay), dailyReason, "min", "up", trendHref("strength")),
-    vo2max: scored((r) => (r.fitness?.reason === null ? r.fitness.vo2max : null), "no_data", "ml/kg/min", "up", "/health/fitness", "decimal1"),
+    vo2max: scored((r) => vo2Of(r)?.value, "no_data", "ml/kg/min", "up", "/health/fitness", "decimal1"),
     lean_mass: scored(lean, "no_data", "kg", "neutral", metricHref("weight"), "decimal1"),
   } satisfies Record<ScoredKey, StatSpec>);
   for (const b of BODY_METRICS) {
