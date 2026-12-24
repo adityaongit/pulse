@@ -6,6 +6,8 @@ import { toCsv } from "@/server/export";
 import { addTag } from "@/server/journalTags";
 import { saveProfile } from "@/server/profile";
 import { addUser, seeded, TZ, USER } from "@/server/testing";
+import { createToken } from "@/server/mcp/tokens";
+import { GET as coach } from "./coach/route";
 import { GET as daily } from "./daily/route";
 import { GET as journal } from "./journal/route";
 
@@ -17,6 +19,7 @@ const SECRETS = ["at-SECRET-access", "rt-SECRET-refresh"];
 const OTHER_LABEL = "Other-user-SECRET-label";
 
 let db: Db;
+let other: number;
 const ME = { userId: USER, email: "me@example.com", name: "Me", username: "me", image: null };
 const req = (url: string, signedIn = true) => {
   h.user = signedIn ? ME : null;
@@ -32,7 +35,8 @@ beforeAll(async () => {
   await saveProfile(db, USER, { birthDate: "1990-01-01", sex: "male", maxHr: null, heightCm: null, timeZone: TZ });
   await addTag(db, USER, "=cmd", "=HYPERLINK(\"x\")");
   await db.insert(journalEntries).values({ userId: USER, day: "2026-10-01", tag: "=cmd", value: 1 });
-  const other = await addUser(db);
+  other = await addUser(db);
+  await saveProfile(db, other, { birthDate: "1990-01-01", sex: "male", maxHr: null, heightCm: null, timeZone: TZ });
   await addTag(db, other, "other_tag", OTHER_LABEL);
   await db.insert(journalEntries).values({ userId: other, day: "2026-10-01", tag: "other_tag", value: 1 });
   await db.insert(journalNotes).values([{ userId: USER, day: "2026-10-01", text: "Mine" }, { userId: other, day: "2026-10-01", text: "Theirs" }]);
@@ -41,6 +45,22 @@ beforeAll(async () => {
 describe("/export/daily and /export/journal", () => {
   it("refuse a request without a session (401), whatever the proxy did", async () => {
     for (const handler of [daily, journal]) expect((await handler(req("/export/x?format=csv", false))).status).toBe(401);
+  });
+
+  it("a personal access token reads its own user's daily and journal export; coach chats and bad tokens are refused", async () => {
+    const mine = await createToken(db, USER, "Morning brief");
+    const theirs = await createToken(db, other, "Other");
+    const get = (handler: typeof daily, authorization: string) => {
+      h.user = null;
+      return handler(new NextRequest("http://pulse:3000/export/x?format=json", { headers: { authorization } }));
+    };
+    expect((await get(daily, `Bearer ${mine}`)).status).toBe(200);
+    const text = await (await get(journal, `Bearer ${mine}`)).text();
+    expect(text).toContain("Mine");
+    noSecrets(text);
+    expect(await (await get(journal, `Bearer ${theirs}`)).text()).not.toContain("Mine");
+    expect((await get(coach as typeof daily, `Bearer ${mine}`)).status).toBe(401);
+    for (const bad of ["Bearer pulse_wrong", "Bearer oat_x", mine, ""]) expect((await get(daily, bad)).status, bad).toBe(401);
   });
 
   it("daily CSV: an attachment, one row per day, the documented columns, no secrets", async () => {
