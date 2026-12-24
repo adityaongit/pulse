@@ -2,8 +2,8 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { usePathname, useSearchParams } from "next/navigation"
-import { createLucideIcon, HeartPulse, Menu, NotebookPen, Settings, type LucideIcon } from "lucide-react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { createLucideIcon, HeartPulse, Menu, NotebookPen, Search, Settings, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Mark } from "@/components/brand/Mark"
 import { Wordmark } from "@/components/brand/Wordmark"
@@ -142,7 +142,7 @@ function Rail({ current, wide, pathname }: { current: number; wide: boolean; pat
 /** Laptop sidebar, 232 px, floating (inferred, I2), with Settings under a hairline. */
 function Sidebar({ current, pathname }: { current: number; pathname: string }) {
   // Reports, Trends and the rest live in More (U21), so each destination is listed once.
-  const extra = [{ href: "/settings", match: "/settings", label: "Settings", icon: Settings }]
+  const extra = [{ href: "/search", match: "/search", label: "Search", icon: Search }, { href: "/settings", match: "/settings", label: "Settings", icon: Settings }]
   const extraActive = extra.some((e) => pathname.startsWith(e.match))
   const tab = extraActive ? -1 : current
   const go = useTabNavigate()
@@ -259,6 +259,18 @@ function CheckInAction({ variant }: { variant: "float" | "rail" | "sidebar" }) {
  */
 export function AppNav() {
   const pathname = usePathname()
+  const router = useRouter()
+  // Cmd+K (Ctrl+K off a Mac, where it edits text) opens Search from anywhere, on the day on screen.
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "k" || !(/Mac/.test(navigator.platform) ? e.metaKey : e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return
+      e.preventDefault()
+      const d = new URLSearchParams(location.search).get("d")
+      if (location.pathname !== "/search") router.push(d ? `/search?d=${encodeURIComponent(d)}` : "/search")
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [router])
   const index = TABS.findIndex((t) => t.tab === tabForPath(pathname))
   const root = ROOTS.has(pathname)
   // The coach and Settings keep the rail on laptop too: their own panel sits beside it, and two full sidebars read as one too many.
