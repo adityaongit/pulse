@@ -50,7 +50,7 @@ export default async function ActivityPage({ params }: PageProps<"/activity/[id]
       align="start"
       titleIcon={<Icon />}
       backHref={strainHref}
-      action={<ActivityMenu strainHref={strainHref} settingsHref={HR_SETTINGS} />}
+      action={<ActivityMenu strainHref={strainHref} settingsHref={HR_SETTINGS} own={vm.own ? { id: vm.id, name: vm.name } : null} />}
       hero={
         <div className="w-full space-y-6">
           {FEATURES.strengthTrainer && vm.kind === "strength" && <WorkoutBanner />}
@@ -61,7 +61,7 @@ export default async function ActivityPage({ params }: PageProps<"/activity/[id]
       primary={
         noHr ? (
           <Card className="items-center gap-0 px-4 py-2">
-            <ReasonPlaceholder reason={vm.hr.reason} size="md" copy={noHrCopy(vm.hr.reason)} />
+            <ReasonPlaceholder reason={vm.hr.reason} size="md" copy={noHrCopy(vm)} />
           </Card>
         ) : (
           <div className="space-y-6">
@@ -178,8 +178,10 @@ function CardioMuscular({ split }: { split: NonNullable<ActivityVM["split"]> }) 
 }
 
 /** The one band-off notice: what is missing and why. */
-function noHrCopy(reason: string | null | undefined) {
+function noHrCopy({ own, hr: { reason } }: ActivityVM) {
   const what = "heart rate, zones or strain for this activity"
+  // Added or recorded here, so the band may simply not have synced that far yet.
+  if (own) return `No band heart rate for this time yet, so there's no ${what}. It fills in after the next sync if you wore the band.`
   return reason === "band_not_worn" ? `Band not worn, so there's no ${what}.` : `Too little heart-rate data to show ${what}.`
 }
 

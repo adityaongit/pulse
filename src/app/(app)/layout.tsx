@@ -38,7 +38,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     getShellStatus(ctx),
     avatarSrc(db, user.userId),
     coachAccess(db, user.userId),
-    // The hidden Add / Start Activity flows read today's Strain Target and recent workouts only when one is on.
+    // The Add and Start Activity sheets, opened over any screen: today's Strain Target and the recent kinds.
     FEATURES.logActivity || FEATURES.startActivity ? activityLogContext(ctx) : null,
   ])
   return (

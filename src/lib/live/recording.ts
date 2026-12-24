@@ -29,10 +29,10 @@ export type Recording = {
   activeMs: number;
   /** When the current run started; null while paused. */
   runAt: number | null;
-  /** Set once Finish is pressed, so a save that has to be tried again keeps the real end. */
+  /** When it last stopped; null while running. The activity ends here, so a pause before Finish isn't part of it. */
   endedAt: number | null;
   epoch: number;
-  /** Draw today's Strain Target on the dial. */
+  /** Show today's Strain Target beside the day's Strain. */
   showTarget: boolean;
   /** The heart-rate alert's zone, 1–5. */
   alertZone: number | null;
@@ -47,10 +47,9 @@ export const newRecording = (o: Pick<Recording, "type" | "showTarget" | "alertZo
 /** Active time so far, ms: pauses are left out. */
 export const elapsedMs = (r: Recording, now: number) => r.activeMs + (r.runAt === null ? 0 : Math.max(0, now - r.runAt));
 
-export const pause = (r: Recording, now: number): Recording => (r.runAt === null ? r : { ...r, activeMs: elapsedMs(r, now), runAt: null, epoch: r.epoch + 1 });
+export const pause = (r: Recording, now: number): Recording =>
+  r.runAt === null ? r : { ...r, activeMs: elapsedMs(r, now), runAt: null, endedAt: now, epoch: r.epoch + 1 };
 export const resume = (r: Recording, now: number): Recording => (r.runAt === null ? { ...r, runAt: now, endedAt: null } : r);
-/** Stops the clock and fixes the end; pressed again after a failed save, the first end stays. */
-export const finish = (r: Recording, now: number): Recording => ({ ...pause(r, now), endedAt: r.endedAt ?? now });
 
 /** A strap reading at `now`; ignored while paused, or when it isn't after the last one. */
 export function addReading(r: Recording, bpm: number, now: number): Recording {

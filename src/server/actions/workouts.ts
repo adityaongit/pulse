@@ -101,7 +101,7 @@ export async function renameWorkout(input: z.input<typeof Rename>): Promise<Acti
 
 const Delete = z.object({ id: z.string().min(1).max(300) });
 
-/** Deletes a workout made in Pulse. */
+/** Deletes a workout made in Pulse. The caller leaves its page and refreshes: revalidating here would show that page's 404 first. */
 export async function deleteWorkout(input: z.input<typeof Delete>): Promise<ActionResult> {
   const user = await currentUser();
   if (!user) return SIGNED_OUT;
@@ -111,6 +111,5 @@ export async function deleteWorkout(input: z.input<typeof Delete>): Promise<Acti
   const [row] = await db.delete(exercises).where(own(user.userId, r.data.id)).returning({ day: exercises.day });
   if (!row) return NOT_OWN;
   await rescoreDays(db, user.userId, [row.day]);
-  refresh();
   return { ok: true, data: undefined };
 }

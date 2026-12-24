@@ -361,7 +361,7 @@ export async function latestReport(ctx: QueryCtx, kind: "week" | "month") {
   return null;
 }
 
-/** What the hidden Add / Start Activity flows read (FEATURES.logActivity, startActivity): today's Strain Target and the kinds of the last 30 days' workouts, newest first. */
+/** What the Add and Start Activity sheets read: today's Strain Target and the kinds of the last 30 days' workouts, newest first. */
 export async function activityLogContext(ctx: QueryCtx): Promise<{ strainTarget: [number, number] | null; recent: ActivityKind[] }> {
   const today = todayOf(ctx);
   const [rows, recent] = await Promise.all([loadDays(ctx, today, today), exercisesBetween(ctx, addDays(today, -30), today)]);

@@ -9,6 +9,7 @@ import { SectionShell } from "@/components/shells/SectionShell"
 import { ClockSpan } from "./ClockText"
 import { ACTIVITY_ICON } from "./activityIcon"
 import { CAPTION, DeltaMark, LABEL } from "./primitives"
+import { SaveDetected } from "./SaveDetected"
 import { StatRow } from "./TrainingCards"
 
 /** The change's direction as KeyStatRow marks it: a dip is bad, a lift good, barely any a dot. */
@@ -72,7 +73,12 @@ export function DetectedRow({ item, timeZone }: { item: DetectedItem; timeZone?:
     <InfoCardTrigger
       info={{
         title: "Detected activity",
-        body: "10 minutes or more of raised heart rate with no workout recorded, labelled from your steps. It is shown for reference and adds nothing to your scores.",
+        body: (
+          <>
+            <p>10 minutes or more of raised heart rate with no workout recorded, labelled from your steps. It is shown for reference and adds nothing to your scores.</p>
+            <SaveDetected item={item} />
+          </>
+        ),
       }}
       className="flex h-14 w-full items-center gap-3 rounded-lg bg-secondary pr-3 pl-1.5 text-left transition-[background-color,scale] duration-150 ease-standard outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.96]"
     >
