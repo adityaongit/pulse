@@ -91,7 +91,7 @@ function bandsFor(colorBy: TrendChartProps["colorBy"]): Band[] | null {
 
 const BAND_TICK = { green: "var(--recovery-green)", yellow: "var(--recovery-yellow)", red: "var(--recovery-red-text)" } as const
 
-function CapBar(props: { x?: number; y?: number; width?: number; height?: number; payload?: { fill?: string; fillOpacity?: number }; gradientOf: (c: string) => string }) {
+export function CapBar(props: { x?: number; y?: number; width?: number; height?: number; payload?: { fill?: string; fillOpacity?: number }; gradientOf: (c: string) => string }) {
   const { x = 0, y = 0, width = 0, height = 0, payload, gradientOf } = props
   const c = payload?.fill
   if (!c || height <= 0) return null

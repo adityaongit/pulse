@@ -70,10 +70,11 @@ function SpanMark({ viewBox, kind, text, iconOnly }: { viewBox?: { x?: number; y
 }
 
 /** Each marked stretch shaded, with its header along the top. */
-export function spanAreas(spans: ChartSpan[] | undefined, iconOnly = false) {
+export function spanAreas(spans: ChartSpan[] | undefined, iconOnly = false, yAxisId?: string) {
   return (spans ?? []).map((s) => (
     <ReferenceArea
       key={`${s.kind}-${s.start}`}
+      yAxisId={yAxisId}
       x1={s.start}
       x2={s.end}
       fill={s.kind === "workout" ? "var(--strain-deep)" : "var(--sleep)"}
@@ -95,7 +96,7 @@ export const zoneBands = (zones: HrZone[]): Band[] => [
  * Only the part of a zone inside the y domain is drawn, so zones the heart rate never reached don't appear.
  * (A ruler under the plot read as stretches of time.)
  */
-export function zoneStrips(zones: HrZone[] | undefined, domain: [number, number]) {
+export function zoneStrips(zones: HrZone[] | undefined, domain: [number, number], yAxisId?: string) {
   return (zones ?? []).flatMap((z) => {
     const lo = Math.max(z.min, domain[0])
     const hi = Math.min(z.max, domain[1])
@@ -104,6 +105,7 @@ export function zoneStrips(zones: HrZone[] | undefined, domain: [number, number]
     return [
       <ReferenceArea
         key={`zone-${z.zone}`}
+        yAxisId={yAxisId}
         y1={lo}
         y2={hi}
         fill="transparent"

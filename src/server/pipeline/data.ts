@@ -81,6 +81,18 @@ export function duplicatesMain(s: Session, main: Session | undefined): boolean {
   return Math.min(s.endTs, main.endTs) - Math.max(s.startTs, main.startTs) >= DUPLICATE_OVERLAP * (s.endTs - s.startTs);
 }
 
+/** Each day's main sleep: the longest; on a tie, the one that ends first (the Pulse engine's fix 13, context.ts primaryOf). */
+function mainSleeps(sessions: Session[]) {
+  const out = new Map<string, Session>();
+  for (const [day, list] of groupBy(sessions, (s) => s.day)) {
+    const main = primaryOf(list.filter((s) => s.isMain));
+    if (main) out.set(day, main);
+  }
+  return out;
+}
+
+export const withoutDuplicates = (sessions: Session[], mainOf = mainSleeps(sessions)) => sessions.filter((s) => !duplicatesMain(s, mainOf.get(s.day)));
+
 export async function load(db: Db, { userId, timeZone: tz }: PipelineOptions) {
   const m = dailyMetrics;
   const s = sleepSessions;
@@ -126,13 +138,8 @@ export async function load(db: Db, { userId, timeZone: tz }: PipelineOptions) {
   const start = new Map(days.map((d) => [d, localMidnight(d, tz)]));
   start.set(addDays(last, 1), localMidnight(addDays(last, 1), tz));
 
-  const mainOf = new Map<string, Session>();
-  for (const [day, list] of groupBy(storedSessions, (s) => s.day)) {
-    // The longest; on a tie, the one that ends first (the Pulse engine's fix 13, context.ts primaryOf).
-    const main = primaryOf(list.filter((s) => s.isMain));
-    if (main) mainOf.set(day, main);
-  }
-  const sessions = storedSessions.filter((s) => !duplicatesMain(s, mainOf.get(s.day)));
+  const mainOf = mainSleeps(storedSessions);
+  const sessions = withoutDuplicates(storedSessions, mainOf);
   return {
     days,
     first,

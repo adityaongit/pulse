@@ -1,13 +1,13 @@
 import { connection } from "next/server"
 import { DAY, formatDay } from "@/lib/format"
-import { RANGES, type TrendRange } from "@/lib/url"
+import { chartHref, RANGES, type TrendRange } from "@/lib/url"
 import { userCtx } from "@/server/queries/common"
 import { isLevelMetric } from "@/server/queries/metric"
 import { getTrends, parseTrendMetric } from "@/server/queries/trends"
 import { TrendChart } from "@/components/charts/TrendChart"
 import { KeyStatRow } from "@/components/metrics/KeyStatRow"
 import { DetailShell } from "@/components/shells/DetailShell"
-import { SectionShell } from "@/components/shells/SectionShell"
+import { ActionLink, SectionShell } from "@/components/shells/SectionShell"
 import { mapMetric } from "../_lib/view"
 import { MetricPicker, PERIOD, TRENDS_GRID } from "./parts"
 
@@ -35,7 +35,7 @@ export default async function TrendsPage({ searchParams }: PageProps<"/trends">)
         <div className="flex flex-col gap-4 xl:gap-6">
           <MetricPicker current={m.key} r={r} />
           <div className={TRENDS_GRID}>
-            <SectionShell variant="card" level={2} title={m.label} action={{ label: "Details", href: m.href }}>
+            <SectionShell variant="card" level={2} title={m.label} aside={<ActionLink label="Explore" href={chartHref(m.key, r)} />} action={{ label: "Details", href: m.href }}>
               <TrendChart
                 key={m.key}
                 label={m.label}

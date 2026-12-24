@@ -28,6 +28,7 @@ import { getActivities } from "./activities";
 import { getActivity } from "./activity";
 import { getActivityCost } from "./activityCost";
 import { getCalendarMonth } from "./calendar";
+import { CHART_METRICS, getChartDay, getChartSeries } from "./chart";
 import type { QueryCtx } from "./common";
 import { getFitness, getHealthHub, getHealthspan, getMonitor, getStress } from "./health";
 import { dashboardKeys, getHome, activityLogContext } from "./home";
@@ -64,10 +65,12 @@ async function screens(ctx: QueryCtx, activityId: string | null, period: string 
     out[`journal@${d}`] = await getJournal(d, ctx);
     out[`training@${d}`] = await getTraining(d, ctx);
     out[`hrvStatus@${d}`] = await getHrvStatus(d, ctx);
+    for (const v of ["hr", "strain", "stress", "sleep", "energy"] as const) out[`chartDay:${v}@${d}`] = await getChartDay(v, d, ctx);
   }
   for (const key of DETAIL_KEYS) out[`metric:${key}`] = await getMetricDetail(key, TODAY, ctx);
   for (const m of ["recovery", "hrv", "steps", "weight", "glucose"] as const) out[`trends:${m}`] = await getTrends(m, ctx);
   for (const m of ["hrv", "zones13", "strength", "time_in_bed"] as const) out[`trendView:${m}`] = await getTrendView(m, TODAY, "m", 0, ctx);
+  for (const m of CHART_METRICS) out[`chart:${m.key}`] = await getChartSeries(m.key, ctx);
   for (const m of ["recovery", "hrv", "sleep"] as const) out[`insights:${m}`] = await getJournalInsights(m, ctx);
   Object.assign(out, {
     activityLog: await activityLogContext(ctx),
