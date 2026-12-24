@@ -4,6 +4,7 @@ import { getConfig } from "@/server/config"
 import { currentUser, DEMO_EMAIL } from "@/server/auth"
 import { avatarSrc, connectedGoogleEmail } from "@/server/avatar"
 import { providerLabel, providerOptions } from "@/server/coach/options"
+import { autoAnalysis } from "@/server/coach/activity"
 import { coachAccess, coachSetup } from "@/server/coach/store"
 import { pushPublicKey } from "@/server/push"
 import { userCtx } from "@/server/queries/common"
@@ -26,13 +27,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   await connection()
   const { s } = await searchParams
   const ctx = await userCtx()
-  const [vm, user, avatar, googleEmail, coach, coachState] = await Promise.all([
+  const [vm, user, avatar, googleEmail, coach, coachState, analyze] = await Promise.all([
     getSettings(ctx),
     currentUser(),
     avatarSrc(ctx.db, ctx.userId),
     connectedGoogleEmail(ctx.db, ctx.userId),
     coachAccess(ctx.db, ctx.userId),
     coachSetup(ctx.db, ctx.userId),
+    autoAnalysis(ctx.db, ctx.userId),
   ])
   // Same rule as the admin gate: only a Google instance has an admin panel.
   const admin = getConfig().dataSource === "google" && (await isAdmin(ctx.db, ctx.userId))
@@ -48,7 +50,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             vm={vm}
             now={requestTime()}
             pushKey={pushPublicKey()}
-            coach={coach && <CoachSettings setup={coachState} providers={providerOptions()} providerLabel={providerLabel(coachState.provider)} notifications={pushPublicKey() !== null} />}
+            coach={coach && <CoachSettings setup={coachState} providers={providerOptions()} providerLabel={providerLabel(coachState.provider)} notifications={pushPublicKey() !== null} analyze={analyze} />}
             account={{
               email: user?.email ?? null,
               name: user?.name ?? null,

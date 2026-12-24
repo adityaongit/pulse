@@ -10,10 +10,12 @@ import { SleepStages } from "@/components/metrics/SleepStages"
 import { DetailShell } from "@/components/shells/DetailShell"
 import { SectionShell } from "@/components/shells/SectionShell"
 import { Card } from "@/components/ui/card"
+import { activityCoach } from "@/server/coach/activity"
 import { getSleep } from "@/server/queries/sleep"
 import { getWeeklyTrends, type TrendViewKey } from "@/server/queries/trendView"
 import { WeeklyTrends } from "@/components/metrics/WeeklyTrends"
 import type { SleepVM } from "@/server/queries/types"
+import { ActivityCoach } from "../_lib/ActivityCoach"
 import { pageDay, type SearchParams } from "../_lib/day"
 import { HashScroll } from "../_lib/HashScroll"
 import { SLEEP_INFO, TONIGHT_INFO } from "../_lib/info"
@@ -33,7 +35,7 @@ const WEEKLY: readonly TrendViewKey[] = ["sleep", "hours", "hours_need", "restor
 
 export default async function SleepPage({ searchParams }: PageProps<"/sleep">) {
   const { d, today, timeZone, timeFormat, ctx } = await pageDay(searchParams as SearchParams, "/sleep")
-  const [vm, weekly] = await Promise.all([getSleep(d, ctx), getWeeklyTrends(WEEKLY, d, ctx)])
+  const [vm, weekly, coach] = await Promise.all([getSleep(d, ctx), getWeeklyTrends(WEEKLY, d, ctx), activityCoach(ctx)])
   const p = vm.performance
 
   return (
@@ -97,7 +99,13 @@ export default async function SleepPage({ searchParams }: PageProps<"/sleep">) {
           <HashScroll />
         </SectionShell>,
       ].filter(Boolean)}
-      footer={<WeeklyTrends cards={weekly} d={d} today={today} />}
+      footer={
+        <>
+          <WeeklyTrends cards={weekly} d={d} today={today} />
+          {/* Only with a night to talk about. */}
+          {coach && vm.hours.value && <ActivityCoach key={d} activity={{ kind: "sleep", id: d }} auto={coach.auto} />}
+        </>
+      }
     />
   )
 }

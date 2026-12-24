@@ -12,6 +12,7 @@ import { coachAccess, deleteAllChats, deleteChat, groupChats, listChats, modelFo
 import { ctxOf, todayOf } from "../queries/common";
 import { getConfig } from "../config";
 import { getDb } from "../db";
+import { setPref } from "../prefs";
 import type { ActionResult } from "./journal";
 
 const NO_ACCESS = { ok: false as const, error: "Coach isn’t turned on for your account." };
@@ -101,6 +102,15 @@ export async function setPreferencesAction(input: z.input<typeof Preferences>): 
     ...(instructions !== undefined && { instructions: instructions?.trim() || null }),
     ...(briefMinute !== undefined && { briefMinute }),
   });
+  revalidatePath("/settings");
+  return DONE;
+}
+
+/** "Analyze each activity": the coach's one-line take when an activity, a night or a nap opens. */
+export async function setAnalyzeAction(on: boolean): Promise<ActionResult> {
+  const me = await member();
+  if (typeof me !== "number") return me;
+  await setPref(getDb(), me, "coach_analyze", on === true);
   revalidatePath("/settings");
   return DONE;
 }

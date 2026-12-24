@@ -9,6 +9,7 @@ import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalRespons
 import { Activity, ArrowUp, Check, ChevronRight, Copy, Dumbbell, History, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Pencil, RotateCcw, Settings2, Square, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { forgetMemoriesAction } from "@/server/actions/coach"
+import type { CoachActivity } from "@/server/coach/activity"
 import type { Remembered } from "@/server/coach/memory"
 import type { dayDigest } from "@/server/coach/tools"
 import type { ChatCursor, ChatGroup } from "@/server/coach/store"
@@ -279,7 +280,7 @@ export function CoachBarActions({ chatCount, chatOpen }: { chatCount: number; ch
   )
 }
 
-export function Coach({ id, initial, groups, next, prefill, auto, suggestions }: { id: string; initial: UIMessage[]; groups: ChatGroup[]; next: ChatCursor | null; prefill: string; auto: boolean; suggestions: CoachSuggestion[] }) {
+export function Coach({ id, initial, groups, next, prefill, auto, activity = null, suggestions }: { id: string; initial: UIMessage[]; groups: ChatGroup[]; next: ChatCursor | null; prefill: string; auto: boolean; activity?: CoachActivity | null; suggestions: CoachSuggestion[] }) {
   const router = useRouter()
   const [input, setInput] = React.useState(prefill)
   const [error, setError] = React.useState<string | null>(null)
@@ -360,21 +361,21 @@ export function Coach({ id, initial, groups, next, prefill, auto, suggestions }:
     }
   }, [])
 
-  const send = (text: string) => {
+  const send = (text: string, about?: CoachActivity | null) => {
     const t = text.trim()
     if (!t || busy) return
     setError(null)
     setRemembered(null)
     setInput("")
-    void sendMessage({ text: t })
+    void sendMessage({ text: t, ...(about && { metadata: { activity: about } }) })
     area.current?.focus({ preventScroll: true })
   }
-  // Opening the morning notification authorizes one brief request.
+  // Opening the morning notification authorizes one brief request; an activity's pill, one question about it.
   const asked = React.useRef(false)
   React.useEffect(() => {
     if (!auto || asked.current) return
     asked.current = true
-    send(prefill)
+    send(prefill, activity)
   })
   const edit = (messageId: string, text: string) => {
     if (busy) return

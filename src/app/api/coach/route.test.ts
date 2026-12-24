@@ -162,6 +162,22 @@ it("keeps a fact the user states, tells only that user and once, and uses it in 
   expect((await GET(new Request("http://localhost/api/coach?c=chat-memory-1"))).status).toBe(401);
 });
 
+it("a chat opened for an activity keeps it through an edit and a retry; other metadata from the browser is dropped", async () => {
+  await ready(9012);
+  const activity = { kind: "sleep", id: "2026-10-01" };
+  const meta = async () => (await loadChat(db, 9012, "chat-activity"))![0].metadata as Record<string, unknown>;
+  await turn({ id: "chat-activity", message: { ...say("u1", "Analyze my sleep"), metadata: { activity, coachSummary: { count: 1 } } } });
+  await vi.waitFor(async () => expect(await loadChat(db, 9012, "chat-activity")).toHaveLength(2));
+  expect((await meta()).activity).toEqual(activity);
+  expect((await meta()).coachSummary).toBeUndefined();
+  expect(await turn({ id: "chat-activity", message: say("u1", "Why was it short?"), messageId: "u1" })).toBe(200);
+  await vi.waitFor(async () => expect(textOf((await loadChat(db, 9012, "chat-activity"))![0])).toBe("Why was it short?"));
+  expect((await meta()).activity).toEqual(activity);
+  await turn({ id: "chat-other-1", message: { ...say("u1", "Hi"), metadata: { activity: { kind: "sleep", id: "x", user: 1 } } } });
+  await vi.waitFor(async () => expect(await loadChat(db, 9012, "chat-other-1")).toHaveLength(2));
+  expect((await loadChat(db, 9012, "chat-other-1"))![0].metadata).not.toHaveProperty("activity");
+});
+
 describe("log tools wait for the user's answer", () => {
   /** A user whose Google grant allows logging water, with Google's writer stubbed. */
   const ready2 = async (id: number) => {

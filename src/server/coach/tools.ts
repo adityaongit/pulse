@@ -90,6 +90,22 @@ export async function trendDigest(ctx: QueryCtx, metric: TrendMetricKey, start?:
   return { metric: m.label, key: metric, unit: m.unit ?? (m.format === "duration" ? "min" : null), start: from, end: to, requestedStart: start ?? null, requestedEnd: end ?? null, calendarDays: count, ...stats(current), previous: { start: priorStart, end: priorEnd, ...stats(previous) }, points: current };
 }
 
+/** One workout of the user's with its usual values; null for an unknown id. */
+export async function activityDigest(ctx: QueryCtx, id: string) {
+  const a = await getActivity(id, ctx);
+  if (!a || a.day > todayOf(ctx)) return null;
+  const te = a.trainingEffect;
+  return {
+    id: a.id, day: a.day, name: a.name, minutes: Math.round((a.end - a.start) / 60_000),
+    strain: num(a.strain, 1), usualStrain: a.strainAverage === null ? null : round(a.strainAverage, 1),
+    steps: a.steps && { value: a.steps.value, baseline: a.steps.average === null ? null : round(a.steps.average) },
+    stats: a.stats.map((v) => ({ label: v.label, unit: v.unit ?? null, ...num(v.metric, 1), baseline: v.average })),
+    zones: a.zones, zoneNote: a.zoneNote, hrRecovery: a.hrr,
+    trainingEffect: te && { score: te.te, label: te.label, benefit: te.benefit, recoveryHours: te.recoveryHours },
+    insight: a.insight,
+  };
+}
+
 export async function dayDigest(ctx: QueryCtx, day: string) {
   const [rec, sleep, strain, stress, rows, food, logs] = await Promise.all([getRecovery(day, ctx), getSleep(day, ctx), getStrain(day, ctx), getStress(day, ctx), loadDays(ctx, day, day), foodOn(ctx.db, ctx.userId, day), dayLogs(ctx, day)]);
   const bank = energyBankVM(ctx, rows.get(day), day, rec.isToday, null);
@@ -245,9 +261,8 @@ export function coachTools(ctx: QueryCtx, t: Texts = defaultTexts) {
       description: t("tool.get_activity"),
       inputSchema: z.object({ id: z.string().min(1).max(100).describe(t("tool.get_activity.id")) }),
       execute: async ({ id }) => {
-        const a = await getActivity(id, ctx);
-        if (!a || a.day > todayOf(ctx)) return { workout: null, reason: "no_data" as const };
-        return { workout: { id: a.id, day: a.day, name: a.name, minutes: Math.round((a.end - a.start) / 60_000), strain: num(a.strain, 1), stats: a.stats.map((v) => ({ label: v.label, unit: v.unit ?? null, ...num(v.metric, 1), baseline: v.average })), zones: a.zones, zoneNote: a.zoneNote, hrRecovery: a.hrr, insight: a.insight }, reason: null };
+        const workout = await activityDigest(ctx, id);
+        return workout ? { workout, reason: null } : { workout: null, reason: "no_data" as const };
       },
     }),
     get_journal_impacts: tool({

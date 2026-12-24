@@ -4,8 +4,10 @@ import { dayHref } from "@/lib/url"
 import { SleepStages } from "@/components/metrics/SleepStages"
 import { DetailShell } from "@/components/shells/DetailShell"
 import { SectionShell } from "@/components/shells/SectionShell"
+import { activityCoach } from "@/server/coach/activity"
 import { todayOf, userCtx } from "@/server/queries/common"
 import { getNap } from "@/server/queries/sleep"
+import { ActivityCoach } from "../../../_lib/ActivityCoach"
 
 export const metadata = { title: "Nap", description: "A nap's time asleep, stages and heart rate." }
 
@@ -13,7 +15,7 @@ export const metadata = { title: "Nap", description: "A nap's time asleep, stage
 export default async function NapPage({ params }: PageProps<"/sleep/nap/[id]">) {
   const { id } = await params
   const ctx = await userCtx()
-  const vm = await getNap(decodeURIComponent(id), ctx)
+  const [vm, coach] = await Promise.all([getNap(decodeURIComponent(id), ctx), activityCoach(ctx)])
   if (!vm) notFound()
   const { timeZone, profile } = ctx
 
@@ -28,6 +30,7 @@ export default async function NapPage({ params }: PageProps<"/sleep/nap/[id]">) 
           <SleepStages hours={vm.hours} hr={vm.hr} data={vm.stages} />
         </SectionShell>
       }
+      footer={coach && <ActivityCoach key={vm.id} activity={{ kind: "nap", id: vm.id }} auto={coach.auto} />}
     />
   )
 }
