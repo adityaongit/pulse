@@ -444,6 +444,9 @@ flowchart TD
 
 ### 3.4 The pipeline
 
+> Written for scoring version 9. Since version 38 the scores come from the Pulse engine: see
+> [pulse-engine.md](../algorithms/pulse-engine.md). The two stages, the fold and the tables below still work this way.
+
 `src/server/pipeline/`. `SCORING_VERSION = 9` (`types.ts:26`; the comment above it documents versions 1 to 8 only).
 
 ```mermaid
