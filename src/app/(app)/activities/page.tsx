@@ -11,6 +11,7 @@ import { CARD_MATERIAL } from "@/components/ui/card"
 import { ACTIVITY_PAGE_DAYS, getActivities } from "@/server/queries/activities"
 import { userCtx } from "@/server/queries/common"
 import type { ActivitiesVM } from "@/server/queries/types"
+import type { TravelKind, TravelTotals } from "@/server/queries/travelTotals"
 import { CAPTION } from "../_lib/view"
 
 export const metadata = { title: "Activities", description: "Every workout, newest first, grouped by day with its Strain." }
@@ -45,6 +46,7 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/activ
     .map((g) => (kind ? { ...g, items: g.items.filter((a) => a.activityKind === kind), detected: [] } : g))
     .filter((g) => g.items.length || g.detected.length || (!kind && g.day === vm.today))
   const items = groups.flatMap((g) => g.items)
+  const totals = kind && kind in vm.totals ? vm.totals[kind as TravelKind] : undefined
 
   return (
     <DetailShell
@@ -69,6 +71,7 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/activ
               ))}
             </nav>
           )}
+          {totals && <Totals t={totals} />}
           {groups.map((g) => (
             <Day key={g.day} g={g} today={vm.today} timeZone={timeZone} />
           ))}
@@ -116,6 +119,33 @@ function Summary({ items, days }: { items: ActivitiesVM["groups"][number]["items
         {stat(hmm(minutes), "Time")}
         {stat(<span className={avg === null ? "text-muted-foreground" : "text-strain-text"}>{formatValue("pct", avg)}</span>, "Avg strain")}
       </dl>
+    </section>
+  )
+}
+
+/** Runs, walks and rides: this week's and this month's distance, time and count, beside the whole ones before. */
+function Totals({ t }: { t: TravelTotals }) {
+  const col = (label: string, cur: TravelTotals["week"], prevLabel: string, prev: TravelTotals["week"]) => (
+    <div className="min-w-0 space-y-1">
+      <h3 className={STAT_LABEL}>{label}</h3>
+      <p className="font-numeric text-2xl leading-7 font-bold tabular-nums">{formatValue("decimal1", cur.km)} km</p>
+      <p className="font-numeric text-xs leading-4 text-foreground/85 tabular-nums">
+        {hmm(cur.minutes)} · {cur.count} {cur.count === 1 ? "session" : "sessions"}
+      </p>
+      <p className="font-numeric text-xs leading-4 text-muted-foreground tabular-nums">
+        {prevLabel}: {formatValue("decimal1", prev.km)} km · {hmm(prev.minutes)}
+      </p>
+    </div>
+  )
+  return (
+    <section aria-labelledby="totals-title" className="space-y-2">
+      <h2 id="totals-title" className={GROUP_LABEL}>
+        Totals
+      </h2>
+      <div className={cn(CARD_MATERIAL, "grid grid-cols-2 gap-3 p-4")}>
+        {col("This week", t.week, "Last week", t.lastWeek)}
+        {col("This month", t.month, "Last month", t.lastMonth)}
+      </div>
     </section>
   )
 }

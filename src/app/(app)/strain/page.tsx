@@ -2,7 +2,7 @@ import { Flame } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { formatValue } from "@/lib/format"
 import { reasonCopy } from "@/lib/reasons"
-import { activityHref, trendHref } from "@/lib/url"
+import { activityHref, chartHref, dayHref, trendHref } from "@/lib/url"
 import { IntradayHrChart } from "@/components/charts/IntradayHrChart"
 import { ZoneBars } from "@/components/charts/ZoneBars"
 import { ActivityCard } from "@/components/metrics/ActivityCard"
@@ -77,7 +77,7 @@ export default async function StrainPage({ searchParams }: PageProps<"/strain">)
             <GoalsCard vm={goals} today={today} />
             <WeeklyPlanCard vm={plan} today={today} />
           </div>
-          <SectionShell variant="card" title="Heart rate" level={2}>
+          <SectionShell variant="card" title="Heart rate" level={2} action={{ label: "Explore", href: dayHref(chartHref("strain", "day"), d, today) }}>
             <IntradayHrChart data={hrSeries(vm.hr, vm.maxHr)} />
           </SectionShell>
           <HashScroll />

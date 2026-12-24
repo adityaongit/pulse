@@ -7,6 +7,7 @@ import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/shells/EmptyState"
 import { MetricState } from "@/components/shells/MetricState"
 import { LABEL } from "@/components/metrics/primitives"
+import { ZoneRowItem } from "./ZoneFocus"
 
 /** `zone` 0-5 orders the rows (0 is time under Zone 1: `min` 0, `max` the bpm below Zone 1); `label` names it ("Zone 1"). */
 export type ZoneRow = {
@@ -89,12 +90,14 @@ function Rows({ zones, note, noteLink }: { zones: ZoneRow[]; note?: string; note
           const minutes = Math.floor(t / 60)
           const color = ZONE_COLOR[z.zone] ? DATA_COLORS[ZONE_COLOR[z.zone]] : null
           return (
-            <li
+            <ZoneRowItem
               key={z.zone}
-              aria-label={`${z.label} zone, ${spoken}, ${durationWords(minutes)}, ${sh === "<1%" ? "under 1 percent" : sh.replace("%", " percent")}`}
+              zone={z.zone}
+              empty={!z.seconds}
+              label={`${z.label} zone, ${spoken}, ${durationWords(minutes)}, ${sh === "<1%" ? "under 1 percent" : sh.replace("%", " percent")}`}
               className={cn("flex flex-1 flex-col justify-center gap-2 rounded-lg bg-secondary px-3 py-2.5", !z.seconds && "opacity-40")}
             >
-              <div aria-hidden className="flex items-baseline gap-2">
+              <span aria-hidden className="flex items-baseline gap-2">
                 <span className={cn(LABEL, "font-bold uppercase")}>{z.label}</span>
                 <span className={cn(LABEL, "font-numeric text-muted-foreground uppercase")}>{range}</span>
                 {/* The share in the zone's colour, 0% included; Zones 0 and 1 stay white (activity-weightlifting-hr-zones, activity-running-detail-top). */}
@@ -103,18 +106,18 @@ function Rows({ zones, note, noteLink }: { zones: ZoneRow[]; note?: string; note
                   {hmm(minutes)}
                   <span className="text-xs text-muted-foreground">:{String(t % 60).padStart(2, "0")}</span>
                 </span>
-              </div>
-              <div aria-hidden className="relative h-3 rounded-[2px] bg-(image:--pattern-hatch)">
-                <div className={cn("absolute inset-y-0 left-0 rounded-[2px]", color ? color.bg : "bg-foreground")} style={{ width: total ? `${(z.seconds / total) * 100}%` : 0 }} />
+              </span>
+              <span aria-hidden className="relative block h-3 rounded-[2px] bg-(image:--pattern-hatch)">
+                <span className={cn("absolute inset-y-0 left-0 rounded-[2px]", color ? color.bg : "bg-foreground")} style={{ width: total ? `${(z.seconds / total) * 100}%` : 0 }} />
                 {/* Your typical range for this kind of activity: a lit band between two dashed ticks, over the bar. */}
                 {z.typical && (
-                  <div
+                  <span
                     className="absolute -inset-y-0.5 border-x border-dashed border-foreground/80 bg-foreground/10"
                     style={{ left: `${Math.min(100, z.typical.low * 100)}%`, width: `${Math.max(0, Math.min(100, z.typical.high * 100) - Math.min(100, z.typical.low * 100))}%` }}
                   />
                 )}
-              </div>
-            </li>
+              </span>
+            </ZoneRowItem>
           )
         })}
       </ul>

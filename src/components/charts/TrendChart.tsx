@@ -54,7 +54,7 @@ export type TrendChartProps = {
   headline?: "average" | "day"
   /** Draws a line of the trailing `smooth`-day average over the bars or dots (weight's 7-day average). */
   smooth?: number
-  /** Lines at every range; otherwise W/M use bars. */
+  /** A level (resting heart rate, weight), not an amount: a line on the data's own range, a dot per day, at every range. Otherwise W/M use bars from zero. */
   line?: boolean
 }
 
@@ -91,7 +91,7 @@ function bandsFor(colorBy: TrendChartProps["colorBy"]): Band[] | null {
 
 const BAND_TICK = { green: "var(--recovery-green)", yellow: "var(--recovery-yellow)", red: "var(--recovery-red-text)" } as const
 
-function CapBar(props: { x?: number; y?: number; width?: number; height?: number; payload?: { fill?: string; fillOpacity?: number }; gradientOf: (c: string) => string }) {
+export function CapBar(props: { x?: number; y?: number; width?: number; height?: number; payload?: { fill?: string; fillOpacity?: number }; gradientOf: (c: string) => string }) {
   const { x = 0, y = 0, width = 0, height = 0, payload, gradientOf } = props
   const c = payload?.fill
   if (!c || height <= 0) return null

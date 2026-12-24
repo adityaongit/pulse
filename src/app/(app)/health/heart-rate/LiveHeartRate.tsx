@@ -7,6 +7,7 @@ import { ago, MISSING } from "@/lib/format"
 import { useNow } from "@/hooks/use-now"
 import type { HeartRateLive, HeartRateVM } from "@/server/queries/types"
 import { IntradayHrChart } from "@/components/charts/IntradayHrChart"
+import { ZoneFocus } from "@/components/charts/ZoneFocus"
 import { CAPTION, LABEL, ValueUnit } from "@/components/metrics/primitives"
 import { Sparkline } from "@/components/metrics/Sparkline"
 
@@ -70,7 +71,7 @@ export function LiveHeartRate({ vm, children }: { vm: View; children: React.Reac
   }, [isToday, end])
 
   const view = React.useMemo(() => ({ ...vm, ...live }), [vm, live])
-  return <Ctx.Provider value={view}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={view}><ZoneFocus>{children}</ZoneFocus></Ctx.Provider>
 }
 
 /** "● 2 minutes ago": the dot pulses while the reading is under 5 minutes old. Renders after hydration (useNow). */

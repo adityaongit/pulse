@@ -10,6 +10,7 @@ import { dayHref, parseDay, stepDay, weekOf } from "@/lib/url"
 import { Dialog, DialogTrigger } from "@/components/ui/dialog"
 import { CalendarPanel } from "./CalendarPanel"
 import { useShellCalendar } from "./ShellStatus"
+import { useDaySwipe } from "./useDaySwipe"
 
 export type DateSwitcherProps = {
   mode: "day" | "week"
@@ -113,6 +114,8 @@ function Switcher({ mode, calendar, placement = "body", narrow = false, steppers
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
   }, [step, atStart, atEnd, by])
+
+  useDaySwipe(React.useCallback((dir) => (dir < 0 ? !atStart : !atEnd) && by(dir * step), [step, atStart, atEnd, by]))
 
   const label = week ? rangeLabel(weekStart, weekEnd) : pillLabel(d, today)
   const bare = placement === "header"

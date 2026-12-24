@@ -28,6 +28,8 @@ import type { GoodDirection, KeyStat, Metric } from "./types";
 export type VitalDetailKey = "hrv" | "rhr" | "resp" | "spo2" | "skin";
 export type DetailKey = "steps" | "calories" | VitalDetailKey | BodyKey | ExtraKey;
 export const DETAIL_KEYS: readonly DetailKey[] = ["steps", "calories", "hrv", "rhr", "resp", "spo2", "skin", "weight", "body_fat", ...EXTRA_KEYS];
+/** Vitals and body measurements are levels with no meaningful zero, drawn as a line on their own range; activity and nutrition are amounts counted from zero. */
+export const isLevelMetric = (k: string) => isDetailKey(k) && (CONFIG[k].group === "vitals" || CONFIG[k].group === "body");
 export const isDetailKey = (k: string): k is DetailKey => (DETAIL_KEYS as readonly string[]).includes(k);
 
 type Group = "activity" | "body" | "nutrition" | "vitals";

@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Info, Plus, Target } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { formatValue } from "@/lib/format"
 import { parseOffset, parseTrendRange, TREND_VIEW_RANGES, type TrendViewRange } from "@/lib/trend"
-import { trendHref } from "@/lib/url"
+import { chartHref, dayHref, trendHref } from "@/lib/url"
 import { TrendViewChart } from "@/components/charts/TrendViewChart"
 import { BreakdownBar } from "@/components/metrics/BreakdownBar"
 import { CARD_BUTTON, LABEL, SEGMENT_ITEM, SEGMENT_TRACK, StatusChip, ValueUnit } from "@/components/metrics/primitives"
@@ -13,7 +13,8 @@ import { TrendMetricMenu } from "@/components/metrics/TrendMetricMenu"
 import { DetailShell } from "@/components/shells/DetailShell"
 import { SheetTrigger } from "@/components/shells/SheetTrigger"
 import { FEATURES } from "@/lib/features"
-import { SectionShell } from "@/components/shells/SectionShell"
+import { ActionLink, SectionShell } from "@/components/shells/SectionShell"
+import { chartDef } from "@/server/queries/chart"
 import { getTrendView, isTrendViewKey, priorLabel, TREND_VIEW, type TrendViewVM } from "@/server/queries/trendView"
 import { pageDay, type SearchParams } from "../../_lib/day"
 import { AddActivityTrigger } from "../../_lib/AddActivity"
@@ -66,6 +67,11 @@ export default async function TrendViewPage({ params, searchParams }: PageProps<
               average={vm.value}
               segments={vm.segments}
             />
+            {chartDef(key) && (
+              <p className="mt-3 text-right">
+                <ActionLink label="Explore" href={dayHref(chartHref(key, range), d, today)} />
+              </p>
+            )}
             {vm.footnote && (
               <p className="mt-3 flex items-start gap-2 text-[13px] leading-5 text-muted-foreground">
                 <Info aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={2} />

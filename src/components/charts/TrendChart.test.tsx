@@ -59,3 +59,15 @@ describe("TrendChart stack", () => {
     expect(screen.queryByText("Active")).not.toBeInTheDocument();
   });
 });
+
+describe("TrendChart line", () => {
+  it("draws a level as a line with a dot per day on its own range, not bars from zero", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 200));
+    const value = [58, 61, 57, 60].map((v, i) => ({ date: `2026-09-2${i}`, value: v }));
+    const { container } = render(<TrendChart label="Resting heart rate" unit="bpm" format="int" colorBy="single" line defaultRange="w" data={{ value, reason: null, provisional: false }} />);
+    expect(container.querySelector(".recharts-bar")).toBeNull();
+    expect(container.querySelectorAll(".recharts-line-dots circle")).toHaveLength(4);
+    const ticks = [...container.querySelectorAll(".recharts-yAxis text")].map((t) => Number(t.textContent));
+    expect(Math.min(...ticks)).toBeGreaterThan(50);
+  });
+});

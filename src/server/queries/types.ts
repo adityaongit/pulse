@@ -10,6 +10,7 @@ import type { DashboardKey } from "@/lib/dashboard";
 import type { FormatKey, TimeFormat } from "@/lib/format";
 
 import type { TrainingEffectVM } from "./training";
+import type { TravelKind, TravelTotals } from "./travelTotals";
 import type { ChipTone, GoodDirection, RecoveryBand as Band, StressLevel } from "@/lib/bands";
 import type { Metric, MetricTag, ReasonCode } from "@/lib/reasons";
 
@@ -200,6 +201,8 @@ export type ActivitiesVM = {
   /** True when workouts exist before the window, so "Show older" has something to load. */
   older: boolean;
   cost: ActivityCostVM;
+  /** Runs, walks and rides: this week's and month's running totals beside the ones before. */
+  totals: Partial<Record<TravelKind, TravelTotals>>;
 };
 
 /** A stretch of raised heart rate with no workout recorded (stage 1, autoWorkout.ts): shown for reference, never scored. */
@@ -253,6 +256,8 @@ export type ActivityVM = {
   /** Cardio and muscular shares of the strain (0-1). Always null until a source estimates muscular load. */
   split: { cardio: number; muscular: number } | null;
   stats: KeyStat[];
+  /** The longest distance or fastest pace of the last `of` earlier ones of its kind; null with neither. */
+  bests: { longest: boolean; fastest: boolean; of: number } | null;
   insight: string | null;
   hr: Metric<HrChart>;
   zones: Metric<ZoneRow[]>;
