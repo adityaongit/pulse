@@ -42,6 +42,7 @@ import { getStrain } from "./strain";
 import { getHrvStatus, getTraining } from "./training";
 import { getTrends } from "./trends";
 import { getTrendView } from "./trendView";
+import { getLiveSetup } from "./workout";
 
 const TODAY = dayAt(179);
 const PAST = dayAt(170);
@@ -82,6 +83,7 @@ async function screens(ctx: QueryCtx, activityId: string | null, period: string 
     intruderReport: await getReport("1999-W01", ctx),
     archive: await getReportArchive(ctx),
     behaviours: await getBehaviours(ctx),
+    liveSetup: await getLiveSetup(ctx),
     log: await getLog(TODAY, ctx),
     more: await getMore(ctx),
     yourData: await getYourData(ctx),
@@ -219,6 +221,7 @@ describe("screen queries are scoped to one user", () => {
     const settings = vms.settingsGoogle as Awaited<ReturnType<typeof getSettings>>;
     expect(settings.source.status).toBe("revoked");
     expect(vms.dashboard).toEqual(["glucose", "distance"]);
+    expect(vms.liveSetup).toMatchObject({ base: null, target: null, body: { weightKg: 177.7 } });
     const monitor = vms[`monitor@${TODAY}`] as Awaited<ReturnType<typeof getMonitor>>;
     expect(monitor.heartRhythm.ecg.map((e) => e.id)).toEqual(["INTRUDER-ecg"]);
     expect(monitor.measurements.find((m) => m.key === "weight")!.metric.value).toBe(177.7);

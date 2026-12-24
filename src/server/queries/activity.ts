@@ -1,4 +1,4 @@
-import { sameExercise } from "../exercises";
+import { PULSE_SOURCE, sameExercise } from "../exercises";
 import { and, eq } from "drizzle-orm";
 import { zoneShareRanges } from "@/core/algorithms/zoneTypical";
 import { exercises } from "../db/schema";
@@ -32,7 +32,7 @@ import type { ActivityVM, KeyStat, ZoneRow } from "./types";
 export async function getActivity(id: string, ctx: QueryCtx): Promise<ActivityVM | null> {
   const x = exercises;
   const [stored] = await ctx.db
-    .select({ id: x.id, day: x.day, startTs: x.startTs, endTs: x.endTs, type: x.type, name: x.name, calories: x.calories, distanceM: x.distanceM })
+    .select({ id: x.id, day: x.day, startTs: x.startTs, endTs: x.endTs, type: x.type, name: x.name, calories: x.calories, distanceM: x.distanceM, source: x.source })
     .from(x)
     .where(and(eq(x.userId, ctx.userId), eq(x.id, id)));
   if (!stored) return null;
@@ -97,6 +97,7 @@ export async function getActivity(id: string, ctx: QueryCtx): Promise<ActivityVM
     day: e.day,
     name: activityName(e),
     kind,
+    own: e.source === PULSE_SOURCE,
     start: ms(e.startTs),
     end: ms(e.endTs),
     strain: activityStrainOf(a) != null ? ok(activityStrainOf(a)!) : none(reason),

@@ -2,10 +2,11 @@
 // AVATAR_URL or public/avatar.*, else null, which the UI draws as the outline person icon.
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { getConfig } from "./config";
 import type { Db } from "./db";
-import { avatars, oauthTokens, SYNCED_TABLES } from "./db/schema";
+import { avatars, exercises, oauthTokens, SYNCED_TABLES } from "./db/schema";
+import { PULSE_SOURCE } from "./exercises";
 
 export const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 // Settings crops and re-encodes to a 512 px WebP (~50–150 KB) in the browser, so 1 MB is ample and stays under
@@ -36,13 +37,14 @@ export async function setGoogleAccount(db: Db, userId: number, a: { email: strin
 
 /**
  * Clears what the user's previous Google account synced, so a switch starts a fresh import and two accounts'
- * data never mix. Journal entries, the profile, the dashboard and an uploaded avatar stay. Only this user's rows.
+ * data never mix. Journal entries, workouts made in Pulse, the profile,
+ * the dashboard and an uploaded avatar stay. Only this user's rows.
  * ponytail: a sync already mid-run can still land a few of the old account's rows; the forced re-sync right after
  * keeps that to the run in flight.
  */
 export async function forgetSyncedData(db: Db, userId: number) {
   await db.transaction(async (tx) => {
-    for (const t of SYNCED_TABLES) await tx.delete(t).where(eq(t.userId, userId));
+    for (const t of SYNCED_TABLES) await tx.delete(t).where(and(eq(t.userId, userId), t === exercises ? ne(exercises.source, PULSE_SOURCE) : undefined));
     await tx.update(oauthTokens).set({ googleName: null, googlePicture: null }).where(eq(oauthTokens.userId, userId));
   });
 }

@@ -1,5 +1,5 @@
 // Shared by the screen queries: the query context, batched day loaders and the Metric builders.
-import { uniqueExercises } from "../exercises";
+import { activityKind, uniqueExercises } from "../exercises";
 import type { ExtraKey } from "@/lib/extraMetrics";
 import { getConfig } from "../config";
 import { and, eq, gte, lte, min } from "drizzle-orm";
@@ -25,7 +25,6 @@ import type {
   TrainingLoadRow,
   TrainingRow,
 } from "../pipeline";
-import { STRENGTH_TYPES } from "@/core/algorithms/healthspan";
 import type { DetectedActivity } from "@/core/algorithms/autoWorkout";
 import { zonesOf as engineZones } from "@/core/engine/strain";
 import { dayRestingHr } from "../pipeline/restingHr";
@@ -329,13 +328,7 @@ export const dayStartOf = (ctx: QueryCtx, day: string) => localMidnight(day, ctx
 
 // ── Activities and plans ─────────────────────────────────────────────────────
 
-export function activityKind(type: string): ActivityKind {
-  if (/RUN/.test(type)) return "run";
-  if (/BIK|CYCL|RIDE/.test(type)) return "ride";
-  if (/WALK|HIK/.test(type)) return "walk";
-  if (STRENGTH_TYPES.test(type)) return "strength";
-  return "workout";
-}
+export { activityKind };
 
 export const ACTIVITY_NAME: Record<ActivityKind, string> = {
   run: "Running",
@@ -351,12 +344,12 @@ export function activityName(e: { type: string; name: string | null }): string {
   return title ? title : ACTIVITY_NAME[activityKind(e.type)];
 }
 
-export type ExerciseRow = { id: string; day: string; startTs: number; endTs: number; type: string; name: string | null; calories: number | null; distanceM: number | null };
+export type ExerciseRow = { id: string; day: string; startTs: number; endTs: number; type: string; name: string | null; calories: number | null; distanceM: number | null; source: string };
 
 export async function exercisesBetween(ctx: QueryCtx, from: string, to: string): Promise<ExerciseRow[]> {
   const e = exercises;
   const rows = await ctx.db
-    .select({ id: e.id, day: e.day, startTs: e.startTs, endTs: e.endTs, type: e.type, name: e.name, calories: e.calories, distanceM: e.distanceM })
+    .select({ id: e.id, day: e.day, startTs: e.startTs, endTs: e.endTs, type: e.type, name: e.name, calories: e.calories, distanceM: e.distanceM, source: e.source })
     .from(e)
     .where(and(eq(e.userId, ctx.userId), gte(e.day, from), lte(e.day, to)))
     .orderBy(e.startTs, e.id);

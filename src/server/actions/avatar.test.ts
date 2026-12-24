@@ -64,13 +64,14 @@ describe("Google account", () => {
     expect([await ownerName(db, other), await connectedGoogleEmail(db, other)]).toEqual([null, null]);
   });
 
-  it("forgetSyncedData clears only that user's synced rows and Google name and photo; the journal stays", async () => {
+  it("forgetSyncedData clears only that user's synced rows and Google name and photo; the journal and workouts made in Pulse stay", async () => {
     const ex = (userId: number) => ({ userId, id: "x", day: "2026-09-01", startTs: 1, endTs: 2, type: "WALKING", source: "google" });
-    await db.insert(exercises).values([ex(USER), ex(other)]);
+    await db.insert(exercises).values([ex(USER), { ...ex(USER), id: "pulse-1", source: "pulse" }, ex(other)]);
     await db.insert(journalEntries).values({ userId: USER, day: "2026-09-01", tag: "alcohol", value: 1 });
     await setGoogleAccount(db, other, { email: "o@gmail.com", name: "Other", picture: PHOTO });
     await forgetSyncedData(db, USER);
-    expect(await db.select({ userId: exercises.userId }).from(exercises)).toEqual([{ userId: other }]);
+    const left = await db.select({ userId: exercises.userId, id: exercises.id }).from(exercises).orderBy(exercises.userId);
+    expect(left).toEqual([{ userId: USER, id: "pulse-1" }, { userId: other, id: "x" }]);
     expect(await db.select().from(journalEntries)).toHaveLength(1);
     expect(await ownerName(db, USER)).toBeNull();
     expect(await avatarSrc(db, USER)).toBeNull();

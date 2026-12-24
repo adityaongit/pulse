@@ -38,7 +38,7 @@ describe("getStrain summary", () => {
 });
 
 describe("activity distance", () => {
-  const ex = (type: string, distanceM: number | null): ExerciseRow => ({ id: "x", day: dayAt(1), startTs: 0, endTs: 30 * 60, type, name: null, calories: null, distanceM });
+  const ex = (type: string, distanceM: number | null): ExerciseRow => ({ id: "x", day: dayAt(1), startTs: 0, endTs: 30 * 60, type, name: null, calories: null, distanceM, source: "google" });
 
   it("gives km for any recorded distance, pace only for runs and walks, nothing for none or zero", async () => {
     expect(distanceOf(ex("RUNNING", 6000))).toEqual({ distanceKm: 6, paceS: 300 });
