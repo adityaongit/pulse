@@ -270,7 +270,7 @@ export function Profile({ profile }: { profile: SettingsVM["profile"] }) {
  * Settings body: configuration only (U21), one section at a time (SettingsLayout): Account (with profile), Data source (with sync),
  * App (appearance, install, notifications) and, with coach access, Coach. About, reports, exports and help live in More.
  */
-export function SettingsView({ vm, now, account, coach, pushKey = null, initial }: { vm: SettingsVM; now: number; account: SettingsAccount; coach?: React.ReactNode; pushKey?: string | null; initial?: string | null }) {
+export function SettingsView({ vm, now, account, coach, targets, pushKey = null, initial }: { vm: SettingsVM; now: number; account: SettingsAccount; coach?: React.ReactNode; targets?: React.ReactNode; pushKey?: string | null; initial?: string | null }) {
   const sections: SettingsSection[] = [
     {
       id: "account",
@@ -294,6 +294,7 @@ export function SettingsView({ vm, now, account, coach, pushKey = null, initial 
       node: (
         <>
           <SleepGoalCard goal={vm.sleepGoal} />
+          {targets}
           <HeartRateZonesCard zones={vm.zones} />
         </>
       ),

@@ -12,6 +12,7 @@ import { weekOf } from "@/lib/url";
 import { and, desc, eq, isNotNull, lte, max } from "drizzle-orm";
 import { dailyMetrics, dailyScores, dailyValues, healthRecords } from "../db/schema";
 import { minuteMeanHr } from "@/core/algorithms/stress";
+import { totalsBetween } from "../log";
 import { readHr, sampleRange } from "../samples";
 import { addDays, daysBetween, fractionalYears, localMidnight, wall } from "../time";
 import { zoneBounds, zoneNote, zoneRows } from "./strain";
@@ -69,12 +70,13 @@ export async function getHealthHub(ctx: QueryCtx): Promise<HealthHubVM> {
   const today = todayOf(ctx);
   const rows = await loadDays(ctx, addDays(today, -35), today);
   const row = rows.get(today);
-  const [hsVm, monitor, fit, stressSeries, heartRate] = await Promise.all([
+  const [hsVm, monitor, fit, stressSeries, heartRate, [food]] = await Promise.all([
     getHealthspan(today, ctx),
     getMonitor(today, ctx, rows),
     getFitness(ctx),
     loadSeries(ctx, today, "stress"),
     latestHr(ctx),
+    totalsBetween(ctx.db, ctx.userId, today, today),
   ]);
   const hs = hsVm.result;
   // Healthspan updates weekly: compare the shown week's pace with the stored week before it.
@@ -106,6 +108,7 @@ export async function getHealthHub(ctx: QueryCtx): Promise<HealthHubVM> {
       ? ok({ vo2max: fit.vo2.value.value, category: fit.vo2.value.category, percentile: fit.vo2.value.percentile, acwr: tl?.acwr ?? null, acwrTone: tl?.tone ?? null })
       : none("no_data"),
     heartRate,
+    nutrition: food.kcal === null ? null : { kcal: food.kcal, protein: food.protein },
   };
 }
 

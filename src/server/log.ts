@@ -253,29 +253,37 @@ export async function rewindSync(db: Db, userId: number, type: LogType, day: str
     .where(and(eq(syncState.userId, userId), eq(syncState.type, type), isNotNull(syncState.syncedThrough)));
 }
 
-export type DayTotals = { day: string; water: number | null; kcal: number | null };
+export type DayTotals = { day: string; water: number | null; kcal: number | null; protein: number | null; carbs: number | null; fat: number | null };
 
-/** `waterOn` and `foodOn`'s kcal for every day in [from, to], in one query; null for a day with nothing. */
+/** `waterOn` and `foodOn` for every day in [from, to], in one query; a total is null when the day has nothing for it. */
 export async function totalsBetween(db: Db, userId: number, from: string, to: string): Promise<DayTotals[]> {
-  const r = await rows<{ day: string; water: number | null; kcal: number | null; pw: number; pk: number; nw: number; nk: number }>(
+  // `v_` is Google's roll-up, `p_` what Pulse logged since that sync; sum() is null over no rows.
+  const r = await rows<Record<`${"v" | "p"}_${Exclude<keyof DayTotals, "day">}`, number | null> & { day: string }>(
     db,
     sql`with d as (select to_char(g, 'YYYY-MM-DD') as day from generate_series(${from}::date, ${to}::date, interval '1 day') g),
       -- daily_values.day is text (it also holds 'latest'); logged_entries.day is a date.
-      v as (select day, key, value from daily_values where user_id = ${userId} and day between ${from} and ${to} and key in ('water', 'calories_in')),
-      p as (select to_char(l.day, 'YYYY-MM-DD') as day, l.type, l.data from logged_entries l where l.user_id = ${userId} and l.source = 'pulse' and l.day between ${from}::date and ${to}::date
-        and l.type in ('hydration-log', 'nutrition-log')
-        and l.created_at > coalesce((select last_success_at from sync_state s where s.user_id = ${userId} and s.type = l.type), 0))
-    select d.day,
-      (select value from v where v.day = d.day and key = 'water') water,
-      (select value from v where v.day = d.day and key = 'calories_in') kcal,
-      coalesce((select sum((data->>'ml')::numeric) from p where p.day = d.day and type = 'hydration-log'), 0) pw,
-      coalesce((select sum((data->>'kcal')::numeric) from p where p.day = d.day and type = 'nutrition-log'), 0) pk,
-      (select count(*) from p where p.day = d.day and type = 'hydration-log')::int nw,
-      (select count(*) from p where p.day = d.day and type = 'nutrition-log')::int nk
-    from d order by d.day`,
+      v as (select day, max(value) filter (where key = 'water') water, max(value) filter (where key = 'calories_in') kcal,
+          max(value) filter (where key = 'protein') protein, max(value) filter (where key = 'carbs') carbs, max(value) filter (where key = 'fat') fat
+        from daily_values where user_id = ${userId} and day between ${from} and ${to} group by day),
+      p as (select to_char(l.day, 'YYYY-MM-DD') as day, sum((l.data->>'ml')::numeric) water, sum((l.data->>'kcal')::numeric) kcal,
+          sum((l.data->>'protein')::numeric) protein, sum((l.data->>'carbs')::numeric) carbs, sum((l.data->>'fat')::numeric) fat
+        from logged_entries l where l.user_id = ${userId} and l.source = 'pulse' and l.day between ${from}::date and ${to}::date
+          and l.type in ('hydration-log', 'nutrition-log')
+          and l.created_at > coalesce((select last_success_at from sync_state s where s.user_id = ${userId} and s.type = l.type), 0)
+        group by l.day)
+    select d.day, v.water v_water, v.kcal v_kcal, v.protein v_protein, v.carbs v_carbs, v.fat v_fat,
+      p.water p_water, p.kcal p_kcal, p.protein p_protein, p.carbs p_carbs, p.fat p_fat
+    from d left join v on v.day = d.day left join p on p.day = d.day order by d.day`,
   );
-  const sum = (synced: number | null, pending: number, n: number) => (synced === null && !n ? null : Math.round(Number(synced ?? 0) + Number(pending)));
-  return r.map((x) => ({ day: x.day, water: sum(x.water, x.pw, x.nw), kcal: sum(x.kcal, x.pk, x.nk) }));
+  const sum = (a: number | null, b: number | null, scale: 1 | 10) => (a === null && b === null ? null : Math.round((Number(a ?? 0) + Number(b ?? 0)) * scale) / scale);
+  return r.map((x) => ({
+    day: x.day,
+    water: sum(x.v_water, x.p_water, 1),
+    kcal: sum(x.v_kcal, x.p_kcal, 1),
+    protein: sum(x.v_protein, x.p_protein, 10),
+    carbs: sum(x.v_carbs, x.p_carbs, 10),
+    fat: sum(x.v_fat, x.p_fat, 10),
+  }));
 }
 
 export type Food = { kcal: number; protein: number; carbs: number; fat: number };

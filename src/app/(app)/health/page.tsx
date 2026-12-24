@@ -253,6 +253,25 @@ function HeartRate({ hr }: { hr: HealthHubVM["heartRate"] }) {
   )
 }
 
+/** The way to Nutrition: today's calories and protein eaten. */
+function Nutrition({ food }: { food: HealthHubVM["nutrition"] }) {
+  if (!food) return <p className={EMPTY}>Nothing logged today</p>
+  return (
+    <div className="flex gap-6">
+      <div className="space-y-1">
+        <p className={LABEL}>Calories eaten</p>
+        <ValueUnit value={formatValue("grouped", food.kcal)} unit="kcal" className={cn(TILE, "block")} />
+      </div>
+      {food.protein !== null && (
+        <div className="space-y-1">
+          <p className={LABEL}>Protein</p>
+          <ValueUnit value={formatValue("int", food.protein)} unit="g" className={cn(TILE, "block")} />
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** Health hub `/health` (spec §7.6): today's values ; each card links to its detail screen. */
 export default async function HealthPage() {
   await connection()
@@ -277,6 +296,9 @@ export default async function HealthPage() {
         </SectionShell>
         <SectionShell variant="card" level={2} title="Heart rate" href="/health/heart-rate">
           <HeartRate hr={vm.heartRate} />
+        </SectionShell>
+        <SectionShell variant="card" level={2} title="Nutrition" info={false} href="/nutrition">
+          <Nutrition food={vm.nutrition} />
         </SectionShell>
       </HealthCards>
       <p className={cn(CAPTION, "text-center")}>Estimates for personal insight, not medical advice.</p>
