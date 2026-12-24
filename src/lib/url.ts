@@ -103,7 +103,7 @@ export const TAB_ROOT: Record<Tab, string> = { home: "/", health: "/health", jou
 /** The tab a route belongs to. Detail routes map to their parent tab. */
 export function tabForPath(pathname: string): Tab {
   const first = pathname.split("/")[1] ?? "";
-  if (first === "health") return "health";
+  if (first === "health" || first === "breathe") return "health";
   if (first === "journal") return "journal";
   if (["more", "settings", "reports", "trends"].includes(first)) return "more";
   return "home";

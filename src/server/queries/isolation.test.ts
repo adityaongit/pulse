@@ -22,6 +22,7 @@ import {
   sleepSessions,
   syncState,
 } from "../db/schema";
+import { addBreatheSession, getBreatheLog } from "../breathe";
 import { writeSamples } from "../samples";
 import { addUser, ctxFor, dayAt, NOW, seeded, USER } from "../testing";
 import { getActivities } from "./activities";
@@ -84,6 +85,7 @@ async function screens(ctx: QueryCtx, activityId: string | null, period: string 
     archive: await getReportArchive(ctx),
     behaviours: await getBehaviours(ctx),
     liveSetup: await getLiveSetup(ctx),
+    breathe: await getBreatheLog(ctx.db, ctx.userId),
     log: await getLog(TODAY, ctx),
     more: await getMore(ctx),
     yourData: await getYourData(ctx),
@@ -174,6 +176,7 @@ beforeAll(async () => {
     { ...user, type: "heart-rate", lastSuccessAt: NOW, backfillDaysDone: 7, backfillDaysTotal: 777, lastError: "[google] heart-rate: INTRUDER (HTTP 500)" },
     { ...user, type: "seed", lastSuccessAt: NOW - 777, lastError: "[seed] INTRUDER" },
   ]);
+  await addBreatheSession(db, u2, { at: NOW * 1000, protocol: "box", ms: 77_777, completed: true, hrStart: 77, hrEnd: 77 });
   await db.insert(oauthTokens).values({ ...user, accessToken: "INTRUDER", refreshToken: "INTRUDER", expiresAt: NOW, scope: "INTRUDER", revokedAt: NOW, updatedAt: NOW });
 });
 
@@ -221,6 +224,7 @@ describe("screen queries are scoped to one user", () => {
     const settings = vms.settingsGoogle as Awaited<ReturnType<typeof getSettings>>;
     expect(settings.source.status).toBe("revoked");
     expect(vms.dashboard).toEqual(["glucose", "distance"]);
+    expect(vms.breathe).toMatchObject([{ ms: 77_777 }]);
     expect(vms.liveSetup).toMatchObject({ base: null, target: null, body: { weightKg: 177.7 } });
     const monitor = vms[`monitor@${TODAY}`] as Awaited<ReturnType<typeof getMonitor>>;
     expect(monitor.heartRhythm.ecg.map((e) => e.id)).toEqual(["INTRUDER-ecg"]);

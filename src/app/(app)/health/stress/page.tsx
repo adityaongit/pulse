@@ -1,3 +1,4 @@
+import { Wind } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { clock, dayLabel, durationWords, hmm } from "@/lib/format"
 import { getStress } from "@/server/queries/health"
@@ -140,6 +141,9 @@ export default async function StressPage({ searchParams }: PageProps<"/health/st
             direction="down"
             fixedRange="m"
           />
+        </SectionShell>,
+        <SectionShell key="breathe" variant="card" title="Breathe" href="/breathe" info={false} icon={<Wind className="text-stress-low-text" />} className="xl:col-span-2">
+          <p className="text-[15px] leading-[22px] text-foreground-secondary">A few minutes of slow breathing to settle.</p>
         </SectionShell>,
       ]}
     />
