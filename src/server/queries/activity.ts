@@ -36,7 +36,10 @@ export async function getActivity(id: string, ctx: QueryCtx): Promise<ActivityVM
     .from(x)
     .where(and(eq(x.userId, ctx.userId), eq(x.id, id)));
   if (!stored) return null;
-  const recent = await exercisesBetween(ctx, addDays(stored.day, -30), stored.day);
+  // Every workout up to this day: "longest of the last 10" can reach past the 30 days the averages use.
+  const all = await exercisesBetween(ctx, "1970-01-01", stored.day);
+  const recentFrom = addDays(stored.day, -30);
+  const recent = all.filter((x) => x.day >= recentFrom);
   const e = [...recent].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).find((candidate) => sameExercise(candidate, stored)) ?? stored;
   id = e.id;
   const kind = activityKind(e.type);
@@ -105,6 +108,7 @@ export async function getActivity(id: string, ctx: QueryCtx): Promise<ActivityVM
     // No source estimates muscular load yet: the split stays empty and its bar hidden (FEATURES.muscularLoad).
     split: null,
     stats,
+    bests: travels ? bestsOf(e, all) : null,
     insight: a && a.hrCount > 0 ? zoneInsight(a.zoneSeconds) : null,
     hr: hrChartOf(ctx, row, e.day, e.day === todayOf(ctx), series, recent.filter((y) => y.id === id), e.startTs - 600, e.endTs + 600),
     zones: a ? withTypical(zoneRows(row, a.zoneSeconds, a.zoneBelowSeconds), same.flatMap((x) => { const s = statOf(x); return s ? [[...s.zoneSeconds, s.zoneBelowSeconds ?? 0]] : []; })) : none(reason),
@@ -114,6 +118,26 @@ export async function getActivity(id: string, ctx: QueryCtx): Promise<ActivityVM
     trainingEffect: trainingEffectVM(row?.training, id),
     cost: cost ? { ...costVm, item: cost, nextMorning: next.get(addDays(e.day, 1))?.recovery?.value ?? null } : null,
   };
+}
+
+const BEST_OF = 10;
+
+/**
+ * What this session beats among the last `BEST_OF` earlier ones of its kind: the longest distance
+ * and, for runs and walks, the fastest pace. Null until there are 3 earlier ones with a distance, or with no best.
+ */
+export function bestsOf(e: ExerciseRow, all: readonly ExerciseRow[]): ActivityVM["bests"] {
+  const kind = activityKind(e.type);
+  const here = distanceOf(e);
+  if (here.distanceKm === null) return null;
+  const earlier = all
+    .filter((x) => x.id !== e.id && x.startTs < e.startTs && activityKind(x.type) === kind && distanceOf(x).distanceKm !== null)
+    .sort((a, b) => b.startTs - a.startTs)
+    .slice(0, BEST_OF);
+  if (earlier.length < 3) return null;
+  const longest = earlier.every((x) => distanceOf(x).distanceKm! < here.distanceKm!);
+  const fastest = here.paceS !== null && earlier.every((x) => (distanceOf(x).paceS ?? Infinity) > here.paceS!);
+  return longest || fastest ? { longest, fastest, of: earlier.length } : null;
 }
 
 /**

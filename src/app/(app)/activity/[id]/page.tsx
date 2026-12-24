@@ -83,6 +83,12 @@ export default async function ActivityPage({ params }: PageProps<"/activity/[id]
       secondary={[
         tiles.length > 0 && (
           <SectionShell key="stats" variant="section" title="Key statistics" aside="vs. 30-day average" level={2} className={cn("flex flex-col", noHr && "xl:col-span-2")}>
+            {vm.bests && (
+              <p className="px-1 pb-2 text-[13px] leading-5 font-semibold text-strain-text">
+                Your {[vm.bests.longest && "longest", vm.bests.fastest && "fastest"].filter(Boolean).join(" and ")}
+                {!vm.bests.longest && " pace"} of the last {vm.bests.of} sessions
+              </p>
+            )}
             {/* Phone: one scrolling row, the next tile peeking at the edge (activity-weightlifting-key-stats), bleeding to the edges. From md the
                 tiles wrap into a grid instead, so a half-width column never hides a tile behind a scrollbar-less scroll. */}
             <ul className="-mx-4 flex flex-1 snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] md:overflow-visible md:px-0 md:pb-0">

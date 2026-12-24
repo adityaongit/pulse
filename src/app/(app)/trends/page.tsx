@@ -1,4 +1,5 @@
 import { connection } from "next/server"
+import { DAY, formatDay } from "@/lib/format"
 import { RANGES, type TrendRange } from "@/lib/url"
 import { userCtx } from "@/server/queries/common"
 import { getTrends, parseTrendMetric } from "@/server/queries/trends"
@@ -24,6 +25,8 @@ export default async function TrendsPage({ searchParams }: PageProps<"/trends">)
     vm.periods.map((p) => [p.range, p.average.value === null || p.prior === null ? null : Math.round((p.average.value - p.prior) * k) / k])
   ) as Record<TrendRange, number | null>
 
+  const records = ([["Highest", vm.records.high], ["Lowest", vm.records.low]] as const).flatMap(([label, r]) => (r ? [[label, r] as const] : []))
+
   return (
     <DetailShell
       title="Trends"
@@ -44,24 +47,35 @@ export default async function TrendsPage({ searchParams }: PageProps<"/trends">)
                 ranges={RANGES}
               />
             </SectionShell>
-            <SectionShell variant="card" level={2} title="Averages">
-              <div className="divide-y divide-border">
-                {vm.periods.map((p) => (
-                  <KeyStatRow
-                    key={p.range}
-                    variant="row"
-                    label={PERIOD[p.range].label}
-                    caption={`vs. ${PERIOD[p.range].prior}`}
-                    metric={p.average}
-                    unit={m.unit}
-                    format={m.format}
-                    average={p.prior}
-                    averageLabel={PERIOD[p.range].prior}
-                    direction={m.direction}
-                  />
-                ))}
-              </div>
-            </SectionShell>
+            <div className="grid gap-3 xl:gap-4">
+              <SectionShell variant="card" level={2} title="Averages">
+                <div className="divide-y divide-border">
+                  {vm.periods.map((p) => (
+                    <KeyStatRow
+                      key={p.range}
+                      variant="row"
+                      label={PERIOD[p.range].label}
+                      caption={`vs. ${PERIOD[p.range].prior}`}
+                      metric={p.average}
+                      unit={m.unit}
+                      format={m.format}
+                      average={p.prior}
+                      averageLabel={PERIOD[p.range].prior}
+                      direction={m.direction}
+                    />
+                  ))}
+                </div>
+              </SectionShell>
+              {records.length > 0 && (
+                <SectionShell variant="card" level={2} title="Personal records">
+                  <div className="divide-y divide-border">
+                    {records.map(([label, r]) => (
+                      <KeyStatRow key={label} variant="row" label={label} caption={formatDay(r.day, DAY.full)} metric={{ value: r.value, reason: null, provisional: false }} unit={m.unit} format={m.format} direction="none" />
+                    ))}
+                  </div>
+                </SectionShell>
+              )}
+            </div>
           </div>
         </div>
       }
