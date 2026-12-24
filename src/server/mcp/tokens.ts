@@ -43,6 +43,13 @@ export async function revokeAgents(db: Db, userId: number): Promise<void> {
   await db.delete(mcpOAuthGrants).where(eq(mcpOAuthGrants.userId, userId));
 }
 
+/** The user of the personal token in `Authorization: Bearer`, for the read-only exports. Never read from the URL, which ends up in logs. */
+export async function userForBearer(db: Db, req: Request): Promise<{ userId: number } | null> {
+  const token = /^Bearer (\S+)$/i.exec(req.headers.get("authorization") ?? "")?.[1];
+  const userId = token?.startsWith(TOKEN_PREFIX) ? await userForToken(db, token) : null;
+  return userId === null ? null : { userId };
+}
+
 /** The user a token belongs to, or null for an unknown or long unused one. Stamps `last_used_at` in the same statement. */
 export async function userForToken(db: Db, token: string): Promise<number | null> {
   const [row] = await db.update(mcpTokens).set({ lastUsedAt: nowSeconds() }).where(and(eq(mcpTokens.tokenHash, hashOf(token)), gt(sql`coalesce(${mcpTokens.lastUsedAt}, ${mcpTokens.createdAt})`, nowSeconds() - UNUSED_DAYS * 86_400))).returning({ userId: mcpTokens.userId });

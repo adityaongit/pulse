@@ -3,6 +3,8 @@ import { getSessionCookie } from "better-auth/cookies";
 
 /** Open without a session: the signed-out pages (and /login/demo), and /logout. The matcher skips a few more. */
 const PUBLIC = ["/login", "/signup", "/forgot", "/logout"];
+/** Exports a script may read with a personal access token and no cookie; the route checks the token. */
+const TOKEN_EXPORTS = ["/export/daily", "/export/journal"];
 
 /**
  * The optimistic sign-in gate: only checks that a session cookie exists (no database on every request). The (app)
@@ -11,7 +13,7 @@ const PUBLIC = ["/login", "/signup", "/forgot", "/logout"];
  */
 export function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
-  const open = PUBLIC.some((p) => path === p || path.startsWith(`${p}/`));
+  const open = PUBLIC.some((p) => path === p || path.startsWith(`${p}/`)) || (TOKEN_EXPORTS.includes(path) && /^Bearer /i.test(req.headers.get("authorization") ?? ""));
   // A signed-in visitor on /login or /signup is sent home by the page itself, after a real session check: doing it
   // here on the cookie alone would loop an expired cookie between "/" and /login.
   if (!open && !getSessionCookie(req)) return NextResponse.redirect(new URL("/login", req.url));

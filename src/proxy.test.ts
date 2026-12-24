@@ -15,6 +15,15 @@ describe("proxy", () => {
     expect(go("/loginx")).toBe("/login");
   });
 
+  it("a bearer token opens the two read-only exports and nothing else", () => {
+    const withToken = (path: string) => {
+      const res = proxy(new NextRequest(`http://pulse:3000${path}`, { headers: { authorization: "Bearer pulse_x" } }));
+      return res ? new URL(res.headers.get("location")!).pathname : "pass";
+    };
+    for (const p of ["/export/daily?format=json", "/export/journal?format=csv"]) expect(withToken(p), p).toBe("pass");
+    for (const p of ["/export/coach", "/export/daily/x", "/", "/settings"]) expect(withToken(p), p).toBe("/login");
+  });
+
   it("with a session cookie (plain or __Secure-) everything passes; the pages check the session themselves", () => {
     for (const c of [SESSION, `__Secure-${SESSION}`]) for (const p of ["/", "/settings", "/login", "/signup"]) expect(go(p, c), p).toBe("pass");
   });

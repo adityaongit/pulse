@@ -70,7 +70,7 @@ export function AgentSettings({ tokens, now, grants = [] }: { tokens: TokenRow[]
   return (
     <SectionShell variant="card" level={2} id="agents" title="Agents">
       <p className={HINT}>
-        Let an AI agent read your Pulse data over MCP. It can’t change or log anything. Connect ChatGPT with OAuth and approve access in your browser. Other agents can use a personal token. Each sees only your data, until you revoke it, change your password or leave it unused for 90 days.
+        Let an AI agent read your Pulse data over MCP. It can’t change or log anything. Connect ChatGPT with OAuth and approve access in your browser. Other agents, and scripts that download your daily scores, can use a personal token. Each sees only your data, until you revoke it, change your password or leave it unused for 90 days.
       </p>
       {grants.length > 0 && <ul className="mt-2 divide-y divide-border">
         {grants.map((grant) => <li key={grant.clientId} className={ROW}>

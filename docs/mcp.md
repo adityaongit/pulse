@@ -53,6 +53,18 @@ on its next request. A token unused for 90 days stops working, and changing your
 connection. Up to 10 tokens per person. With nginx in front, no special proxy settings are needed: the endpoint
 answers each request with plain JSON.
 
+## Read your scores from a script
+
+The same personal token reads two exports, so a scheduled job can fetch your data without signing in:
+
+```sh
+curl -H "Authorization: Bearer $PULSE_TOKEN" "https://pulse.example.com/export/daily?format=json"
+curl -H "Authorization: Bearer $PULSE_TOKEN" "https://pulse.example.com/export/journal?format=csv"
+```
+
+`format` is `json` or `csv`. Coach chats are not available this way, and a token in the URL is ignored because URLs end
+up in logs.
+
 ## Tools
 
 They are the coach's own read tools (`src/server/coach/tools.ts`), with the same inputs and descriptions (the admin
