@@ -57,7 +57,7 @@ For a fuller look at the load side, see [Cardio Load vs Strain](/blog/cardio-loa
 
 For developers, AZM is one of the data types in the Google Health API: a one-minute record with a zone (fat burn, cardio or peak) and the number of minutes earned in that interval. Pixel Watch and Fitbit models both feed it. The daily zone bounds come back separately.
 
-Pulse, a free app you host yourself, reads this data and shows Google's AZM next to its own zone minutes, which it counts from heart rate on five zones of heart-rate reserve and uses in [Strain](/metrics/strain/). The two will not always match, since the zone definitions differ. Pulse was built and tested with the Fitbit Air only; other devices send the same data types but have not been tested.
+Pulse, a free app you host yourself, reads this data and shows Google's AZM next to its own zone minutes, which it counts from heart rate on five zones of maximum heart rate and uses in [Strain](/metrics/strain/). The two will not always match, since the zone definitions differ. Pulse was built and tested with the Fitbit Air only; other devices send the same data types but have not been tested.
 
 ## How much to chase
 

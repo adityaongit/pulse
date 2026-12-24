@@ -66,9 +66,9 @@ export const COMPARISONS: Comparison[] = [
     title: "Does the Fitbit Air have strain and recovery scores?",
     h1: "Does the Fitbit Air have strain and recovery scores?",
     keywords: ["fitbit air recovery score", "does fitbit air track strain", "fitbit air strain score", "fitbit air readiness vs recovery", "fitbit air vs whoop"],
-    description: "The Google Health app gives Fitbit Air owners Readiness and Cardio Load, not a 0-100% Recovery or a 0-21 Strain. How to get both, free and self-hosted.",
+    description: "The Google Health app gives Fitbit Air owners Readiness and Cardio Load, not a 0-100% Recovery or a daily Strain. How to get both, free and self-hosted.",
     answer:
-      "Not in that form. The Google Health app gives Fitbit Air owners a Daily Readiness score and Cardio Load, but no 0-100% morning Recovery and no 0-21 daily Strain. Pulse computes both, with Sleep Performance, Pulse Age, Stress and Energy Bank, from the band's own data on a server you run.",
+      "Not in that form. The Google Health app gives Fitbit Air owners a Daily Readiness score and Cardio Load, but no 0-100% morning Recovery and no daily Strain score. Pulse computes both, with Sleep Performance, Pulse Age, Stress and Energy Bank, from the band's own data on a server you run.",
     sections: [
       {
         h: "What the Google Health app gives you",
@@ -102,7 +102,7 @@ export const COMPARISONS: Comparison[] = [
         h: "What Pulse adds",
         list: [
           '<a href="/metrics/recovery/">Recovery</a>, 0-100% each morning from HRV, resting heart rate, sleep, respiratory rate and skin temperature against your own baselines.',
-          '<a href="/metrics/strain/">Strain</a> on a 0-21 scale, and a <a href="/metrics/strain-target/">Strain Target</a> range for today set by your Recovery.',
+          '<a href="/metrics/strain/">Strain</a> as a daily percentage, and a <a href="/metrics/strain-target/">Strain Target</a> range for today set by your Recovery.',
           '<a href="/metrics/sleep-performance/">Sleep Performance</a> against your personal sleep need, and a <a href="/metrics/sleep-planner/">Sleep Planner</a> bedtime.',
           '<a href="/metrics/pulse-age/">Pulse Age</a>, <a href="/metrics/stress-monitor/">Stress</a>, <a href="/metrics/energy-bank/">Energy Bank</a> and a nightly <a href="/metrics/health-monitor/">Health Monitor</a>.',
         ],
@@ -117,7 +117,7 @@ export const COMPARISONS: Comparison[] = [
       {
         h: "What it does not change",
         p: [
-          "Pulse works with what the band records. If the Air misses a night's sleep stages, there is no HRV for that night and Pulse shows no Recovery rather than a guess. Its scores use familiar scales (0-100% Recovery, 0-21 Strain) with its own method, so they are not interchangeable with any other product's numbers.",
+          "Pulse works with what the band records. If the Air misses a night's sleep stages, there is no HRV for that night and Pulse shows no Recovery rather than a guess. Its scores are percentages (Recovery up to 100%, Strain 0-100% on most days) with its own method, so they are not interchangeable with any other product's numbers.",
         ],
       },
     ],
@@ -148,7 +148,7 @@ export const COMPARISONS: Comparison[] = [
             ["Hardware", "The maker's own band, usually included with the membership", "Fitbit Air, bought once ($99 in the US at launch)"],
             ["How you pay", "A monthly or annual membership", "Pulse is free for noncommercial use. You run it on your own computer or server"],
             ["Recovery", "Usually a 0-100% daily score", "0-100%, green, yellow and red bands; method published"],
-            ["Strain", "A daily effort score; scales vary", "0-21 scale; method published"],
+            ["Strain", "A daily effort score; scales vary", "A percentage, 0-100% on most days; method published"],
             ["Sleep", "A sleep score, often with a bedtime planner", "Sleep Performance, Sleep Planner, sleep consistency (SRI)"],
             ["Biological age", "Offered by some", "Pulse Age and Pace of Aging, from cited studies"],
             ["Method", "Usually proprietary; weights not published", "Open source, with formulas, constants and citations"],
@@ -271,7 +271,7 @@ export const COMPARISONS: Comparison[] = [
       },
       {
         h: "When Premium is worth it",
-        p: ["If you want guided plans and a coach you can ask questions, inside the app the band already uses, Premium is the simpler choice. Pulse has no coach."],
+        p: ["If you want guided plans and a coach you can ask questions, inside the app the band already uses, Premium is the simpler choice. Pulse's coach answers questions about your data, but it needs your own AI provider key."],
       },
       {
         h: "When Pulse is worth it",
@@ -419,7 +419,7 @@ export const COMPARISONS: Comparison[] = [
       {
         h: "Where Pulse fits",
         p: [
-          "Pulse does not read Amazfit bands. For a Fitbit Air owner, it computes a 0-100% <a href=\"/metrics/recovery/\">Recovery</a> and a 0-21 <a href=\"/metrics/strain/\">Strain</a> from the Air's data, and <a href=\"/metrics/energy-bank/\">Energy Bank</a> as its all-day gauge. It is free and self-hosted, needs Docker and a Google Cloud project, and is tested on the Fitbit Air only.",
+          "Pulse does not read Amazfit bands. For a Fitbit Air owner, it computes a 0-100% <a href=\"/metrics/recovery/\">Recovery</a> and a <a href=\"/metrics/strain/\">Strain</a> percentage from the Air's data, and <a href=\"/metrics/energy-bank/\">Energy Bank</a> as its all-day gauge. It is free and self-hosted, needs Docker and a Google Cloud project, and is tested on the Fitbit Air only.",
         ],
       },
     ],
@@ -616,7 +616,7 @@ export const COMPARISONS: Comparison[] = [
         h: "What this means for a Pixel Watch owner",
         list: [
           "If the Google Health scores answer your questions, there is nothing to add or pay for.",
-          "If you want a 0-100% Recovery, a 0-21 Strain and a Strain Target without a membership, <a href=\"/metrics/recovery/\">Pulse's Recovery</a> and <a href=\"/metrics/strain/\">Strain</a> are computed from raw Google Health data, on a server you run. Again: tested on the Fitbit Air only.",
+          "If you want a 0-100% Recovery, a daily Strain percentage and a Strain Target without a membership, <a href=\"/metrics/recovery/\">Pulse's Recovery</a> and <a href=\"/metrics/strain/\">Strain</a> are computed from raw Google Health data, on a server you run. Again: tested on the Fitbit Air only.",
           "If you want WHOOP's coaching and a band you wear in bed and forget, that is a membership product. Read <a href=\"/compare/pulse-vs-subscription-wearables/\">the cost and data comparison</a> first.",
         ],
       },

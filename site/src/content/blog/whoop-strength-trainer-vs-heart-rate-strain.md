@@ -7,7 +7,7 @@ tags: [whoop, strain, training-load]
 keywords: ["whoop strength trainer", "whoop muscular load", "strain for weightlifting", "whoop strain weightlifting low", "heart rate strain lifting"]
 ---
 
-You squat heavy for an hour, feel flattened the next day, and your strain score says 8. That is not a bug. A strain score built only on heart rate measures how hard your cardiovascular system worked, and lifting taxes your muscles far more than your heart. WHOOP added muscular load to close the gap. Heart-rate-only scores, Pulse's included, cannot.
+You squat heavy for an hour, feel flattened the next day, and your strain score says 8. That is not a bug. A strain score built only on heart rate measures how hard your cardiovascular system worked, and lifting taxes your muscles far more than your heart. WHOOP added muscular load to close the gap. Scores built on heart rate, Pulse's included, cannot.
 
 ## Why heart rate misses lifting
 
@@ -45,7 +45,7 @@ Delayed soreness and the cost to your nervous system also arrive later, often on
 
 ## Where Pulse stands
 
-Pulse, a free app you host yourself, computes a 0-21 Strain from your heart rate alone, using the same five heart-rate-reserve zones as its zone chart ([how Strain works](/metrics/strain/)). It has no muscular load. Its own documentation says heart rate misses effort that barely raises it, such as heavy lifting with long rests. So a lifting session will usually read low in Pulse, and the number should not be used to judge how hard a strength day was. Pulse is also built and tested with the Fitbit Air only.
+Pulse, a free app you host yourself, computes Strain as a percentage from your heart rate and steps, using five zones based on your maximum heart rate ([how Strain works](/metrics/strain/)). It has no muscular load. Its own documentation says heart rate misses effort that barely raises it, such as heavy lifting with long rests. So a lifting session will usually read low in Pulse, and the number should not be used to judge how hard a strength day was. Pulse is also built and tested with the Fitbit Air only.
 
 There is a partial counterweight elsewhere. Pulse Age counts weekly strength minutes from exercises logged with a strength type, so lifting is recognised there ([how Pulse Age works](/metrics/pulse-age/)). That is a long-term habit measure, not a measure of one day's load.
 

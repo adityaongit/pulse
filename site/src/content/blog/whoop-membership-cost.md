@@ -79,7 +79,7 @@ The Fitbit Air launched at $99.99 and Google says the tracker works without Prem
 
 That depends on what you use. If you want WHOOP's coaching, Healthspan and the ecosystem, the fee buys those. If what you want is a daily readiness-type number from a wearable you already own, you can get it elsewhere, and there is a list in [WHOOP alternatives with no subscription](/blog/whoop-alternatives-no-subscription/).
 
-One option for a Fitbit Air is Pulse, free software you host yourself, which computes its own 0-100% Recovery and a 0-21 Strain from your Google Health data ([how Recovery works](/metrics/recovery/)). It needs Docker and your own Google Cloud project and has been tested only on the Fitbit Air. See [Pulse against subscription wearables](/compare/pulse-vs-subscription-wearables/) for the trade-offs.
+One option for a Fitbit Air is Pulse, free software you host yourself, which computes its own 0-100% Recovery and a daily Strain percentage from your Google Health data ([how Recovery works](/metrics/recovery/)). It needs Docker and your own Google Cloud project and has been tested only on the Fitbit Air. See [Pulse against subscription wearables](/compare/pulse-vs-subscription-wearables/) for the trade-offs.
 
 WHOOP is a trademark of WHOOP, Inc. Pulse is not affiliated with or endorsed by WHOOP.
 

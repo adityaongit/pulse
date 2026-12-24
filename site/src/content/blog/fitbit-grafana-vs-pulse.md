@@ -38,7 +38,7 @@ The Google mode has not been run here, and the README doesn't say which metrics 
 
 [Pulse](/) is a free, open-source web app (PolyForm Noncommercial licence) that you host yourself, also in Docker, with a Postgres database. It reads your data through the Google Health API and computes its own scores. It doesn't draw your raw data in a query-it-yourself way; it shows finished screens.
 
-Its scores include a 0-100% [Recovery](/metrics/recovery/), a 0-21 [Strain](/metrics/strain/), [Sleep Performance](/metrics/sleep-performance/) and a [Pulse Age](/metrics/pulse-age/), and the methods are documented rather than hidden. It is built and tested with a Fitbit Air only. Pixel Watch and other Fitbits send the same data types to Google Health, but they have not been tried.
+Its scores include a 0-100% [Recovery](/metrics/recovery/), a [Strain](/metrics/strain/) percentage, [Sleep Performance](/metrics/sleep-performance/) and a [Pulse Age](/metrics/pulse-age/), and the methods are documented rather than hidden. It is built and tested with a Fitbit Air only. Pixel Watch and other Fitbits send the same data types to Google Health, but they have not been tried.
 
 ```sketch
 {"kind": "compare", "alt": "Data path of fitbit-grafana compared with the data path of Pulse", "columns": [{"title": "fitbit-grafana", "tone": "blue", "items": ["Fitbit or Google Health API", "Stored in InfluxDB", "Drawn in Grafana panels", "You build the scores"]}, {"title": "Pulse", "tone": "teal", "items": ["Google Health API", "Stored in Postgres", "Pulse's own app screens", "Scores are built in"]}], "caption": "From each project's README and docs."}

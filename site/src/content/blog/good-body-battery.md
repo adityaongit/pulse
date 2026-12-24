@@ -80,7 +80,7 @@ If it stays very low for weeks while you feel fine, that is more likely a wear o
 
 Body Battery has no direct counterpart in Google Health, as explained in [Does Fitbit Air have Body Battery?](/blog/fitbit-air-body-battery/). For how Garmin's number compares with WHOOP's and Oura's scores, see [WHOOP recovery vs Garmin Body Battery vs Oura Readiness](/blog/whoop-recovery-vs-body-battery-vs-oura-readiness/).
 
-Pulse, a free app you host yourself, computes its own 0 to 100% Energy Bank from Google Health data, with bands of 67 to 100% plenty, 34 to 66% pace yourself and 0 to 33% running low ([how Energy Bank works](/metrics/energy-bank/)). Those bands are Pulse's, not Garmin's, so a Pulse 70% and a Garmin 70 are different claims. Pulse has been tested on the Fitbit Air only.
+Pulse, a free app you host yourself, computes its own 1 to 100% Energy Bank from Google Health data, with bands of 67 to 100% plenty, 34 to 66% pace yourself and 1 to 33% running low ([how Energy Bank works](/metrics/energy-bank/)). Those bands are Pulse's, not Garmin's, so a Pulse 70% and a Garmin 70 are different claims. Pulse has been tested on the Fitbit Air only.
 
 ## Sources
 

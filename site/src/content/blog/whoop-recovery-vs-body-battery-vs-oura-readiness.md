@@ -72,7 +72,7 @@ Oura's own pages disagree slightly on the lower bands: its blog gives "Pay atten
 
 ## If you use none of these
 
-If you'd like a 0-100% morning figure and a separate energy gauge built from your Google Health data, Pulse, a free app you host yourself, computes [Recovery](/metrics/recovery/) and [Energy Bank](/metrics/energy-bank/) and publishes how. Its Recovery uses HRV (55% of the weight), resting heart rate (20%), Sleep Performance (15%), respiratory rate (5%) and skin temperature (5%), each against your own baseline. It is built and tested with a Fitbit Air only, and it needs Docker and your own Google Cloud project.
+If you'd like a 0-100% morning figure and a separate energy gauge built from your Google Health data, Pulse, a free app you host yourself, computes [Recovery](/metrics/recovery/) and [Energy Bank](/metrics/energy-bank/) and publishes how. Its Recovery uses HRV (40% of the weight), resting heart rate (30%) and Sleep Performance (30%), then adjusts for respiratory rate and skin temperature, with the vitals read against your own baseline. It is built and tested with a Fitbit Air only, and it needs Docker and your own Google Cloud project.
 
 ## Sources
 

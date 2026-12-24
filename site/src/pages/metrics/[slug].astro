@@ -22,15 +22,18 @@ const related = relatedOf(metric)
 
 // The full spec (formulas, constants, worked examples and tests) for the scores that have one in docs/algorithms.
 const SPEC: Record<string, string> = {
-  "pulse-age": "healthspan.md",
-  "energy-bank": "energy-bank.md",
+  "pulse-age": "pulse-engine.md",
+  "energy-bank": "pulse-engine.md",
   fitness: "fitness-level.md",
   "health-monitor": "health-monitor.md",
   "journal-impact": "journal-impact.md",
   "sleep-planner": "sleep-planner.md",
   "sleep-consistency": "sleep-regularity.md",
-  "strain-target": "strain-target.md",
-  stress: "stress.md",
+  "strain-target": "pulse-engine.md",
+  stress: "pulse-engine.md",
+  recovery: "pulse-engine.md",
+  strain: "pulse-engine.md",
+  sleep: "pulse-engine.md",
 }
 const spec = SPEC[metric.appSlug]
 const phone = metric.shot && isPhone(metric.shot)

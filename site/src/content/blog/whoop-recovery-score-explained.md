@@ -54,10 +54,10 @@ Two other limits are worth stating. The score is the same output for the athlete
 
 Google's Daily Readiness is its own score, and the Google Health API does not pass it to other apps. What it does pass is HRV, resting heart rate, respiratory rate, skin temperature and sleep, which are the same families of input.
 
-Pulse, a free app you host yourself, builds a 0-100% Recovery from those inputs for the Fitbit Air. Unlike WHOOP, it publishes its weights: HRV 55%, resting heart rate 20%, sleep performance 15%, respiratory rate 5% and skin temperature 5%, each judged against your own baseline, with green from 67% ([how Recovery works](/metrics/recovery/)). It is Pulse's formula, not WHOOP's, and the numbers will not match WHOOP's. Pulse needs seven nights of HRV before it gives a first score, and it has been tested with the Fitbit Air only.
+Pulse, a free app you host yourself, builds a 0-100% Recovery from those inputs for the Fitbit Air. Unlike WHOOP, it publishes its weights: HRV 40%, resting heart rate 30% and sleep performance 30%, then up to 10 points either way for respiratory rate and up to 30 off for running warm, with green from 67% ([how Recovery works](/metrics/recovery/)). It is Pulse's formula, not WHOOP's, and the numbers will not match WHOOP's. Pulse gives a first score on your second night, marked Provisional until your data spans 60 days, and it has been tested with the Fitbit Air only.
 
 ```sketch
-{"kind": "flow", "alt": "Pulse's Recovery weights: HRV 55%, resting heart rate 20%, sleep performance 15%, respiratory rate 5% and skin temperature 5%.", "inputs": [{"label": "HRV", "note": "55%"}, {"label": "Resting heart rate", "note": "20%"}, {"label": "Sleep performance", "note": "15%"}, {"label": "Respiratory rate", "note": "5%"}, {"label": "Skin temperature", "note": "5%"}], "output": "Pulse Recovery, 0 to 100%", "note": "Green from 67%", "caption": "Pulse's published weights."}
+{"kind": "flow", "alt": "Pulse's Recovery weights: HRV 40%, resting heart rate 30% and sleep performance 30%, then points for respiratory rate and skin temperature.", "inputs": [{"label": "HRV", "note": "40%"}, {"label": "Resting heart rate", "note": "30%"}, {"label": "Sleep performance", "note": "30%"}, {"label": "Respiratory rate", "note": "± 10 points"}, {"label": "Skin temperature", "note": "up to -30 points"}], "output": "Pulse Recovery, 1 to 100%", "note": "Green from 67%", "caption": "Pulse's published weights."}
 ```
 
 ## Why HRV does the heavy lifting
