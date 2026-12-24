@@ -8,6 +8,8 @@ const OTHER_ROUTES = [
   "/health",
   "/health/fitness",
   "/nutrition",
+  "/breathe",
+  "/workout/live",
   "/journal/insights",
   "/reports/week",
   "/reports/month",
