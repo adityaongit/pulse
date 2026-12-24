@@ -6,6 +6,7 @@ import { toCsv } from "@/server/export";
 import { addTag } from "@/server/journalTags";
 import { saveProfile } from "@/server/profile";
 import { addUser, seeded, TZ, USER } from "@/server/testing";
+import { GET as backup } from "./backup/route";
 import { GET as daily } from "./daily/route";
 import { GET as journal } from "./journal/route";
 
@@ -38,9 +39,9 @@ beforeAll(async () => {
   await db.insert(journalNotes).values([{ userId: USER, day: "2026-10-01", text: "Mine" }, { userId: other, day: "2026-10-01", text: "Theirs" }]);
 });
 
-describe("/export/daily and /export/journal", () => {
+describe("/export/daily, /export/journal and /export/backup", () => {
   it("refuse a request without a session (401), whatever the proxy did", async () => {
-    for (const handler of [daily, journal]) expect((await handler(req("/export/x?format=csv", false))).status).toBe(401);
+    for (const handler of [backup, daily, journal]) expect((await handler(req("/export/x?format=csv", false))).status).toBe(401);
   });
 
   it("daily CSV: an attachment, one row per day, the documented columns, no secrets", async () => {
@@ -85,6 +86,15 @@ describe("/export/daily and /export/journal", () => {
     expect(json.entries.length).toBeGreaterThan(100);
     noSecrets(JSON.stringify(json));
   });
+});
+
+it("the backup is an uncached JSON attachment with the user's own notes and no secrets", async () => {
+  const res = await backup(req("/export/backup"));
+  expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="pulse-backup-\d{4}-\d{2}-\d{2}\.json"$/);
+  expect(res.headers.get("cache-control")).toBe("no-store");
+  const text = await res.text();
+  expect(JSON.parse(text)).toMatchObject({ app: "pulse", kind: "backup", notes: [{ day: "2026-10-01", text: "Mine" }] });
+  noSecrets(text);
 });
 
 describe("toCsv", () => {

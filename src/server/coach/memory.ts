@@ -140,6 +140,19 @@ function newMemory(f: Pick<Memory, "text" | "category" | "expiresDay">, sourceCh
   return { ...f, id: crypto.randomUUID(), status: "active", supersededBy: null, sourceChat, sourceDay: today, createdAt: at, updatedAt: at };
 }
 
+/** Adds a backup's facts (its newer wording wins) while there is room, and its on/off choice. Returns how many didn't fit. */
+export const restoreMemories = (db: Db, userId: number, facts: Memory[], on: boolean | undefined) =>
+  update(db, userId, (m) => {
+    const byId = new Map(m.facts.map((f) => [f.id, f]));
+    let full = 0;
+    for (const f of facts) {
+      const mine = byId.get(f.id);
+      if (mine ? f.updatedAt > mine.updatedAt : byId.size < MAX_STORED) byId.set(f.id, f);
+      else if (!mine) full++;
+    }
+    return { next: { on: on ?? m.on, epoch: m.epoch + 1, facts: [...byId.values()] }, result: full };
+  });
+
 export type MemoryRow = { id: string; text: string; state: "active" | "replaced" | "expired"; until: string | null; inUse: boolean };
 
 /** The memory page: every fact in the order the coach reads them, and which are in use now. */
