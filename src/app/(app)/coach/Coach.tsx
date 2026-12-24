@@ -371,11 +371,15 @@ export function Coach({ id, initial, groups, next, prefill, auto, activity = nul
     area.current?.focus({ preventScroll: true })
   }
   // Opening the morning notification authorizes one brief request; an activity's pill, one question about it.
+  // From a timer: useChat stops its chat when React's development mode remounts, which would drop a question sent here.
   const asked = React.useRef(false)
   React.useEffect(() => {
     if (!auto || asked.current) return
-    asked.current = true
-    send(prefill, activity)
+    const t = setTimeout(() => {
+      asked.current = true
+      send(prefill, activity)
+    })
+    return () => clearTimeout(t)
   })
   const edit = (messageId: string, text: string) => {
     if (busy) return
