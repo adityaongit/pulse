@@ -2,11 +2,13 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
+import { DATA_COLORS, ZONE_COLOR } from "@/lib/bands"
 import { ago, MISSING } from "@/lib/format"
 import { useNow } from "@/hooks/use-now"
 import type { HeartRateLive, HeartRateVM } from "@/server/queries/types"
 import { IntradayHrChart } from "@/components/charts/IntradayHrChart"
 import { CAPTION, LABEL, ValueUnit } from "@/components/metrics/primitives"
+import { Sparkline } from "@/components/metrics/Sparkline"
 
 const POLL_MS = 60_000
 const MAX_BACKOFF_MS = 10 * 60_000
@@ -92,14 +94,28 @@ export function LastReading({ t, className }: { t: number; className?: string })
 
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
 
-/** The latest reading (today) or the day's average (a past day), over the day's range, average and resting HR. */
+/** The zone `bpm` sits in on the day's bounds: 0 below Zone 1, null without bounds (no scored day yet). */
+export function zoneOf(bands: HeartRateVM["zoneBands"], bpm: number | null): number | null {
+  if (bpm === null || !bands.length) return null
+  return Math.max(0, ...bands.filter((b) => bpm >= b.min).map((b) => b.zone))
+}
+
+const RECENT_MS = 30 * 60_000
+
+/** The latest reading (today) or the day's average (a past day) with its line, over the day's range, average and resting HR. */
 export function HeartRateHero() {
   const v = useView()
   const bpms = v.points.flatMap((p) => (p.v === null ? [] : [p.v]))
   const avg = bpms.length ? Math.round(mean(bpms)) : null
   const big = v.isToday ? (v.latest?.bpm ?? null) : avg
+  const zone = v.isToday ? zoneOf(v.zoneBands, big) : null
+  // Today: the half hour that ends at the newest reading. A past day: all of it.
+  const from = v.isToday && v.latest ? v.latest.t - RECENT_MS : -Infinity
+  // The points are averages, so the newest reading can sit just outside them.
+  const all = v.isToday && big !== null ? [...bpms, big] : bpms
+  const [low, high] = [Math.min(...all), Math.max(...all)]
   const stats = [
-    { label: "Range", value: bpms.length ? `${Math.min(...bpms)}–${Math.max(...bpms)}` : MISSING, spoken: bpms.length ? `${Math.min(...bpms)} to ${Math.max(...bpms)}` : "no readings" },
+    { label: "Range", value: all.length ? `${low}–${high}` : MISSING, spoken: all.length ? `${low} to ${high}` : "no readings" },
     ...(v.isToday ? [{ label: "Average", value: avg === null ? MISSING : String(avg), spoken: avg === null ? "no readings" : String(avg) }] : []),
     { label: "Resting", value: v.restingHr === null ? MISSING : String(v.restingHr), spoken: v.restingHr === null ? "not yet" : String(v.restingHr) },
   ]
@@ -116,6 +132,17 @@ export function HeartRateHero() {
       ) : (
         <p className={CAPTION}>{avg === null ? "No readings on this day" : "Day average"}</p>
       )}
+      {zone !== null && (
+        <div className="mt-1 flex flex-col items-center gap-2">
+          <p className="text-base leading-6 font-medium text-foreground-secondary">Zone {zone}</p>
+          <div aria-hidden className="flex gap-1">
+            {[1, 2, 3, 4, 5].map((z) => (
+              <span key={z} className={cn("h-1 w-6 rounded-full", z <= zone ? DATA_COLORS[ZONE_COLOR[z]].bg : "bg-border")} />
+            ))}
+          </div>
+        </div>
+      )}
+      <Sparkline values={v.points.filter((p) => p.t >= from).map((p) => p.v)} color="var(--strain)" caption={v.isToday ? "Last 30 min" : undefined} className="mt-3 h-20 w-full" />
       <ul className={cn("mt-4 grid w-full gap-3", stats.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
         {stats.map((s) => (
           <li key={s.label} aria-label={`${s.label}: ${s.spoken}${s.spoken.match(/\d/) ? " beats per minute" : ""}`}>

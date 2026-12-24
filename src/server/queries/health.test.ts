@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "../db";
-import { dailyMetrics, dailyValues, healthRecords } from "../db/schema";
+import { dailyMetrics, dailyScores, dailyValues, healthRecords } from "../db/schema";
 import { SEED_DAYS } from "../sources/seed/scenario";
 import { copyDb, ctxFor, dayAt, seeded, USER } from "../testing";
 import { getHealthspan, getMonitor } from "./health";
@@ -66,6 +66,18 @@ describe("getMonitor measurements", () => {
 });
 
 describe("getHealthspan factors", () => {
+  it("a person without a Pulse Age yet gets the checklist, with only what was measured ticked", async () => {
+    const db2 = await copyDb(db);
+    await db2.update(dailyScores).set({ healthspan: { reason: "calibrating", dataDays: 9 } }).where(eq(dailyScores.userId, USER));
+    await db2.update(dailyMetrics).set({ bodyFatPct: null }).where(eq(dailyMetrics.userId, USER));
+    const early = (await getHealthspan(dayAt(150), ctxFor(db2))).firstAge!;
+    expect(early.days).toBe(9);
+    expect(early.measured).toEqual(expect.arrayContaining(["sleepHours", "steps", "restingHr"]));
+    expect(early.measured).not.toContain("leanMass");
+    expect((await getHealthspan(dayAt(150), ctxFor(db2, undefined, 999_999))).firstAge).toMatchObject({ days: 0, measured: [] });
+    expect((await getHealthspan(dayAt(150), ctxFor(db))).firstAge).toBeNull();
+  });
+
   it("each factor carries how it stands and its Trend View", async () => {
     const vm = await getHealthspan(dayAt(170), ctxFor(db));
     const shown = vm.contributors.filter((c) => c.metric.value !== null);

@@ -4,6 +4,7 @@ import { PageShell } from "@/components/shells/PageShell"
 import { SectionShell } from "@/components/shells/SectionShell"
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
 import { CAPTION, LABEL } from "@/components/metrics/primitives"
+import { HeartRateLineSkeleton } from "./heart-rate/HeartRateLine"
 
 const TILE = "font-numeric text-4xl leading-10 font-bold"
 const Chip = () => <Skeleton className="h-6 w-24 rounded-md" />
@@ -56,6 +57,15 @@ export default function Loading() {
             </div>
           </div>
         </SectionShell>
+        <SectionShell variant="card" level={2} title="HRV Status" info={false} href="/recovery">
+          <div aria-hidden className="space-y-1">
+            <SkeletonText className={`${TILE} w-[4ch]`} />
+            <SkeletonText className={`${CAPTION} w-24`} />
+          </div>
+        </SectionShell>
+        <SectionShell variant="card" level={2} title="Energy Bank" info={false} href="/health/energy">
+          <TickScaleSkeleton />
+        </SectionShell>
         <SectionShell variant="card" level={2} title="Fitness" href="/health/fitness">
           <div aria-hidden className="flex items-start justify-between gap-4">
             <div className="space-y-1">
@@ -71,10 +81,7 @@ export default function Loading() {
           </div>
         </SectionShell>
         <SectionShell variant="card" level={2} title="Heart rate" href="/health/heart-rate">
-          <div aria-hidden className="space-y-1">
-            <SkeletonText className={`${TILE} w-[4ch]`} />
-            <SkeletonText className={`${CAPTION} w-28`} />
-          </div>
+          <HeartRateLineSkeleton />
         </SectionShell>
       </div>
       <p className={`${CAPTION} text-center`}>Estimates for personal insight, not medical advice.</p>

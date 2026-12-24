@@ -83,14 +83,23 @@ export function ContributorCard({ title, items, className }: { title: string; it
                       <p className="max-w-[65ch] text-[15px] leading-[22px] text-pretty text-foreground-secondary">{c.state.body}</p>
                     </div>
                   )}
-                  <p className="text-[15px] leading-[22px] text-foreground-secondary">Target for your age: {show(c.target)}</p>
+                  {c.metric.value !== null && <p className="text-[15px] leading-[22px] text-foreground-secondary">Target for your age: {show(c.target)}</p>}
                   {c.caption && c.metric.value !== null && <p className={CAPTION}>{c.caption}</p>}
                   <p className="max-w-[65ch] text-[15px] leading-[22px] text-pretty">{c.explanation}</p>
                   <p className={CAPTION}>Source: {c.source}.</p>
-                  <Link href={c.trendHref} className={TEXT_LINK}>
-                    View trend
-                    <ArrowRight aria-hidden className="size-3.5" strokeWidth={2} />
-                  </Link>
+                  <div className="flex flex-wrap gap-x-6 gap-y-3">
+                    {/* Lean body mass without body fat or height: where to add them. */}
+                    {c.key === "leanMass" && c.metric.value === null && (
+                      <Link href="/settings?s=account" className={TEXT_LINK}>
+                        Add in Profile
+                        <ArrowRight aria-hidden className="size-3.5" strokeWidth={2} />
+                      </Link>
+                    )}
+                    <Link href={c.trendHref} className={TEXT_LINK}>
+                      View trend
+                      <ArrowRight aria-hidden className="size-3.5" strokeWidth={2} />
+                    </Link>
+                  </div>
                 </div>
               </AccordionPrimitive.Content>
             </AccordionPrimitive.Item>

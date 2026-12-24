@@ -106,13 +106,20 @@ export async function getHealthHub(ctx: QueryCtx): Promise<HealthHubVM> {
       ? ok({ vo2max: fit.vo2.value.value, category: fit.vo2.value.category, percentile: fit.vo2.value.percentile, acwr: tl?.acwr ?? null, acwrTone: tl?.tone ?? null })
       : none("no_data"),
     heartRate,
+    energy: row?.energyBank?.value ?? null,
   };
 }
 
-/** The newest stored band reading, whenever it was. */
-async function latestHr(ctx: QueryCtx) {
+/** Minutes on the heart-rate cards' small line. */
+const RECENT_MINUTES = 30;
+
+/** The newest stored band reading, whenever it was, and the minutes that end there. */
+export async function latestHr(ctx: QueryCtx): Promise<HealthHubVM["heartRate"]> {
   const r = await sampleRange(ctx.db, "hr", ctx.userId);
-  return r ? (await hrMinutes(ctx, r.max, r.max + 1)).latest : null;
+  if (!r) return null;
+  const end = Math.floor(r.max / 60) * 60 + 60;
+  const { points, latest } = await hrMinutes(ctx, end - RECENT_MINUTES * 60, end);
+  return latest && { ...latest, recent: points.map((p) => p.v) };
 }
 
 // ── Healthspan ──────────────────────────────────────────────────────────────
@@ -267,7 +274,24 @@ export async function getHealthspan(day: string, ctx: QueryCtx): Promise<Healths
     history,
     contributors,
     plan: hs?.reason === null ? (hs.plan ?? []) : [],
+    firstAge: result.value === null ? { days: hs?.dataDays ?? 0, measured: measuredFactors(rows, shown), heightCm: ctx.profile.heightCm } : null,
   };
+}
+
+/** Pulse Age's inputs with at least one reading in the 28 days up to `day`, on the engine's own sources (foldPulseAgeDay). */
+function measuredFactors(rows: Map<string, DayRow>, day: string): string[] {
+  const window = Array.from({ length: 28 }, (_, k) => rows.get(addDays(day, -k))).filter((r): r is DayRow => !!r);
+  const has: Record<string, (r: DayRow) => unknown> = {
+    sleepHours: (r) => r.sleep?.main,
+    sri: (r) => r.sleep?.consistency,
+    cardio: (r) => r.s1?.engine?.strain,
+    strength: (r) => r.s1?.engine?.strain,
+    steps: (r) => r.metrics?.steps,
+    vo2max: (r) => r.metrics?.vo2maxRun ?? r.metrics?.vo2maxDaily,
+    restingHr: (r) => r.rhr,
+    leanMass: (r) => r.metrics?.bodyFatPct,
+  };
+  return Object.keys(has).filter((key) => window.some((r) => has[key](r) != null));
 }
 
 /** Lean body mass's caption: the body composition behind the % (FFMI and FMI are kg/m² by definition). */
