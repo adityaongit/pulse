@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 import { IntradayHrChart } from "./IntradayHrChart"
+import { ZoneBars } from "./ZoneBars"
+import { ZoneFocus } from "./ZoneFocus"
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -41,4 +43,29 @@ it("leaves a tap, and a drag the browser takes for scrolling, alone", () => {
   pointer(window, "pointermove", 182, { pointerType: "touch" })
   pointer(window, "pointercancel", 182, { pointerType: "touch" })
   expect(screen.queryByRole("button", { name: /Reset zoom/ })).not.toBeInTheDocument()
+})
+
+it("lights a zone's stretches while its row is pressed", () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 360, 200))
+  const zones = [
+    { zone: 1, label: "Zone 1", min: 70, max: 84 },
+    { zone: 2, label: "Zone 2", min: 85, max: 200 },
+  ]
+  const { container } = render(
+    <ZoneFocus>
+      <IntradayHrChart data={{ value: { ...DAY, zones }, reason: null, provisional: false }} />
+      <ZoneBars variant="rows" data={{ value: [...zones.map((z) => ({ ...z, seconds: 600 })), { zone: 0, label: "Zone 0", min: 0, max: 69, seconds: 0 }], reason: null, provisional: false }} />
+    </ZoneFocus>
+  )
+  const curves = () => container.querySelectorAll(".recharts-area-curve").length
+  const before = curves()
+  const row = screen.getByRole("button", { name: /^Zone 1 zone/ })
+  fireEvent.click(row)
+  expect(row).toHaveAttribute("aria-pressed", "true")
+  expect(curves()).toBe(before + 1)
+  fireEvent.click(row)
+  expect(row).toHaveAttribute("aria-pressed", "false")
+  expect(curves()).toBe(before)
+  // No time in it, nothing to light.
+  expect(screen.getByRole("button", { name: /^Zone 0 zone/ })).toBeDisabled()
 })

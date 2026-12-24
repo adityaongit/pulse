@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/shells/EmptyState"
 import { MetricState } from "@/components/shells/MetricState"
 import { ReasonPlaceholder } from "@/components/metrics/ReasonPlaceholder"
 import { AXIS, BandGradient, bandPaint, ChartFigure, FadeGradient, GlowDot, GRID, LINE_CURSOR, TOOLTIP_CLASS, TooltipLine, useSeriesAnimation, type Band } from "./ChartFrame"
+import { useZoneFocus } from "./ZoneFocus"
 import { selectedWindow, zoomTickMinutes, type TimeWindow } from "./hrZoom"
 
 /** A marked stretch on an intraday chart. `label` is the short name: "Run", "Ride", "Strength", "Sleep", "Nap". */
@@ -185,11 +186,19 @@ function Chart({ hr: all, variant }: { hr: HrSeries; variant: "day" | "activity"
   // The day chart draws heart rate grey and colours it by zone only inside workouts (WHOOP's day view); an activity is all workout.
   const workouts = (hr.spans ?? []).filter((s) => s.kind === "workout")
   const inWorkout = (t: number) => variant === "activity" || workouts.some((s) => t >= s.start && t <= s.end)
+  // A zone row pressed under the chart (ZoneFocus): its minutes in full over the rest, dimmed.
+  const lit = useZoneFocus()
+  const inLit = (bpm: number | null | undefined) => {
+    if (lit === null || bpm == null) return false
+    const from = hr.zones?.find((z) => z.zone === (lit || 1))?.min
+    const next = hr.zones?.find((z) => z.zone === lit + 1)?.min ?? Infinity
+    return from !== undefined && (lit === 0 ? bpm < from : bpm >= from && bpm < next)
+  }
   const rows = hr.points.map((p, i) => {
     const on = inWorkout(p.t)
     // A minute at the edge of a workout belongs to both series, so the two strokes meet.
     const edge = i > 0 && inWorkout(hr.points[i - 1].t) !== on
-    return { t: p.t, bpm: p.bpm, hot: on || edge ? p.bpm : null, cool: !on || edge ? p.bpm : null }
+    return { t: p.t, bpm: p.bpm, hot: on || edge ? p.bpm : null, cool: !on || edge ? p.bpm : null, lit: inLit(p.bpm) || inLit(hr.points[i - 1]?.bpm) ? p.bpm : null }
   })
   const hot = rows.flatMap((r) => (r.hot == null ? [] : [r.hot]))
   const hotTop = hot.length ? Math.max(...hot) : 0
@@ -197,6 +206,7 @@ function Chart({ hr: all, variant }: { hr: HrSeries; variant: "day" | "activity"
   const bands = zoneBands(hr.zones ?? [])
   // An activity marks its start and end with dashed lines and bold times under them (activity-weightlifting-detail-top, activity-running-detail-top).
   const workout = variant === "activity" ? workouts[0] : undefined
+  const dim = lit === null ? 1 : 0.3
   const edges = workout && !zoom
   const right = workout ? 8 : 28
   const step = zoom ? zoomTickMinutes(last - first) : last - first <= 3_600_000 ? 15 : last - first <= 3 * 3_600_000 ? 30 : 60
@@ -279,8 +289,9 @@ function Chart({ hr: all, variant }: { hr: HrSeries; variant: "day" | "activity"
             isAnimationActive={false}
             activeDot={(d: { cx?: number; cy?: number; payload?: { bpm: number | null } }) => <GlowDot cx={d.cx} cy={d.cy} fill={bandPaint("", d.payload?.bpm ?? 0, d.payload?.bpm ?? 0, bands)} />}
           />
-          <Area dataKey="cool" type="monotone" stroke="var(--muted-foreground)" strokeWidth={1.25} fill={`url(#hr-cool-${id})`} connectNulls={false} activeDot={false} tooltipType="none" {...anim} />
-          <Area dataKey="hot" type="monotone" stroke={bandPaint(`hr-line-${id}`, hotTop, hotBottom, bands)} strokeWidth={1.75} fill={hotTop > domain[0] ? `url(#hr-fill-${id})` : "none"} connectNulls={false} activeDot={false} tooltipType="none" {...anim} />
+          <Area dataKey="cool" type="monotone" stroke="var(--muted-foreground)" strokeWidth={1.25} fill={`url(#hr-cool-${id})`} connectNulls={false} activeDot={false} tooltipType="none" opacity={dim} {...anim} />
+          <Area dataKey="hot" type="monotone" stroke={bandPaint(`hr-line-${id}`, hotTop, hotBottom, bands)} strokeWidth={1.75} fill={hotTop > domain[0] ? `url(#hr-fill-${id})` : "none"} connectNulls={false} activeDot={false} tooltipType="none" opacity={dim} {...anim} />
+          {lit !== null && <Area dataKey="lit" type="monotone" stroke={lit ? DATA_COLORS[ZONE_COLOR[lit] ?? "strain"].css : "var(--foreground)"} strokeWidth={2.5} fill="none" connectNulls={false} activeDot={false} tooltipType="none" isAnimationActive={false} />}
         </AreaChart>
       </ChartFigure>
       {picking ? (
