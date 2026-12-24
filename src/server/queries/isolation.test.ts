@@ -30,6 +30,7 @@ import { getActivity } from "./activity";
 import { getActivityCost } from "./activityCost";
 import { getCalendarMonth } from "./calendar";
 import type { QueryCtx } from "./common";
+import { getEnergy } from "./energy";
 import { getFitness, getHealthHub, getHealthspan, getMonitor, getStress } from "./health";
 import { getGoalsDay } from "./goals";
 import { dashboardKeys, getHome, activityLogContext } from "./home";
@@ -64,6 +65,7 @@ async function screens(ctx: QueryCtx, activityId: string | null, period: string 
     out[`sleep@${d}`] = await getSleep(d, ctx);
     out[`monitor@${d}`] = await getMonitor(d, ctx);
     out[`stress@${d}`] = await getStress(d, ctx);
+    out[`energy@${d}`] = await getEnergy(d, ctx);
     out[`healthspan@${d}`] = await getHealthspan(d, ctx);
     out[`journal@${d}`] = await getJournal(d, ctx);
     out[`training@${d}`] = await getTraining(d, ctx);

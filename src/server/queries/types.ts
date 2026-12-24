@@ -310,7 +310,7 @@ export type SleepVM = {
    * each spell awake fell across the night (`at` and `width` as 0-1 of bed to wake).
    */
   efficiency: Metric<{ pct: number; average: number | null; sd?: number; asleepMin: number; awakeMin: number; wakeEvents: number | null; wakes: { at: number; width: number }[] }>;
-  /** Sleep Stress (`FEATURES.sleepStress`): no source yet, so always `no_data` (spec §11 R33). */
+  /** Sleep Stress by level (`FEATURES.sleepStress`): Pulse knows only the high share, a `summary` row, so always `no_data` (spec §11 R33). */
   sleepStress: Metric<SleepStressNight>;
   planner: Metric<SleepPlanVM & { weekdayWake: boolean }>;
 };
@@ -348,8 +348,10 @@ export type HealthHubVM = {
   monitor: Metric<{ vitals: { key: VitalKey; short: string; status: Vital["status"] }[]; inRange: number; total: number }>;
   stress: Metric<{ highMin: number; typicalHighMin: number | null; /** Today’s weekday, short ("Mon"). */ weekday: string; spark: TimePoint[] }>;
   fitness: Metric<{ vo2max: number; category: string; percentile: number; acwr: number | null; acwrTone: ChipTone | null }>;
-  /** The newest band reading (epoch ms), today or not. */
-  heartRate: { t: number; bpm: number } | null;
+  /** The newest band reading (epoch ms), today or not, and the 30 minutes ending there (a null minute is a gap). */
+  heartRate: { t: number; bpm: number; recent: (number | null)[] } | null;
+  /** Energy Bank's level now, 0-100; null until there is one. */
+  energy: number | null;
   /** Food logged today; null with none. */
   nutrition: { kcal: number; protein: number | null } | null;
 };
@@ -406,6 +408,8 @@ export type HealthspanVM = {
   contributors: HealthspanContributor[];
   /** What reaching each habit's target would do to Pulse Age, the most reachable first. */
   plan: PulseAgePlanItem[];
+  /** Until the first Pulse Age: days with data so far, the contributors (by key) with a reading in the 28-day window, and the profile's height. */
+  firstAge: { days: number; measured: string[]; heightCm: number | null } | null;
 };
 
 export type MonitorVM = {

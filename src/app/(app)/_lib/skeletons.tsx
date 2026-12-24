@@ -2,8 +2,8 @@
 // titles and labels; only values are bars, so nothing moves when data arrives. Headers never skeleton.
 import { Fragment } from "react"
 import { DASHBOARD_DEFAULT, DASHBOARD_LABEL, type DashboardKey } from "@/lib/dashboard"
+import { DEFAULT_LAYOUT, type HomeLayout, type HomeModule } from "@/lib/homeLayout"
 import { IntradayHrChartSkeleton } from "@/components/charts/IntradayHrChart"
-import { EnergyBankChartSkeleton } from "@/components/charts/EnergyBankChart"
 import { ZoneBarsSkeleton } from "@/components/charts/ZoneBars"
 import { TimelineSkeleton } from "@/components/metrics/ActivityCard"
 import { WeeklyTrendsSkeleton } from "@/components/metrics/WeeklyTrends"
@@ -12,12 +12,14 @@ import { KeyStatRowSkeleton } from "@/components/metrics/KeyStatRow"
 import { Wordmark } from "@/components/brand/Wordmark"
 import { ScoreDialSkeleton } from "@/components/metrics/ScoreDial"
 import { SleepStagesSkeleton } from "@/components/metrics/SleepStages"
-import { TickScaleSkeleton } from "@/components/metrics/TickScale"
 import { DetailShell } from "@/components/shells/DetailShell"
 import { PageShell } from "@/components/shells/PageShell"
 import { SectionShell } from "@/components/shells/SectionShell"
 import { Card, CARD_MATERIAL } from "@/components/ui/card"
 import { Skeleton, SkeletonText } from "@/components/ui/skeleton"
+import { HeartRateLineSkeleton } from "../health/heart-rate/HeartRateLine"
+import { EnergySummarySkeleton } from "./EnergySummary"
+import { HomeBlocks } from "./HomeBlocks"
 import { ENERGY_INFO, STRAIN_RECOVERY_INFO, TONIGHT_INFO } from "./info"
 import { TargetRowSkeleton } from "./TargetRow"
 import { CAPTION, LABEL, LEGEND, STAT_ICON } from "./view"
@@ -26,7 +28,7 @@ const rows = (n: number, Row: (i: number) => React.ReactNode) => Array.from({ le
 
 const SUMMARY: Record<string, string[]> = {
   Strain: ["Strain Target", "Heart rate zones 1-3", "Heart rate zones 4-5", "Strength activity time", "Steps"],
-  Sleep: ["Hours vs. needed", "Sleep consistency", "Sleep efficiency"],
+  Sleep: ["Hours vs. needed", "Sleep consistency", "Sleep efficiency", "Restorative sleep", "Sleep stress"],
 }
 
 function CardSkeleton({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
@@ -58,117 +60,115 @@ const ICON_SLOT = <span aria-hidden className="block size-8" />
 /** Home's 56 px gradient banner rows (day outlook, week in review). */
 const BannerSkeleton = () => <Skeleton className="h-14 rounded-2xl" />
 
-/** `stats`: My Dashboard's chosen metrics (getHome's order), so the skeleton has as many rows as the page will. */
-export function HomeSkeleton({ stats = DASHBOARD_DEFAULT }: { stats?: DashboardKey[] }) {
+/** `stats`: My Dashboard's chosen metrics (getHome's order), so the skeleton has as many rows as the page will. `layout`: the person's sections, in order. */
+export function HomeSkeleton({ stats = DASHBOARD_DEFAULT, layout = DEFAULT_LAYOUT, journalHidden = false }: { stats?: DashboardKey[]; layout?: HomeLayout; journalHidden?: boolean }) {
+  const modules: Partial<Record<HomeModule, React.ReactNode>> = {
+    heartRate: (
+      <SectionShell variant="card" level={2} title="Heart rate" info={false} href="/health/heart-rate">
+        <HeartRateLineSkeleton />
+      </SectionShell>
+    ),
+    monitor: (
+      <div className="grid grid-cols-2 gap-3 xl:gap-4">
+        <SectionShell variant="card" title="Health Monitor" info={false} href="/health/monitor" level={2}>
+          <MonitorLineSkeleton />
+        </SectionShell>
+        <SectionShell variant="card" title="Stress Monitor" info={false} href="/health/stress" level={2}>
+          <MonitorLineSkeleton />
+        </SectionShell>
+      </div>
+    ),
+    // Today's coach cards (HomeInsight): a title and two lines, the next card peeking underneath.
+    insights: (
+      <div aria-hidden className="relative pb-2">
+        <div className="absolute inset-x-5 bottom-0 h-8 rounded-b-2xl bg-card/60" />
+        <div className={`${CARD_MATERIAL} relative space-y-0.5 p-5 pr-12 xl:p-6 xl:pr-14`}>
+          <SkeletonText className="w-40 text-base leading-[22px]" />
+          <SkeletonText className="w-full text-[15px] leading-5" />
+          <SkeletonText className="w-2/3 text-[15px] leading-5 xl:hidden" />
+          <SkeletonText className="w-1/2 text-[15px] leading-5 md:hidden" />
+          <span className="absolute top-2 right-2 h-12 w-6 rounded-lg bg-foreground/8" />
+        </div>
+      </div>
+    ),
+    myDay: (
+      <SectionShell variant="section" title="My Day" action={<span aria-hidden className="block size-[34px] rounded-[10px] bg-foreground/90" />}>
+        <div className="flex flex-col gap-3 xl:gap-4">
+          <BannerSkeleton />
+          <SectionShell variant="card" title="Today’s activities" action={ICON_SLOT}>
+            <TimelineSkeleton />
+            <Skeleton className="mt-3 h-12 rounded-xl" />
+          </SectionShell>
+        </div>
+      </SectionShell>
+    ),
+    tonight: (
+      <SectionShell variant="card" title="Tonight’s sleep" info={TONIGHT_INFO} action={ICON_SLOT} fill>
+        <div className="flex flex-1 flex-col gap-4">
+          <Skeleton className="my-auto h-[60px] rounded-lg bg-muted/60" />
+          <Skeleton className="mt-auto h-11 rounded-lg" />
+          <SkeletonText className={`${CAPTION} w-28`} />
+        </div>
+      </SectionShell>
+    ),
+    journal: !journalHidden && (
+      <SectionShell variant="card" title="My journal" action={ICON_SLOT}>
+        <div className="grid grid-cols-7 pt-1">
+          {rows(7, () => (
+            <div className="flex min-h-16 flex-col items-center justify-center gap-2">
+              <SkeletonText className={`${LABEL} w-[3ch]`} />
+              <span className="size-7 rounded-full ring-1 ring-foreground/25 ring-inset" />
+            </div>
+          ))}
+        </div>
+        <Skeleton className="mt-3 h-12 rounded-xl" />
+      </SectionShell>
+    ),
+    energy: (
+      <SectionShell variant="card" title="Energy Bank" info={ENERGY_INFO} href="/health/energy" fill>
+        <EnergySummarySkeleton chart />
+      </SectionShell>
+    ),
+    dashboard: (
+      <SectionShell variant="section" title="My Dashboard" action={ICON_SLOT}>
+        <ul aria-hidden className="space-y-2">
+          {stats.map((key) => (
+            <li key={key}>
+              <KeyStatRowSkeleton variant="card" label={DASHBOARD_LABEL[key]} icon={STAT_ICON[key]} />
+            </li>
+          ))}
+        </ul>
+      </SectionShell>
+    ),
+    strainRecovery: (
+      <SectionShell variant="card" title="Strain & recovery" info={STRAIN_RECOVERY_INFO} fill>
+        <div aria-hidden className="flex flex-1 flex-col">
+          <Skeleton className="h-[232px] rounded-lg bg-muted/60 xl:h-auto xl:min-h-[232px] xl:flex-1" />
+        </div>
+      </SectionShell>
+    ),
+    weekReview: <BannerSkeleton />,
+  }
   return (
-    <PageShell loading
-      title="Home"
-      layout="home"
-      slots={{
-        top: (
-          <div aria-busy className="max-md:-mt-2 md:pt-4 xl:pt-2">
-            <div className="flex flex-col gap-6 xl:grid xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] xl:items-center xl:gap-x-6">
-              <div className="space-y-3 md:space-y-4 xl:col-start-1 xl:row-start-1">
-                <span aria-hidden className="flex justify-center text-foreground-secondary">
-                  <Wordmark className="h-[17px]" />
-                </span>
-                <div className="grid grid-cols-3 items-start justify-items-center">
-                  <ScoreDialSkeleton size="md" variant="sleep" />
-                  <ScoreDialSkeleton size="md" variant="recovery" />
-                  <ScoreDialSkeleton size="md" variant="strain" />
-                </div>
-              </div>
-              {/* Today's coach cards (HomeInsight): a title and two lines, the next card peeking underneath. */}
-              <div aria-hidden className="relative pb-2 xl:col-span-2 xl:row-start-2">
-                <div className="absolute inset-x-5 bottom-0 h-8 rounded-b-2xl bg-card/60" />
-                <div className={`${CARD_MATERIAL} relative space-y-0.5 p-5 pr-12 xl:p-6 xl:pr-14`}>
-                  <SkeletonText className="w-40 text-base leading-[22px]" />
-                  <SkeletonText className="w-full text-[15px] leading-5" />
-                  <SkeletonText className="w-2/3 text-[15px] leading-5 xl:hidden" />
-                  <SkeletonText className="w-1/2 text-[15px] leading-5 md:hidden" />
-                  <span className="absolute top-2 right-2 h-12 w-6 rounded-lg bg-foreground/8" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3 xl:col-start-2 xl:row-start-1 xl:grid-cols-1 xl:gap-4">
-                <SectionShell variant="card" title="Health Monitor" info={false} href="/health/monitor" level={2}>
-                  <MonitorLineSkeleton />
-                </SectionShell>
-                <SectionShell variant="card" title="Stress Monitor" info={false} href="/health/stress" level={2}>
-                  <MonitorLineSkeleton />
-                </SectionShell>
-              </div>
+    <PageShell loading title="Home" layout="home">
+      <HomeBlocks
+        dials={
+          <div className="space-y-3 md:space-y-4">
+            <span aria-hidden className="flex justify-center text-foreground-secondary">
+              <Wordmark className="h-[17px]" />
+            </span>
+            <div className="grid grid-cols-3 items-start justify-items-center">
+              <ScoreDialSkeleton size="md" variant="sleep" />
+              <ScoreDialSkeleton size="md" variant="recovery" />
+              <ScoreDialSkeleton size="md" variant="strain" />
             </div>
           </div>
-        ),
-        main: (
-          <SectionShell
-            variant="section"
-            title="My Day"
-            className="xl:flex xl:h-full xl:flex-col"
-            action={<span aria-hidden className="block size-[34px] rounded-[10px] bg-foreground/90" />}
-          >
-            <div className="flex flex-col gap-3 xl:flex-1 xl:gap-4">
-              <BannerSkeleton />
-              <SectionShell variant="card" title="Today’s activities" action={ICON_SLOT}>
-                <TimelineSkeleton />
-                <Skeleton className="mt-3 h-12 rounded-xl" />
-              </SectionShell>
-              <SectionShell variant="card" title="My journal" action={ICON_SLOT}>
-                <div className="grid grid-cols-7 pt-1">
-                  {rows(7, () => (
-                    <div className="flex min-h-16 flex-col items-center justify-center gap-2">
-                      <SkeletonText className={`${LABEL} w-[3ch]`} />
-                      <span className="size-7 rounded-full ring-1 ring-foreground/25 ring-inset" />
-                    </div>
-                  ))}
-                </div>
-                <Skeleton className="mt-3 h-12 rounded-xl" />
-              </SectionShell>
-              <div className="grid grid-cols-1 gap-3 xl:flex-1 xl:grid-cols-2 xl:gap-4">
-                <SectionShell variant="card" title="Energy Bank" info={ENERGY_INFO} fill>
-                  <div className="flex flex-1 flex-col gap-4">
-                    <div className="space-y-1.5">
-                      <TickScaleSkeleton />
-                      <SkeletonText className={`${CAPTION} w-32`} />
-                    </div>
-                    <EnergyBankChartSkeleton />
-                    <div className="mt-auto grid grid-cols-2 gap-3">
-                      <Skeleton className="h-[68px] rounded-lg" />
-                      <Skeleton className="h-[68px] rounded-lg" />
-                    </div>
-                    <div className="space-y-1">{rows(3, () => <SkeletonText className={`${CAPTION} w-28`} />)}</div>
-                  </div>
-                </SectionShell>
-                <SectionShell variant="card" title="Tonight’s sleep" info={TONIGHT_INFO} action={ICON_SLOT} fill>
-                  <div className="flex flex-1 flex-col gap-4">
-                    <Skeleton className="my-auto h-[60px] rounded-lg bg-muted/60" />
-                    <Skeleton className="mt-auto h-11 rounded-lg" />
-                    <SkeletonText className={`${CAPTION} w-28`} />
-                  </div>
-                </SectionShell>
-              </div>
-            </div>
-          </SectionShell>
-        ),
-        aside: (
-          <SectionShell variant="section" title="My Dashboard" aside="vs. 30-day average" action={ICON_SLOT} className="xl:flex xl:h-full xl:flex-col">
-            <ul aria-hidden className="space-y-2">
-              {stats.map((key) => (
-                <li key={key}>
-                  <KeyStatRowSkeleton variant="card" label={DASHBOARD_LABEL[key]} icon={STAT_ICON[key]} />
-                </li>
-              ))}
-            </ul>
-            <SectionShell variant="card" title="Strain & recovery" info={STRAIN_RECOVERY_INFO} fill className="mt-3 xl:mt-4 xl:flex-1">
-              <div aria-hidden className="flex flex-1 flex-col">
-                <Skeleton className="h-[232px] rounded-lg bg-muted/60 xl:h-auto xl:min-h-[232px] xl:flex-1" />
-              </div>
-            </SectionShell>
-          </SectionShell>
-        ),
-        bottom: <BannerSkeleton />,
-      }}
-    />
+        }
+        layout={layout}
+        modules={modules}
+      />
+      <Skeleton aria-hidden className="h-12 rounded-xl" />
+    </PageShell>
   )
 }
 

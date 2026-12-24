@@ -15,7 +15,7 @@ export const FEATURES = {
   myPlan: false,
   /** A smart alarm set from Pulse. Fitbit's alarms are not readable through Google Health. */
   sleepAlarm: false,
-  /** Share of the night in high, medium and low stress. Pulse's stress model leaves sleep minutes out. */
+  /** The night's stress line with its high, medium and low share. Pulse scores only the high share, a row on Sleep. */
   sleepStress: false,
   /** Weekly zone, strength and step goals. Pulse has no goals or weekly plan. */
   goals: false,

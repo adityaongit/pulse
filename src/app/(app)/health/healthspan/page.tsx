@@ -11,6 +11,7 @@ import { DetailShell } from "@/components/shells/DetailShell"
 import { EmptyState } from "@/components/shells/EmptyState"
 import { SectionShell } from "@/components/shells/SectionShell"
 import { ContributorCard } from "./ContributorCard"
+import { FirstAge } from "./FirstAge"
 import { pageDay, type SearchParams } from "../../_lib/day"
 import { CAPTION } from "@/components/metrics/primitives"
 
@@ -114,6 +115,10 @@ export default async function HealthspanPage({ searchParams }: PageProps<"/healt
       stats={stats}
       collapse
       summary={
+        // No Pulse Age yet: what it is waiting for, in place of an empty Pace of Aging.
+        vm.firstAge ? (
+          <FirstAge first={vm.firstAge} contributors={vm.contributors} />
+        ) : (
         <SectionShell variant="card" title="Pace of Aging">
           <TickScale
             variant="marker"
@@ -142,9 +147,12 @@ export default async function HealthspanPage({ searchParams }: PageProps<"/healt
               : "Your Pulse Age divided by your age."}
           </p>
         </SectionShell>
+        )
       }
       insight={vm.insight && <InsightCard title={vm.insight.title} body={vm.insight.body} />}
       primary={
+        // Without a Pulse Age the checklist says it all; an older week may still have a history to show.
+        (r || hasHistory) && (
         <SectionShell variant="card" title={`${AGE_LABEL} history`}>
           {hasHistory ? (
             <TrendChart
@@ -159,8 +167,9 @@ export default async function HealthspanPage({ searchParams }: PageProps<"/healt
             <EmptyState body="History builds one week at a time." />
           )}
         </SectionShell>
+        )
       }
-      secondary={[
+      secondary={!r ? undefined : [
         ...(vm.plan.length ? [<WhatIfPlan key="whatIf" items={vm.plan} />] : []),
         <ContributorCard key="sleep" title="Sleep" items={group("sleep")} />,
         // Strain (4 inputs) spans two rows; Sleep (2) and Fitness (3) stack beside it on laptop (U18 HS-01), and it

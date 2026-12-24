@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { DAY_KEYS, days, withDay, type DayKey } from "./days";
 
-const DAY_ROUTES = ["/", "/recovery", "/strain", "/sleep", "/health/healthspan", "/health/monitor", "/health/stress", "/journal", "/goals", "/weekly-plan"];
+const DAY_ROUTES = ["/", "/recovery", "/strain", "/sleep", "/health/healthspan", "/health/monitor", "/health/stress", "/health/energy", "/journal", "/goals", "/weekly-plan"];
 const OTHER_ROUTES = [
   "/activity",
   "/health",
@@ -27,6 +27,7 @@ const OTHER_ROUTES = [
   "/trend/zones13?r=m",
   "/trend/strength?r=6m",
   "/trend/strain?r=w&p=1",
+  "/trend/sleep_stress?r=m",
   "/metric/hrv",
   "/metric/rhr",
   "/metric/resp",
