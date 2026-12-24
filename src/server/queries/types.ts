@@ -522,6 +522,22 @@ export type ReportVM = {
   trainingBalance: Metric<{ status: "balanced" | "overreaching" | "undertrained"; word: string; acwr: number; line: string }>;
   topImpacts: DriverItem[];
   bestWorst: { label: "Best day" | "Worst day"; day: string; recovery: number; strain: number | null }[] | null;
+  performance: PerformanceVM;
+};
+
+/** One of the period's biggest changes: "Sleep consistency", "−12%". */
+export type ReportChange = { key: string; label: string; text: string; better: boolean };
+
+/** The Performance Assessment: the period against the one before it and the person's weekly targets. */
+export type PerformanceVM = {
+  /** 1-2 plain-language focus points, most salient first. */
+  focus: string[];
+  /** Up to 2 improved, then up to 2 declined, the largest first. */
+  changes: ReportChange[];
+  /** Hours slept, nights at need and consistency. */
+  sleep: KeyStat[];
+  /** Moderate and vigorous minutes and strength sessions a week, daily steps, and runs and workouts when switched on. */
+  activity: KeyStat[];
 };
 
 // ── More and Settings ────────────────────────────────────────────────────────

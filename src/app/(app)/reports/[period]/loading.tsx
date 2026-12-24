@@ -16,10 +16,23 @@ const DIALS = [
 ] as const
 const AVERAGES = ["Recovery", "Day strain", "Sleep performance", "Hours of sleep", "Sleep consistency", "Heart rate variability", "Resting heart rate"]
 
+const SLEEP = ["Hours slept", "Nights at sleep need", "Sleep consistency"]
+const ACTIVITY = ["Moderate activity", "Vigorous activity", "Strength sessions", "Daily steps"]
+
+const Assessed = ({ title, rows }: { title: string; rows: string[] }) => (
+  <SectionShell variant="card" title={title} aside={<SkeletonText className={`${CAPTION} w-20`} />}>
+    <div aria-hidden className="divide-y divide-border">
+      {rows.map((l) => (
+        <KeyStatRowSkeleton key={l} variant="row" label={l} />
+      ))}
+    </div>
+  </SectionShell>
+)
+
 /**
  * Report loading (spec §7.13, §5.19): the period switcher, kind toggle and three dials, the insight beside them on
  * laptop, Recovery breakdown, then Averages (two rows tall on laptop) beside Training balance and Best and worst day,
- * and Top journal effects across the row. Loading UI gets no params, so the title cannot say week or month.
+ * Top journal effects across the row, and the Performance assessment. Loading UI gets no params, so the title cannot say week or month.
  */
 export default function Loading() {
   return (
@@ -93,6 +106,30 @@ export default function Loading() {
           </ul>
         </SectionShell>,
       ]}
+      footer={
+        <SectionShell variant="section" title="Performance assessment">
+          <div className="grid grid-cols-1 gap-3 xl:grid-cols-2 xl:gap-4">
+            <SectionShell variant="card" title="Focus">
+              <div aria-hidden>
+                <SkeletonText className="w-full text-[15px] leading-[22px]" />
+                <SkeletonText className="w-2/3 text-[15px] leading-[22px]" />
+              </div>
+            </SectionShell>
+            <SectionShell variant="card" title="Biggest changes" aside={<SkeletonText className={`${CAPTION} w-20`} />}>
+              <div aria-hidden className="divide-y divide-border">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="flex min-h-13 items-center justify-between gap-3 py-2">
+                    <SkeletonText className={`${LABEL} w-28`} />
+                    <SkeletonText className="w-12 text-[17px] leading-6" />
+                  </div>
+                ))}
+              </div>
+            </SectionShell>
+            <Assessed title="Sleep" rows={SLEEP} />
+            <Assessed title="Activity" rows={ACTIVITY} />
+          </div>
+        </SectionShell>
+      }
     />
   )
 }

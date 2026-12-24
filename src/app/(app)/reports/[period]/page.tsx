@@ -13,7 +13,7 @@ import { ZoneBars } from "@/components/charts/ZoneBars"
 import { DriverList } from "@/components/metrics/DriverList"
 import { InsightCard } from "@/components/metrics/InsightCard"
 import { KeyStatRow } from "@/components/metrics/KeyStatRow"
-import { CAPTION, MetricTags } from "@/components/metrics/primitives"
+import { CAPTION, DeltaMark, LABEL, MetricTags } from "@/components/metrics/primitives"
 import { ScoreDial } from "@/components/metrics/ScoreDial"
 import { DetailShell } from "@/components/shells/DetailShell"
 import { EmptyState } from "@/components/shells/EmptyState"
@@ -141,6 +141,55 @@ function Averages({ stats, word }: { stats: KeyStat[]; word: string }) {
   )
 }
 
+/** The Performance Assessment's rows: this period's number, what it is measured against, and the period before's. */
+function Assessed({ stats, word }: { stats: KeyStat[]; word: string }) {
+  return (
+    <div className="divide-y divide-border">
+      {stats.map((s) => (
+        <KeyStatRow key={s.key} variant="row" label={s.label} caption={s.caption} metric={s.metric} unit={s.unit} format={s.format ?? "int"} average={s.average} averageLabel={word} direction={s.direction} />
+      ))}
+    </div>
+  )
+}
+
+/** The period against the one before it and the person's weekly targets: what to focus on, what moved most, sleep and activity. */
+function Performance({ p, word }: { p: ReportVM["performance"]; word: string }) {
+  const vs = <span className={CAPTION}>vs. {word}</span>
+  return (
+    <SectionShell variant="section" title="Performance assessment">
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2 xl:gap-4">
+        <SectionShell variant="card" title="Focus" className={p.changes.length ? undefined : "xl:col-span-2"}>
+          <ul className="space-y-3 text-[15px] leading-[22px] text-pretty text-foreground-secondary">
+            {p.focus.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
+        </SectionShell>
+        {p.changes.length > 0 && (
+          <SectionShell variant="card" title="Biggest changes" aside={vs}>
+            <ul className="divide-y divide-border">
+              {p.changes.map((c) => (
+                <li key={c.key} className="flex min-h-13 items-center gap-3 py-2">
+                  <span className={cn(LABEL, "min-w-0 flex-1 text-balance")}>{c.label}</span>
+                  <span className="font-numeric text-[17px] leading-6 font-bold tabular-nums">{c.text}</span>
+                  <DeltaMark dir={c.text.startsWith("+") ? "up" : "down"} tone={c.better ? "good" : "bad"} />
+                  <span className="sr-only">{c.better ? "better" : "worse"}</span>
+                </li>
+              ))}
+            </ul>
+          </SectionShell>
+        )}
+        <SectionShell variant="card" title="Sleep" aside={vs}>
+          <Assessed stats={p.sleep} word={word} />
+        </SectionShell>
+        <SectionShell variant="card" title="Activity" aside={vs}>
+          <Assessed stats={p.activity} word={word} />
+        </SectionShell>
+      </div>
+    </SectionShell>
+  )
+}
+
 /** Reports `/reports/[period]` (spec §7.13, journey 8): `YYYY-Www` or `YYYY-MM`. */
 export default async function ReportPage({ params }: PageProps<"/reports/[period]">) {
   const { period } = await params
@@ -246,6 +295,7 @@ export default async function ReportPage({ params }: PageProps<"/reports/[period
             ]
           : []),
       ]}
+      footer={<Performance p={vm.performance} word={word} />}
     />
   )
 }
