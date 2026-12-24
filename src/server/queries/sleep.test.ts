@@ -24,9 +24,13 @@ describe("getSleep", () => {
     const need = vm.hoursVsNeed.value!;
     expect(need.calibrating).toBe(false);
     expect(need.needMin).toBeCloseTo(need.parts.baselineMin + need.parts.strainMin + need.parts.debtMin - need.parts.napMin, 6);
-    expect(vm.summary.map((s) => s.label)).toEqual(["Hours vs. needed", "Sleep consistency", "Sleep efficiency"]);
-    expect(vm.summary.map((s) => s.href)).toEqual(["/trend/hours_need", "/trend/consistency", "/trend/efficiency"]);
+    expect(vm.summary.map((s) => s.label)).toEqual(["Hours vs. needed", "Sleep consistency", "Sleep efficiency", "Restorative sleep", "Sleep stress"]);
+    expect(vm.summary.map((s) => s.href)).toEqual(["/trend/hours_need", "/trend/consistency", "/trend/efficiency", "/trend/restorative", "/trend/sleep_stress"]);
     expect(vm.summary.every((s) => s.status)).toBe(true);
+    const stress = vm.summary[4];
+    expect(stress.metric.value).toBeGreaterThanOrEqual(0);
+    expect(stress.direction).toBe("down");
+    expect(stress.status).toBe(stress.metric.value! < 10 ? "optimal" : stress.metric.value! < 20 ? "sufficient" : "poor");
     const consistency = vm.summary[1].metric.value!;
     expect(consistency).toBeGreaterThan(50);
     expect(consistency).toBeLessThanOrEqual(100);
@@ -39,6 +43,7 @@ describe("getSleep", () => {
     const deep = st.rows.find((r) => r.stage === "deep")!.minutes;
     const rem = st.rows.find((r) => r.stage === "rem")!.minutes;
     expect(vm.restorative.value!.minutes).toBe(deep + rem);
+    expect(vm.summary[3].metric.value).toBeCloseTo(((deep + rem) / vm.hours.value!.asleepMin) * 100, 6);
     const eff = vm.efficiency.value!;
     expect(eff.pct).toBeCloseTo(vm.summary[2].metric.value!, 6);
     for (const w of eff.wakes) {

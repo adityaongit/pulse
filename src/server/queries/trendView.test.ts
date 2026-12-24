@@ -53,11 +53,13 @@ describe("getTrendView", () => {
     expect(vm.breakdown!.items.reduce((a, i) => a + i.value, 0)).toBe(days);
   });
 
-  it("time in bed carries bed and wake; the flagged sleep stress is not a key", async () => {
+  it("time in bed carries bed and wake; sleep stress is the stored share", async () => {
     const vm = await getTrendView("time_in_bed", dayAt(150), "w", 0, ctxFor(db));
     const last = vm.bars.at(-1)!;
     expect(last.parts!.bed).toBeLessThan(last.parts!.wake);
-    expect(isTrendViewKey("sleep_stress")).toBe(false);
+    const stress = await getTrendView("sleep_stress", dayAt(150), "w", 0, ctxFor(db));
+    expect(stress.unit).toBe("%");
+    expect(stress.bars.some((b) => b.value !== null)).toBe(true);
   });
 
   it("time in bed draws one bar per whole week in M and per whole month in 6M", async () => {
