@@ -22,6 +22,7 @@ export function Consent() {
       <h2 className="text-[22px] leading-7 font-bold text-balance">Before you start</h2>
       <ul className="list-disc space-y-2 pl-5 text-[15px] leading-[22px] text-foreground-secondary marker:text-muted-foreground">
         <li>To answer, the coach sends your questions and the Pulse numbers it looks up (scores, vitals, workouts, journal behaviours) to the AI provider you choose next, with your own key. Your name and email are never sent.</li>
+        <li>It keeps facts you state about yourself in a chat (a goal, an injury) and sends them with later questions. See, edit or turn that off in Settings › Coach.</li>
         <li>Your provider’s terms and pricing apply. Pulse adds no cost.</li>
         <li>Chats are saved on this server, visible only to you. Delete them any time.</li>
         <li>Answers can be wrong, and they are not medical advice.</li>

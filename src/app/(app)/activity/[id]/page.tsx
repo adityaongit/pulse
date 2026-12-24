@@ -16,13 +16,13 @@ import { StatusChip, ValueUnit } from "@/components/metrics/primitives"
 import { DetailShell } from "@/components/shells/DetailShell"
 import { SectionShell } from "@/components/shells/SectionShell"
 import { Card } from "@/components/ui/card"
-import { coachReady } from "@/server/coach/store"
+import { activityCoach } from "@/server/coach/activity"
 import { getActivity } from "@/server/queries/activity"
 import { todayOf, userCtx } from "@/server/queries/common"
 import type { ActivityVM } from "@/server/queries/types"
+import { ActivityCoach } from "../../_lib/ActivityCoach"
 import { CAPTION, hrSeries, statProps } from "../../_lib/view"
 import { ActivityMenu } from "./ActivityMenu"
-import { CoachGlance } from "./CoachGlance"
 import { WorkoutBanner } from "./WorkoutBanner"
 
 export const metadata = { title: "Activity", description: "Activity strain, heart rate, zones and recovery after the workout." }
@@ -31,7 +31,7 @@ export const metadata = { title: "Activity", description: "Activity strain, hear
 export default async function ActivityPage({ params }: PageProps<"/activity/[id]">) {
   const { id } = await params
   const ctx = await userCtx()
-  const [vm, coach] = await Promise.all([getActivity(decodeURIComponent(id), ctx), coachReady(ctx.db, ctx.userId)])
+  const [vm, coach] = await Promise.all([getActivity(decodeURIComponent(id), ctx), activityCoach(ctx)])
   if (!vm) notFound()
   const { timeZone, profile } = ctx
   const today = todayOf(ctx)
@@ -113,7 +113,7 @@ export default async function ActivityPage({ params }: PageProps<"/activity/[id]
         vm.cost?.item.reason === null && <ActivityCostCard key="cost" cost={vm.cost} />,
       ].filter(Boolean)}
       // With the coach set up, its pill takes the insight's place (activity-weightlifting-detail-top, spec §11 R44); without it, the templated insight.
-      footer={coach ? <CoachGlance id={vm.id} question={`Tell me about my ${vm.name.toLowerCase()} on ${dayLabel(vm.day, today).toLowerCase()}.`} /> : vm.insight && <InsightCard body={vm.insight} />}
+      footer={coach ? <ActivityCoach key={vm.id} activity={{ kind: "workout", id: vm.id }} auto={coach.auto} /> : vm.insight && <InsightCard body={vm.insight} />}
     />
   )
 }

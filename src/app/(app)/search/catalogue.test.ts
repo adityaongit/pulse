@@ -8,6 +8,7 @@ const APP = join(__dirname, "..")
 /** The page behind an href: /health/fitness → health/fitness, /metric/hrv → metric/[key]. */
 const routeExists = (href: string) => {
   const path = href.split(/[?#]/)[0]
+  if (path === "/") return true
   const parent = path.slice(0, path.lastIndexOf("/"))
   return [path, `${parent}/[key]`, `${parent}/[score]`].some((p) => existsSync(join(APP, p, "page.tsx")))
 }

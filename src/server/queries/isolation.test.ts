@@ -3,8 +3,10 @@
 // user 2's rows exist (and never mention them), and user 2's must never show user 1's data.
 import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
+import { collectBackup } from "../backup";
 import { type Db, rows, sql } from "../db";
 import {
+  coachChats,
   dailyMetrics,
   dailyScores,
   dailyValues,
@@ -24,6 +26,7 @@ import {
   userPrefs,
 } from "../db/schema";
 import { addBreatheSession, getBreatheLog } from "../breathe";
+import { PREF_KEYS } from "../prefs";
 import { writeSamples } from "../samples";
 import { addUser, ctxFor, dayAt, NOW, seeded, USER } from "../testing";
 import { getActivities } from "./activities";
@@ -108,6 +111,8 @@ async function screens(ctx: QueryCtx, activityId: string | null, period: string 
     shellGoogle: await getShellStatus(g),
     streak: await getWearStreak(ctx),
     dashboard: await dashboardKeys(ctx.db, ctx.userId),
+    // Every user_prefs key is in the backup, the coach's memories among them.
+    backup: await collectBackup(ctx),
   });
   return out;
 }
@@ -185,11 +190,15 @@ beforeAll(async () => {
     { ...user, id: "INTRUDER-food", type: "nutrition-log", ts: NOW - 3600, day: TODAY, data: { meal: "lunch", kcal: 777, proteinG: 77 }, createdAt: NOW },
   ]);
   await db.insert(dashboardMetrics).values(["glucose", "distance"].map((key, position) => ({ ...user, key, position })));
-  await db.insert(userPrefs).values([
-    { ...user, key: "goals", data: { targets: { steps: 7777 } }, updatedAt: NOW },
-    { ...user, key: "weekly_plan", data: { targets: { steps: 7777 } }, updatedAt: NOW },
-    { ...user, key: "nutrition_targets", data: { kcal: 7777 }, updatedAt: NOW },
-  ]);
+  const fact = { id: "INTRUDER-fact", text: "INTRUDER fact", category: "other", status: "active", supersededBy: null, sourceChat: null, sourceDay: TODAY, createdAt: NOW, updatedAt: NOW, expiresDay: null };
+  const PREFS: Partial<Record<(typeof PREF_KEYS)[number], unknown>> = {
+    goals: { targets: { steps: 7777 } },
+    weekly_plan: { targets: { steps: 7777 } },
+    nutrition_targets: { kcal: 7777 },
+    coach_memories: { on: true, epoch: 0, facts: [fact] },
+  };
+  await db.insert(userPrefs).values(PREF_KEYS.map((key) => ({ ...user, key, data: PREFS[key] ?? "INTRUDER", updatedAt: NOW })));
+  await db.insert(coachChats).values({ ...user, id: "INTRUDER-chat", title: "INTRUDER", messages: [], createdAt: NOW, updatedAt: NOW });
   await db.insert(syncState).values([
     { ...user, type: "heart-rate", lastSuccessAt: NOW, backfillDaysDone: 7, backfillDaysTotal: 777, lastError: "[google] heart-rate: INTRUDER (HTTP 500)" },
     { ...user, type: "seed", lastSuccessAt: NOW - 777, lastError: "[seed] INTRUDER" },
@@ -235,6 +244,9 @@ describe("screen queries are scoped to one user", () => {
       ["alcohol", "INTRUDER Alcohol"],
       ["intruder_tag", "INTRUDER tag"],
     ]);
+    const backup = vms.backup as Awaited<ReturnType<typeof collectBackup>>;
+    expect(backup.exercises).toEqual([]); // the intruder's run is not one made in Pulse
+    expect([backup.notes, backup.logs, backup.coach.chats, backup.coach.memories].map((x) => x.length)).toEqual([1, 2, 1, 1]);
     const yourData = vms.yourData as Awaited<ReturnType<typeof getYourData>>;
     expect(yourData).toMatchObject({ first: "2026-01-01", days: 1, answers: 2 });
     const shell = vms.shellGoogle as Awaited<ReturnType<typeof getShellStatus>>;

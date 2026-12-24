@@ -4,6 +4,7 @@ import { getConfig } from "@/server/config"
 import { currentUser, DEMO_EMAIL } from "@/server/auth"
 import { avatarSrc, connectedGoogleEmail } from "@/server/avatar"
 import { providerLabel, providerOptions } from "@/server/coach/options"
+import { autoAnalysis } from "@/server/coach/activity"
 import { coachAccess, coachSetup } from "@/server/coach/store"
 import { listOAuthGrants } from "@/server/mcp/oauth"
 import { listTokens } from "@/server/mcp/tokens"
@@ -31,7 +32,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
   await connection()
   const { s } = await searchParams
   const ctx = await userCtx()
-  const [vm, user, avatar, googleEmail, coach, coachState, tokens, grants, goals, plan, nutrition] = await Promise.all([
+  const [vm, user, avatar, googleEmail, coach, coachState, tokens, grants, goals, plan, nutrition, analyze] = await Promise.all([
     getSettings(ctx),
     currentUser(),
     avatarSrc(ctx.db, ctx.userId),
@@ -43,6 +44,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
     getGoals(ctx.db, ctx.userId),
     getPlan(ctx.db, ctx.userId),
     getTargetInputs(ctx),
+    autoAnalysis(ctx.db, ctx.userId),
   ])
   // Same rule as the admin gate: only a Google instance has an admin panel.
   const admin = getConfig().dataSource === "google" && (await isAdmin(ctx.db, ctx.userId))
@@ -61,7 +63,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/setting
             tokens={tokens}
             grants={grants}
             targets={<TargetSettings goals={goals} plan={plan} custom={nutrition.custom} basis={nutrition.basis} />}
-            coach={coach && <CoachSettings setup={coachState} providers={providerOptions()} providerLabel={providerLabel(coachState.provider)} notifications={pushPublicKey() !== null} />}
+            coach={coach && <CoachSettings setup={coachState} providers={providerOptions()} providerLabel={providerLabel(coachState.provider)} notifications={pushPublicKey() !== null} analyze={analyze} />}
             account={{
               email: user?.email ?? null,
               name: user?.name ?? null,

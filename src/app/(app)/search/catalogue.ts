@@ -76,7 +76,8 @@ const ALIASES: Record<string, string> = {
   goals: "targets, sleep goal, heart rate zones",
   behaviours: "habits",
   coachSettings: "api key, ai key",
-  data: "export, download, backup",
+  coachMemory: "remembered facts, forget",
+  data: "export, download, backup, restore, import",
   howItWorks: "help, faq",
 }
 
@@ -142,7 +143,8 @@ const SETTINGS = [
   entry("agents", "Agents", "settings", "/settings?s=agents"),
   entry("behaviours", "Behaviours", "settings", "/more/behaviours"),
   { ...entry("coachSettings", "Coach settings", "settings", "/settings?s=coach"), coach: true },
-  entry("data", "Export your data", "settings", "/more/data"),
+  { ...entry("coachMemory", "Coach memory", "settings", "/coach/memory"), coach: true },
+  entry("data", "Your data", "settings", "/more/data"),
 ]
 
 const HELP = [entry("howItWorks", "How Pulse works", "help", "/more/how-it-works"), ...SCORE_DOCS.map((d) => entry(`how-${d.slug}`, d.name, "help", `/more/how-it-works/${d.slug}`))]

@@ -219,17 +219,19 @@ export async function deleteAllChats(db: Db, userId: number): Promise<void> {
 
 // ── Requests per minute ──────────────────────────────────────────────────────
 
+/** Counts a request per user; false when they already made `max` in the last minute. */
 // ponytail: in-memory, one Pulse process (the Docker setup); move to Postgres if Pulse ever runs several instances.
-const hits = new Map<number, number[]>();
-export const PER_MINUTE = 10;
-
-/** Counts a request; false when the user already made PER_MINUTE in the last minute. */
-export function allowRequest(userId: number, at = Date.now()): boolean {
-  const recent = (hits.get(userId) ?? []).filter((t) => at - t < 60_000);
-  if (recent.length >= PER_MINUTE) {
-    hits.set(userId, recent);
-    return false;
-  }
-  hits.set(userId, [...recent, at]);
-  return true;
+function perMinute(max: number) {
+  const hits = new Map<number, number[]>();
+  return (userId: number, at = Date.now()): boolean => {
+    const recent = (hits.get(userId) ?? []).filter((t) => at - t < 60_000);
+    const ok = recent.length < max;
+    hits.set(userId, ok ? [...recent, at] : recent);
+    return ok;
+  };
 }
+export const PER_MINUTE = 10;
+/** The chat's and the activity take's guard. */
+export const allowRequest = perMinute(PER_MINUTE);
+/** Memory's own guard, so finding facts never uses up the chat's requests. */
+export const allowMemory = perMinute(6);

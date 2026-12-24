@@ -6,7 +6,7 @@ import type { Db } from "./db";
 import { userPrefs } from "./db/schema";
 
 /** Every key in use. Add one here before storing it: the backup and the isolation test read this list. */
-export const PREF_KEYS = ["weekly_plan", "goals", "nutrition_targets", "journal_hidden", "home_layout", "breathe_log", "coach_memories"] as const;
+export const PREF_KEYS = ["weekly_plan", "goals", "nutrition_targets", "journal_hidden", "home_layout", "breathe_log", "coach_memories", "coach_analyze"] as const;
 export type PrefKey = (typeof PREF_KEYS)[number];
 
 export async function getPref<T>(db: Db, userId: number, key: PrefKey, schema: z.ZodType<T>, fallback: T): Promise<T> {

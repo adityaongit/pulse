@@ -104,11 +104,9 @@ export type LoggedEntry = {
 
 /** A data point's id at Google: names carry the user as `users/{id}/` or `users/me/`, so only the tail is compared. */
 const pointKey = (name: string) => name.slice(name.lastIndexOf("/") + 1);
-/** proto3 drops zero, so an optional 0 g comes back absent: the two are the same entry. */
-const same = (a: unknown, b: unknown) => {
-  const norm = (v: unknown) => JSON.stringify(v, (_, x) => (x === 0 ? null : x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x));
-  return norm(a) === norm(b);
-};
+/** An entry's data as one comparable string. proto3 drops zero, so an optional 0 g comes back absent: the two are the same entry. */
+export const dataKey = (v: unknown) => JSON.stringify(v, (_, x) => (x === 0 ? null : x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort()) : x));
+const same = (a: unknown, b: unknown) => dataKey(a) === dataKey(b);
 
 /** A Pulse write younger than this is never taken for deleted: Google's list may not show it yet. */
 export const IMPORT_GRACE_S = 15 * 60;

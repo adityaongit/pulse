@@ -72,12 +72,12 @@ dashboard's wording is not applied: MCP uses the defaults in `texts.ts`).
 
 | Tool | Reads |
 |---|---|
-| `get_day` | One day: Recovery and its contributors, sleep, Strain and target, stress, Energy Bank |
+| `get_day` | One day: Recovery and its contributors, sleep, Strain and target, stress, Energy Bank, food and what you logged |
 | `get_sleep` | One night: need, stages, efficiency, consistency, debt, bedtime planner |
 | `get_trend` | One metric over up to 90 days, against the previous window |
 | `get_activities`, `get_activity` | Recent workouts; one workout's heart rate, zones and recovery |
 | `get_journal_impacts` | How journal behaviours relate to recovery, HRV or sleep |
-| `get_health` | Vitals against your ranges, Pulse Age, VO2 max, training load |
+| `get_health` | Vitals against your ranges, Pulse Age, VO2 max, training load, readiness, recovery time, HRV status |
 | `get_report` | The latest weekly or monthly report |
 | `get_profile` | Age, sex, max heart rate, time zone, first day with data |
 | `get_log` | Meals, moods and symptoms you logged, over up to 14 days |
