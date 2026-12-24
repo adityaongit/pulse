@@ -2,6 +2,7 @@ import { connection } from "next/server"
 import { DAY, formatDay } from "@/lib/format"
 import { RANGES, type TrendRange } from "@/lib/url"
 import { userCtx } from "@/server/queries/common"
+import { isLevelMetric } from "@/server/queries/metric"
 import { getTrends, parseTrendMetric } from "@/server/queries/trends"
 import { TrendChart } from "@/components/charts/TrendChart"
 import { KeyStatRow } from "@/components/metrics/KeyStatRow"
@@ -41,6 +42,7 @@ export default async function TrendsPage({ searchParams }: PageProps<"/trends">)
                 unit={m.unit}
                 format={m.format}
                 colorBy={m.colorBy}
+                line={isLevelMetric(m.key)}
                 direction={m.direction}
                 data={mapMetric(vm.points, (ps) => ps.map((p) => ({ date: p.day, value: p.value, provisional: p.provisional })))}
                 deltas={deltas}

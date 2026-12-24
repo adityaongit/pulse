@@ -54,7 +54,7 @@ export type TrendChartProps = {
   headline?: "average" | "day"
   /** Draws a line of the trailing `smooth`-day average over the bars or dots (weight's 7-day average). */
   smooth?: number
-  /** Lines at every range; otherwise W/M use bars. */
+  /** A level (resting heart rate, weight), not an amount: a line on the data's own range, a dot per day, at every range. Otherwise W/M use bars from zero. */
   line?: boolean
 }
 

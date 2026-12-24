@@ -104,6 +104,7 @@ export default async function FitnessPage() {
             unit="ml/kg/min"
             format="decimal1"
             colorBy="single"
+            line
             direction="up"
             defaultRange="6m"
           />

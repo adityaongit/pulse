@@ -152,6 +152,7 @@ export default async function HealthspanPage({ searchParams }: PageProps<"/healt
               data={{ value: vm.history.map((p) => ({ date: p.day, value: p.value })), reason: null, provisional: false }}
               format="decimal1"
               colorBy="single"
+              line
               fixedRange="6m"
               reference={{ y: vm.age, label: "Your age" }}
             />

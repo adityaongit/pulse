@@ -11,7 +11,7 @@ import { DetailShell } from "@/components/shells/DetailShell"
 import { EmptyState } from "@/components/shells/EmptyState"
 import { MetricState } from "@/components/shells/MetricState"
 import { SectionShell } from "@/components/shells/SectionShell"
-import { getMetricDetail, isDetailKey, type MetricDetailVM } from "@/server/queries/metric"
+import { getMetricDetail, isDetailKey, isLevelMetric, type MetricDetailVM } from "@/server/queries/metric"
 import { pageDay, type SearchParams } from "../../_lib/day"
 import { mapMetric } from "../../_lib/view"
 import { RangeStats, RangeStatsCard } from "./RangeStats"
@@ -78,6 +78,7 @@ export default async function MetricPage({ params, searchParams }: PageProps<"/m
                 unit={vm.unit}
                 format={vm.format}
                 colorBy="single"
+                line={isLevelMetric(vm.key)}
                 direction={vm.direction}
                 data={mapMetric(vm.history, (ps) => ps.map((p) => ({ date: p.day, value: p.value, parts: p.parts })))}
                 deltas={deltas}
