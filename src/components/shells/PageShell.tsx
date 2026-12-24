@@ -12,9 +12,6 @@ export const CONTENT_COLUMN = cn(
   COLUMN_WIDTH
 )
 
-/** Home: `top` and `bottom` span the laptop row; `main` (My Day) takes the wide left column, `aside` (My Dashboard) the right (D-L4). */
-export type HomeSlots = { top: React.ReactNode; main: React.ReactNode; aside: React.ReactNode; bottom?: React.ReactNode }
-
 export type PageShellProps = {
   /** The page's h1, shown centred in the header (Home's is visually hidden). */
   title: string
@@ -23,8 +20,6 @@ export type PageShellProps = {
   /** Right-aligned on the first row of content (never in the header). */
   actions?: React.ReactNode
   layout?: "stack" | "home" | "grid-2"
-  /** For `layout="home"`: phone order is top, main, aside, bottom, and so is the laptop reading order. */
-  slots?: HomeSlots
   /** For `layout="home"`: the day's scores for the collapsing header's ring row (spec §4.3). */
   rings?: HeaderRings
   /** A route's loading.tsx: the skeleton is aria-hidden, so this says "Loading…" to screen readers instead. */
@@ -40,7 +35,7 @@ export const LoadingStatus = ({ title }: { title: string }) => (
 )
 
 /** Tab roots: Home, Health, Journal, More (spec §4.5). */
-export function PageShell({ title, dateSwitcher, actions, layout = "stack", slots, rings, loading, children }: PageShellProps) {
+export function PageShell({ title, dateSwitcher, actions, layout = "stack", rings, loading, children }: PageShellProps) {
   return (
     <div>
       {layout === "home" ? <HomeHeader rings={rings} /> : <TitleHeader title={title} dateSwitcher={dateSwitcher} />}
@@ -49,16 +44,7 @@ export function PageShell({ title, dateSwitcher, actions, layout = "stack", slot
         {/* Home's top row pulls itself up under the header (-mt-2), so the banner keeps 24 px above the wordmark. */}
         <ConnectionBanner className={layout === "home" ? "mb-8 xl:mb-6" : "mb-4 xl:mb-6"} />
         {actions && <div className="mb-4 flex justify-end gap-2">{actions}</div>}
-        {layout === "home" && slots ? (
-          <div className="flex flex-col gap-8 xl:grid xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] xl:gap-x-6 xl:gap-y-10">
-            <div className="min-w-0 xl:col-span-2">{slots.top}</div>
-            <div className="min-w-0">{slots.main}</div>
-            <div className="min-w-0">{slots.aside}</div>
-            {slots.bottom && <div className="min-w-0 xl:col-span-2">{slots.bottom}</div>}
-          </div>
-        ) : (
-          <div className={cn(layout === "grid-2" ? "grid grid-cols-1 gap-3 md:grid-cols-2 xl:gap-4" : "flex flex-col gap-8 xl:gap-10")}>{children}</div>
-        )}
+        <div className={cn(layout === "grid-2" ? "grid grid-cols-1 gap-3 md:grid-cols-2 xl:gap-4" : "flex flex-col gap-8 xl:gap-10")}>{children}</div>
       </PageEnter>
     </div>
   )
