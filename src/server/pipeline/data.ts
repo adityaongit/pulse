@@ -24,7 +24,7 @@ export type Session = {
   lightMin: number | null;
   remMin: number | null;
 };
-export type Exercise = { id: string; day: string; startTs: number; endTs: number; type: string; name: string | null; calories: number | null; distanceM: number | null };
+export type Exercise = { id: string; day: string; startTs: number; endTs: number; type: string; name: string | null; calories: number | null; distanceM: number | null; source: string };
 export type Metrics = {
   day: string;
   hrvMs: number | null;
@@ -118,7 +118,7 @@ export async function load(db: Db, { userId, timeZone: tz }: PipelineOptions) {
       .where(eq(s.userId, userId))
       .orderBy(s.startTs, byteOrder(s.id)) as Promise<Session[]>,
     db
-      .select({ id: e.id, day: e.day, startTs: e.startTs, endTs: e.endTs, type: e.type, name: e.name, calories: e.calories, distanceM: e.distanceM })
+      .select({ id: e.id, day: e.day, startTs: e.startTs, endTs: e.endTs, type: e.type, name: e.name, calories: e.calories, distanceM: e.distanceM, source: e.source })
       .from(e)
       .where(eq(e.userId, userId))
       .orderBy(e.startTs, byteOrder(e.id)) as Promise<Exercise[]>,

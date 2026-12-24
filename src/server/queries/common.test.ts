@@ -59,6 +59,7 @@ describe("activityItem", () => {
       name: "Treadmill Run",
       calories: 300,
       distanceM: 5000,
+      source: "google",
     };
     const item = activityItem(e, undefined);
     expect(item.name).toBe("Treadmill Run");
@@ -74,6 +75,7 @@ describe("activityItem", () => {
       name: "Core Training",
       calories: 200,
       distanceM: null,
+      source: "google",
     };
     const item = activityItem(e, undefined);
     expect(item.name).toBe("Core Training");
@@ -89,6 +91,7 @@ describe("activityItem", () => {
       name: null,
       calories: 300,
       distanceM: 5000,
+      source: "google",
     };
     expect(activityItem(eNull, undefined).name).toBe("Running");
 

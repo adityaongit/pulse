@@ -1,6 +1,6 @@
 import { cookies } from "next/headers"
 import Link from "next/link"
-import { CalendarRange, Check, ChevronRight, CircleAlert, Info, Lightbulb, Maximize2, Moon, Plus, Sun, Timer, TriangleAlert } from "lucide-react"
+import { CalendarRange, Check, ChevronRight, CircleAlert, Info, Lightbulb, Maximize2, Moon, Plus, Sun, TriangleAlert } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { isDashboardKey } from "@/lib/dashboard"
 import { FEATURES } from "@/lib/features"
@@ -38,7 +38,7 @@ import { PlusMenu } from "../_lib/PlusMenu"
 import { HomeBlocks } from "../_lib/HomeBlocks"
 import { HomeInsight } from "../_lib/HomeInsight"
 import { dismissedInsights } from "../_lib/insightCookie"
-import { AddActivityTrigger } from "../_lib/AddActivity"
+import { StartActivityButton } from "../activity/StartActivityButton"
 import { ENERGY_INFO, STRAIN_RECOVERY_INFO, TONIGHT_INFO } from "../_lib/info"
 import { TonightPlan } from "../_lib/TonightPlan"
 import { CAPTION, LABEL, statProps, stressSeries } from "../_lib/view"
@@ -262,21 +262,15 @@ function ActivitiesCard({ vm, at, timeZone }: { vm: HomeVM; at: (href: string) =
           ))}
         </div>
       ) : (
-        <EmptyState body={vm.isToday ? "No activities yet today. Workouts appear after Fitbit syncs them." : "No activities on this day."} />
+        <EmptyState body={vm.isToday ? "No activities yet today. Workouts appear after Fitbit syncs them, or add one." : "No activities on this day."} />
       )}
-      {/* the reference app's "+ Add activity", on past days too, beside "Start activity" today (home-today-overview-top, home-past-day-activities-top).
-          Pulse imports workouts, so Add explains where they come from (§11 R2); Start needs live recording. */}
+      {/* the reference app's "+ Add activity", on past days too, beside "Start activity" today (home-today-overview-top, home-past-day-activities-top). */}
       <div className={cn("mt-3 grid gap-3", startActivity && "grid-cols-2")}>
-        <AddActivityTrigger className={CARD_BUTTON}>
+        <SheetTrigger sheet="add-activity" className={CARD_BUTTON}>
           <Plus aria-hidden className="size-5" strokeWidth={2} />
           Add activity
-        </AddActivityTrigger>
-        {startActivity && (
-          <SheetTrigger sheet="start-activity" className={CARD_BUTTON}>
-            <Timer aria-hidden className="size-5" strokeWidth={2} />
-            Start activity
-          </SheetTrigger>
-        )}
+        </SheetTrigger>
+        {startActivity && <StartActivityButton className={CARD_BUTTON} />}
       </div>
     </SectionShell>
   )

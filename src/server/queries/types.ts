@@ -246,6 +246,8 @@ export type ActivityVM = {
   day: string;
   name: string;
   kind: ActivityKind;
+  /** Made in Pulse, so it can be renamed and deleted here; a synced one cannot. */
+  own: boolean;
   start: number;
   end: number;
   strain: Metric<number>;

@@ -17,7 +17,6 @@ import { ActionLink, SectionShell } from "@/components/shells/SectionShell"
 import { chartDef } from "@/server/queries/chart"
 import { getTrendView, isTrendViewKey, priorLabel, TREND_VIEW, type TrendViewVM } from "@/server/queries/trendView"
 import { pageDay, type SearchParams } from "../../_lib/day"
-import { AddActivityTrigger } from "../../_lib/AddActivity"
 import { STAT_ICON } from "../../_lib/view"
 
 const RANGE_TEXT: Record<TrendViewRange, string> = { w: "W", m: "M", "6m": "6M" }
@@ -79,14 +78,13 @@ export default async function TrendViewPage({ params, searchParams }: PageProps<
               </p>
             )}
           </div>
-          {/* Pulse imports workouts, so Add activity explains where they come from (§11 R2); goals wait for a plan. */}
           {(vm.actions.addActivity || (FEATURES.goals && vm.actions.goal)) && (
             <div className="grid gap-3 sm:grid-cols-2">
               {vm.actions.addActivity && (
-                <AddActivityTrigger className={CARD_BUTTON}>
+                <SheetTrigger sheet="add-activity" className={CARD_BUTTON}>
                   <Plus aria-hidden className="size-5" strokeWidth={2} />
                   Add activity
-                </AddActivityTrigger>
+                </SheetTrigger>
               )}
               {FEATURES.goals && vm.actions.goal && (
                 <SheetTrigger sheet="goals" className={CARD_BUTTON}>

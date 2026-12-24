@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bestsOf } from "./activity";
 import { travelTotals } from "./travelTotals";
 
-const ex = (id: string, day: string, type: string, min: number, m: number | null) => ({ id, day, startTs: 0, endTs: min * 60, type, name: null, calories: null, distanceM: m });
+const ex = (id: string, day: string, type: string, min: number, m: number | null) => ({ id, day, startTs: 0, endTs: min * 60, type, name: null, calories: null, source: "google", distanceM: m });
 
 describe("running totals", () => {
   // 2026-10-07 is a Wednesday: its week runs 10-05 to 10-11, the one before 09-28 to 10-04.
@@ -27,7 +27,7 @@ describe("running totals", () => {
 });
 
 describe("a run against earlier runs", () => {
-  const run = (id: string, t: number, min: number, m: number) => ({ id, day: "2026-10-01", startTs: t, endTs: t + min * 60, type: "RUNNING", name: null, calories: null, distanceM: m });
+  const run = (id: string, t: number, min: number, m: number) => ({ id, day: "2026-10-01", startTs: t, endTs: t + min * 60, type: "RUNNING", name: null, calories: null, source: "google", distanceM: m });
   const earlier = [run("a", 100, 30, 5000), run("b", 200, 50, 8000), run("c", 300, 25, 4000)];
   it("names the longest and the fastest pace, once there are 3 earlier", () => {
     expect(bestsOf(run("x", 400, 60, 9000), earlier)).toEqual({ longest: true, fastest: false, of: 3 });

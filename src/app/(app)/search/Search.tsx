@@ -28,8 +28,10 @@ import {
   Sprout,
   Stethoscope,
   Target,
+  Timer,
   UserRound,
   Utensils,
+  Wind,
   Wrench,
   type LucideIcon,
 } from "lucide-react"
@@ -73,6 +75,8 @@ const ICON: Record<string, LucideIcon> = {
   energy: BatteryCharging,
   chart: ChartLine,
   agents: Plug,
+  breathe: Wind,
+  record: Timer,
   behaviours: ListChecks,
   data: Database,
 }

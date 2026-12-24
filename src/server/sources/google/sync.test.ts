@@ -321,12 +321,14 @@ describe("google sync", () => {
       await db
         .insert(sleepSessions)
         .values({ userId: USER, id: "week-old", day: "2026-09-24", startTs: s("2026-09-23T17:00:00Z"), endTs: s("2026-09-24T01:00:00Z"), isMain: true, processed: true, source: "FITBIT" });
+      // A workout made in Pulse: Google never had it, so its absence there means nothing.
+      await db.insert(exercises).values({ userId: USER, id: "pulse-1", day: "2026-10-01", startTs: s("2026-10-01T03:00:00Z"), endTs: s("2026-10-01T03:40:00Z"), type: "YOGA", source: "pulse" });
       // One outside it, gone from Google too: never re-checked, so kept.
       await db
         .insert(sleepSessions)
         .values({ userId: USER, id: "old-night", day: "2026-08-20", startTs: s("2026-08-19T17:00:00Z"), endTs: s("2026-08-20T01:00:00Z"), isMain: true, processed: true, source: "FITBIT" });
       await recompute(db, OPTS);
-      expect((await scores("2026-10-01")).activities).toHaveLength(1);
+      expect((await scores("2026-10-01")).activities).toHaveLength(2);
       expect((await scores("2026-10-01")).sleep.reason).toBeNull();
 
       data.exercise = [];
@@ -334,13 +336,13 @@ describe("google sync", () => {
       advance(15 * 60_000);
       expect(await source.pull(USER)).toEqual({ changed: true });
 
-      expect(await ids(exercises)).toEqual([]);
+      expect(await ids(exercises)).toEqual(["pulse-1"]);
       expect(await ids(sleepSessions)).toEqual(["old-night", "sleep-b", "sleep-c", "sleep-d"]);
       expect((await db.select().from(sleepSegments)).filter((g) => g.sessionId.endsWith("/sleep-a"))).toEqual([]); // deleted with it
       expect(await dirtyDays()).toEqual(["2026-09-24", "2026-10-01"]);
 
       await recompute(db, OPTS);
-      expect((await scores("2026-10-01")).activities).toEqual([]);
+      expect((await scores("2026-10-01")).activities).toMatchObject([{ id: "pulse-1" }]);
       expect((await scores("2026-10-01")).sleep.reason).toBe("band_not_worn");
     });
 
