@@ -48,7 +48,7 @@ export function MetricSheet({ groups, current, title = "Metric", trigger: own }:
     return (
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-        <PopoverContent align="start" className={cn("p-5", groups.length > 1 && "w-[min(calc(100vw-48px),920px)]")}>
+        <PopoverContent align="start" collisionPadding={16} className={cn("p-5", groups.length > 1 && "w-[min(calc(100vw-48px),920px)]")}>
           <div className={cn("grid gap-x-6 gap-y-5", groups.length > 1 && "md:grid-cols-3 xl:grid-cols-5")}>
             {groups.map(({ group, metrics }) => (
               <section key={group} aria-label={group} className="min-w-0">

@@ -251,7 +251,7 @@ export function ChartExplorer({ groups, ...data }: ChartExplorerProps) {
     <div className="flex flex-col gap-4 xl:gap-6">
       <MetricSheet groups={metricGroups} current={def.key} />
       <SectionShell variant="card" level={2} title={def.label} info={false}>
-        <p className="-mt-2 mb-4 text-[13px] leading-[18px] text-pretty text-muted-foreground">{day ? dayWhy(day.view, def.key, compare && cmpDay ? cmpDay.view : null) : def.group}</p>
+        {day && <p className="-mt-2 mb-4 text-[13px] leading-[18px] text-pretty text-muted-foreground">{dayWhy(day.view, def.key, compare && cmpDay ? cmpDay.view : null)}</p>}
         <ToggleGroup type="single" value={range} onValueChange={pickRange} spacing={0} className={cn(SEGMENT_TRACK, "mb-4 w-full md:w-fit")} aria-label="Range">
           {(def.day ? (["day", ...DAILY_RANGES] as const) : DAILY_RANGES).map((r) => (
             <ToggleGroupItem key={r} value={r} aria-label={RANGE_TEXT[r][1]} className={cn(SEGMENT_ITEM, "flex-1 rounded-md! px-2 hover:bg-transparent md:min-w-14")}>
@@ -333,7 +333,7 @@ function Key({ color, mark = "line", children }: { color: string; mark?: "line" 
     <span className="inline-flex min-w-0 items-center gap-1.5 text-left">
       <span
         aria-hidden
-        className={cn("shrink-0", mark === "block" ? "size-2.5 rounded-[2px]" : mark === "line" ? "h-[3px] w-3 rounded-full" : "w-3 border-t-2 border-dashed")}
+        className={cn("shrink-0", mark === "block" ? "size-2.5 rounded-[2px]" : mark === "line" ? "h-[3px] w-3 rounded-full" : "w-[18px] border-t-2 border-dashed")}
         style={mark === "dash" ? { borderColor: color } : { background: color }}
       />
       <span>{children}</span>
@@ -401,7 +401,7 @@ function Plot({ m, day, view, setView, summary }: { m: Model; day: ChartDayVM | 
   const barColors = [...new Set(rows.flatMap((r) => (r.fill ? [r.fill] : [])))]
   const gradientOf = (c: string) => `bar-${id}-${barColors.indexOf(c)}`
   const plotWidth = Math.max(1, width - left - right)
-  const level = m.levels[pickLevel(m.levels, span, plotWidth, m.mode === "day" ? 62 : 50)]
+  const level = m.levels[pickLevel(m.levels, span, plotWidth, m.mode === "day" ? 62 : 44)]
   const ticks = level.ticks.filter((t) => t.x >= start && t.x <= start + span)
   // A sparse series, or a line that only a few points make, shows its points.
   const dots = !bars && m.mode === "daily" && (primary.sparse || span <= 62)
@@ -420,7 +420,7 @@ function Plot({ m, day, view, setView, summary }: { m: Model; day: ChartDayVM | 
             {m.bands && <BandGradient id={`hot-${id}`} top={hotTop} bottom={hotBottom} bands={m.bands} />}
             {m.compareBands && <BandGradient id={`cmp-${id}`} top={cTop} bottom={cBottom} bands={m.compareBands} />}
           </defs>
-          <CartesianGrid {...GRID} />
+          <CartesianGrid yAxisId="y" {...GRID} />
           <XAxis
             dataKey="x"
             type="number"
@@ -434,7 +434,7 @@ function Plot({ m, day, view, setView, summary }: { m: Model; day: ChartDayVM | 
           />
           <YAxis yAxisId="y" domain={[floor, domain.hi]} allowDataOverflow ticks={domain.ticks} tickFormatter={tick} width={left} interval={0} {...AXIS} />
           {domain2 && <YAxis yAxisId="c" orientation="right" domain={[domain2.lo, domain2.hi]} allowDataOverflow ticks={domain2.ticks} tickFormatter={tick2} width={right} interval={0} {...AXIS} />}
-          {lanes && <YAxis yAxisId="stage" hide domain={[0, 4 / LANES]} />}
+          {lanes && <YAxis yAxisId="stage" orientation="right" hide allowDataOverflow domain={[0, 4 / LANES]} />}
           {m.shade && <ReferenceArea yAxisId="y" y1={Math.max(m.shade.lo, domain.lo)} y2={Math.min(m.shade.hi, domain.hi)} fill="var(--chart-band)" fillOpacity={1} />}
           {spanAreas(day?.spans.map((s) => ({ kind: s.kind, label: s.label, start: s.from, end: s.to })), false, "y")}
           {zones && zoneStrips(day?.zones, [domain.lo, domain.hi], "y")}
@@ -450,7 +450,7 @@ function Plot({ m, day, view, setView, summary }: { m: Model; day: ChartDayVM | 
           <ChartTooltip isAnimationActive={false} cursor={live ? false : LINE_CURSOR} content={({ active, payload }) => (active && !live && payload?.length ? <Readout m={m} row={payload[0].payload as PlotRow} stats={summaryOf(primary, view.start, view.start + view.span)} /> : null)} />
           {bars && <Bar yAxisId="y" dataKey="y" barSize={Math.max(1, Math.min(28, (plotWidth / span) * 0.7))} shape={(b: object) => <CapBar {...b} gradientOf={gradientOf} />} isAnimationActive={false} />}
           {compare && (
-            <Line yAxisId="c" dataKey="c" type="linear" stroke={m.compareBands ? bandPaint(`cmp-${id}`, cTop, cBottom, m.compareBands) : m.compareColor} strokeWidth={1.5} strokeOpacity={m.compareBands ? 0.7 : 1} connectNulls={compare.sparse} dot={compare.sparse && m.mode === "daily" ? { r: 2, fill: m.compareColor, strokeWidth: 0 } : false} activeDot={({ cx, cy }: { cx?: number; cy?: number }) => <GlowDot cx={cx} cy={cy} fill={m.compareColor} />} isAnimationActive={false} />
+            <Line yAxisId="c" dataKey="c" type="linear" stroke={m.compareBands ? bandPaint(`cmp-${id}`, cTop, cBottom, m.compareBands) : m.compareColor} strokeWidth={1.5} strokeOpacity={m.compareBands ? 0.7 : 1} connectNulls={compare.sparse} dot={compare.sparse && m.mode === "daily" ? { r: 2, fill: m.compareColor, strokeWidth: 0 } : false} activeDot={({ cx, cy, payload }: { cx?: number; cy?: number; payload?: PlotRow }) => (live ? <g /> : <GlowDot cx={cx} cy={cy} fill={m.compareBands && payload?.c != null ? bandColor(payload.c, m.compareBands) : m.compareColor} />)} isAnimationActive={false} />
           )}
           <Line
             yAxisId="y"
@@ -464,8 +464,8 @@ function Plot({ m, day, view, setView, summary }: { m: Model; day: ChartDayVM | 
             isAnimationActive={false}
           />
           {m.hot && <Line yAxisId="y" dataKey="hot" type="linear" stroke={m.bands ? bandPaint(`hot-${id}`, hotTop, hotBottom, m.bands) : m.color} strokeWidth={2} dot={false} activeDot={false} isAnimationActive={false} />}
-          {latest && (
-            <ReferenceDot yAxisId="y" x={latest.x} y={latest.y} r={4} fill={m.color} stroke="var(--card)" strokeWidth={2} ifOverflow="hidden" label={({ viewBox }: { viewBox?: { x?: number; y?: number } }) => <Pill x={(viewBox?.x ?? 0) - 24} y={(viewBox?.y ?? 0) - 14} text={valueText(latest.y, primary.format, primary.unit)} anchor="middle" />} />
+          {latest && latest.x >= start && latest.x <= start + span && (
+            <ReferenceDot yAxisId="y" x={latest.x} y={latest.y} r={4} fill={m.color} stroke="var(--card)" strokeWidth={2} ifOverflow="visible" label={({ viewBox }: { viewBox?: { x?: number; y?: number } }) => <Pill x={(viewBox?.x ?? 0) + (latest.x < start + span / 2 ? 20 : -20)} y={(viewBox?.y ?? 0) + (latest.y > (domain.lo + domain.hi) / 2 ? 22 : -18)} text={valueText(latest.y, primary.format, primary.unit)} anchor="middle" />} />
           )}
         </ComposedChart>
       </ChartFigure>
