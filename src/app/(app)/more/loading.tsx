@@ -38,7 +38,7 @@ export default function Loading() {
           ]}
         />
         <LinkListSkeleton title="Help" rows={[{ icon: BookOpen, label: "How Pulse works" }]} />
-        <LinkListSkeleton title="Your data" rows={[{ icon: Database, label: "Export" }]} />
+        <LinkListSkeleton title="Your data" rows={[{ icon: Database, label: "Backup and export" }]} />
         <div aria-hidden className="contents">
           <About version={APP_VERSION} scoringVersion={SCORING_VERSION} />
         </div>

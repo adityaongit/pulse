@@ -55,7 +55,7 @@ export default async function MorePage() {
           ]}
         />
         <LinkList title="Help" rows={[{ icon: BookOpen, label: "How Pulse works", aside: `${SCORE_DOCS.length} scores`, href: "/more/how-it-works" }]} />
-        <LinkList title="Your data" rows={[{ icon: Database, label: "Export", aside: "CSV, JSON", href: "/more/data" }]} />
+        <LinkList title="Your data" rows={[{ icon: Database, label: "Backup and export", href: "/more/data" }]} />
         <About version={vm.version} scoringVersion={vm.scoringVersion} />
       </div>
     </PageShell>
