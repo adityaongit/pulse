@@ -85,6 +85,20 @@
       "when": 1798132441969,
       "tag": "0011_solid_wild_child",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798138335745,
+      "tag": "0012_conscious_mandroid",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798138547621,
+      "tag": "0013_lowly_chameleon",
+      "breakpoints": true
     }
   ]
 }

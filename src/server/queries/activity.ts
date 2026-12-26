@@ -1,11 +1,12 @@
+import { PULSE_SOURCE, sameExercise } from "../exercises";
 import { and, eq } from "drizzle-orm";
 import { zoneShareRanges } from "@/core/algorithms/zoneTypical";
 import { exercises } from "../db/schema";
 import { readSamples } from "../samples";
 import { addDays } from "../time";
 import {
-  ACTIVITY_NAME,
   activityKind,
+  activityName,
   distanceOf,
   exercisesBetween,
   type ExerciseRow,
@@ -30,17 +31,22 @@ import type { ActivityVM, KeyStat, ZoneRow } from "./types";
 /** Activity `/activity/[id]` (spec §7.4); null for an unknown id. */
 export async function getActivity(id: string, ctx: QueryCtx): Promise<ActivityVM | null> {
   const x = exercises;
-  const [e] = await ctx.db
-    .select({ id: x.id, day: x.day, startTs: x.startTs, endTs: x.endTs, type: x.type, name: x.name, calories: x.calories, distanceM: x.distanceM })
+  const [stored] = await ctx.db
+    .select({ id: x.id, day: x.day, startTs: x.startTs, endTs: x.endTs, type: x.type, name: x.name, calories: x.calories, distanceM: x.distanceM, source: x.source })
     .from(x)
     .where(and(eq(x.userId, ctx.userId), eq(x.id, id)));
-  if (!e) return null;
+  if (!stored) return null;
+  // Every workout up to this day: "longest of the last 10" can reach past the 30 days the averages use.
+  const all = await exercisesBetween(ctx, "1970-01-01", stored.day);
+  const recentFrom = addDays(stored.day, -30);
+  const recent = all.filter((x) => x.day >= recentFrom);
+  const e = [...recent].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).find((candidate) => sameExercise(candidate, stored)) ?? stored;
+  id = e.id;
   const kind = activityKind(e.type);
   // Steps inside the workout for the kinds that walk or run (activity-running-detail-top), and the same for earlier ones of that kind.
   const stepping = kind === "run" || kind === "walk";
-  const [rows, recent, series, costs, next] = await Promise.all([
+  const [rows, series, costs, next] = await Promise.all([
     loadDays(ctx, addDays(e.day, -30), e.day),
-    exercisesBetween(ctx, addDays(e.day, -30), e.day),
     loadSeries(ctx, e.day, "hr"),
     getActivityCost(ctx),
     loadDays(ctx, addDays(e.day, 1), addDays(e.day, 1)),
@@ -92,8 +98,9 @@ export async function getActivity(id: string, ctx: QueryCtx): Promise<ActivityVM
   return {
     id,
     day: e.day,
-    name: ACTIVITY_NAME[kind],
+    name: activityName(e),
     kind,
+    own: e.source === PULSE_SOURCE,
     start: ms(e.startTs),
     end: ms(e.endTs),
     strain: activityStrainOf(a) != null ? ok(activityStrainOf(a)!) : none(reason),
@@ -102,6 +109,7 @@ export async function getActivity(id: string, ctx: QueryCtx): Promise<ActivityVM
     // No source estimates muscular load yet: the split stays empty and its bar hidden (FEATURES.muscularLoad).
     split: null,
     stats,
+    bests: travels ? bestsOf(e, all) : null,
     insight: a && a.hrCount > 0 ? zoneInsight(a.zoneSeconds) : null,
     hr: hrChartOf(ctx, row, e.day, e.day === todayOf(ctx), series, recent.filter((y) => y.id === id), e.startTs - 600, e.endTs + 600),
     zones: a ? withTypical(zoneRows(row, a.zoneSeconds, a.zoneBelowSeconds), same.flatMap((x) => { const s = statOf(x); return s ? [[...s.zoneSeconds, s.zoneBelowSeconds ?? 0]] : []; })) : none(reason),
@@ -111,6 +119,26 @@ export async function getActivity(id: string, ctx: QueryCtx): Promise<ActivityVM
     trainingEffect: trainingEffectVM(row?.training, id),
     cost: cost ? { ...costVm, item: cost, nextMorning: next.get(addDays(e.day, 1))?.recovery?.value ?? null } : null,
   };
+}
+
+const BEST_OF = 10;
+
+/**
+ * What this session beats among the last `BEST_OF` earlier ones of its kind: the longest distance
+ * and, for runs and walks, the fastest pace. Null until there are 3 earlier ones with a distance, or with no best.
+ */
+export function bestsOf(e: ExerciseRow, all: readonly ExerciseRow[]): ActivityVM["bests"] {
+  const kind = activityKind(e.type);
+  const here = distanceOf(e);
+  if (here.distanceKm === null) return null;
+  const earlier = all
+    .filter((x) => x.id !== e.id && x.startTs < e.startTs && activityKind(x.type) === kind && distanceOf(x).distanceKm !== null)
+    .sort((a, b) => b.startTs - a.startTs)
+    .slice(0, BEST_OF);
+  if (earlier.length < 3) return null;
+  const longest = earlier.every((x) => distanceOf(x).distanceKm! < here.distanceKm!);
+  const fastest = here.paceS !== null && earlier.every((x) => (distanceOf(x).paceS ?? Infinity) > here.paceS!);
+  return longest || fastest ? { longest, fastest, of: earlier.length } : null;
 }
 
 /**

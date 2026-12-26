@@ -2,13 +2,16 @@
 // are each a compact digest of an existing screen query; a metric without a value carries its reason code instead, so
 // the model can say "calibrating" rather than guess. No chart series, ids or raw payloads. The log tools (logTools.ts)
 // write only after the user approves each call.
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { tool, type InferToolOutput } from "ai";
 import { z } from "zod";
 import { trainingGuidance } from "@/core/algorithms/coaching";
 
 import type { Metric } from "@/lib/reasons";
+import { CYCLE, CYCLE_SYMPTOMS, type LogData, type LogType } from "@/lib/log";
 import { getActivities } from "../queries/activities";
 import { getActivity } from "../queries/activity";
+import { costDigest } from "../queries/activityCost";
 import { energyBankVM } from "../queries/home";
 import { dayStartOf, firstDay, loadDays, maybe, meanSd, todayOf, type QueryCtx } from "../queries/common";
 import { acwrStatus, getFitness, getHealthHub, getMonitor } from "../queries/health";
@@ -19,8 +22,11 @@ import { getMore } from "../queries/settings";
 import { getSleep } from "../queries/sleep";
 import { getStrain } from "../queries/strain";
 import { getStress } from "../queries/health";
+import { getHrvStatus, getTraining } from "../queries/training";
 import { TREND_METRICS, type TrendMetricKey } from "../queries/trends";
-import { addDays, daysBetween } from "../time";
+import { loggedEntries } from "../db/schema";
+import { foodOn } from "../log";
+import { addDays, daysBetween, wall } from "../time";
 import { logTools } from "./logTools";
 import { defaultTexts, type Texts } from "./texts";
 
@@ -30,6 +36,9 @@ const round = (v: number, dp = 0) => Math.round(v * 10 ** dp) / 10 ** dp;
 export function num(m: Metric<number>, dp = 0) {
   return { value: m.value === null ? null : round(m.value, dp), reason: m.value === null ? m.reason ?? "no_data" : null, provisional: m.provisional, ...(m.nightsLeft !== undefined && { nightsLeft: m.nightsLeft }) };
 }
+
+/** A metric whose value is an object: the parts the model needs, or null with the reason. */
+const plain = <T, U>(m: Metric<T>, pick: (v: T) => U) => ({ value: m.value === null ? null : pick(m.value), reason: m.value === null ? m.reason ?? "no_data" : null, provisional: m.provisional, ...(m.nightsLeft !== undefined && { nightsLeft: m.nightsLeft }) });
 
 const Day = (description: string) => z.iso.date().optional().describe(description);
 
@@ -81,9 +90,27 @@ export async function trendDigest(ctx: QueryCtx, metric: TrendMetricKey, start?:
   return { metric: m.label, key: metric, unit: m.unit ?? (m.format === "duration" ? "min" : null), start: from, end: to, requestedStart: start ?? null, requestedEnd: end ?? null, calendarDays: count, ...stats(current), previous: { start: priorStart, end: priorEnd, ...stats(previous) }, points: current };
 }
 
+/** One workout of the user's with its usual values; null for an unknown id. */
+export async function activityDigest(ctx: QueryCtx, id: string) {
+  const a = await getActivity(id, ctx);
+  if (!a || a.day > todayOf(ctx)) return null;
+  const te = a.trainingEffect;
+  return {
+    id: a.id, day: a.day, name: a.name, minutes: Math.round((a.end - a.start) / 60_000),
+    strain: num(a.strain, 1), usualStrain: a.strainAverage === null ? null : round(a.strainAverage, 1),
+    steps: a.steps && { value: a.steps.value, baseline: a.steps.average === null ? null : round(a.steps.average) },
+    stats: a.stats.map((v) => ({ label: v.label, unit: v.unit ?? null, ...num(v.metric, 1), baseline: v.average })),
+    zones: a.zones, zoneNote: a.zoneNote, hrRecovery: a.hrr,
+    trainingEffect: te && { score: te.te, label: te.label, benefit: te.benefit, recoveryHours: te.recoveryHours },
+    insight: a.insight,
+  };
+}
+
 export async function dayDigest(ctx: QueryCtx, day: string) {
-  const [rec, sleep, strain, stress, rows] = await Promise.all([getRecovery(day, ctx), getSleep(day, ctx), getStrain(day, ctx), getStress(day, ctx), loadDays(ctx, day, day)]);
+  const [rec, sleep, strain, stress, rows, food, logs] = await Promise.all([getRecovery(day, ctx), getSleep(day, ctx), getStrain(day, ctx), getStress(day, ctx), loadDays(ctx, day, day), foodOn(ctx.db, ctx.userId, day), dayLogs(ctx, day)]);
   const bank = energyBankVM(ctx, rows.get(day), day, rec.isToday, null);
+  // Today is still being eaten, so it is provisional.
+  const eaten = (v: number | undefined) => num(maybe(v, "no_data", rec.isToday), 1);
   return {
     day,
     isToday: rec.isToday,
@@ -115,7 +142,84 @@ export async function dayDigest(ctx: QueryCtx, day: string) {
     },
     energyBank: { value: bank.value ? { current: round(bank.value.current), charged: round(bank.value.charged), drained: round(bank.value.drained), asOf: bank.value.until } : null, reason: bank.reason, provisional: bank.provisional },
     stress: stress.gauge.value ? { ...num({ ...stress.gauge, value: stress.gauge.value.value }), level: stress.gauge.value.level } : num({ ...stress.gauge, value: null }),
+    nutrition: {
+      kcal: { ...eaten(food?.kcal), unit: "kcal" },
+      protein: { ...eaten(food?.protein), unit: "g" },
+      carbs: { ...eaten(food?.carbs), unit: "g" },
+      fat: { ...eaten(food?.fat), unit: "g" },
+    },
+    logs,
   };
+}
+
+const LOG_WINDOW = 14;
+
+type FoodLine = { at: string; name: string | null; meal: LogData["nutrition-log"]["meal"]; kcal: number; protein: number | null; carbs: number | null; fat: number | null };
+type MoodLine = { at: string; moods: LogData["moods"]["moods"]; valence: LogData["moods"]["valence"] };
+type SymptomLine = { at: string; symptoms: string[] };
+type TestLine = { at: string; result: LogData["ovulation-test"]["result"] };
+type LogDay = { day: string; food: FoodLine[]; moods: MoodLine[]; symptoms: SymptomLine[]; ovulationTests?: TestLine[] };
+type Period = LogData["menstrual-period"];
+
+/** The longest period Pulse logs: how far back one covering a day can be stored (on its first day). */
+const PERIOD_DAYS = 14;
+
+/**
+ * What the user logged on the local days [start, end], oldest first: meals, moods, symptoms, and on a female profile the
+ * periods touching the range and ovulation tests. A day with nothing is left out. The one reader behind get_day and
+ * get_log. Anything about the cycle stays off a male profile, the same rule as the log sheets.
+ */
+async function readLogs(ctx: QueryCtx, start: string, end: string) {
+  const female = ctx.profile.sex === "female";
+  const types: LogType[] = ["nutrition-log", "moods", "symptoms", ...(female ? CYCLE : [])];
+  const rows = await ctx.db
+    .select({ day: loggedEntries.day, type: loggedEntries.type, ts: loggedEntries.ts, data: loggedEntries.data })
+    .from(loggedEntries)
+    .where(and(eq(loggedEntries.userId, ctx.userId), gte(loggedEntries.day, female ? addDays(start, -PERIOD_DAYS) : start), lte(loggedEntries.day, end), inArray(loggedEntries.type, types)))
+    .orderBy(loggedEntries.ts, loggedEntries.day);
+  const byDay = new Map<string, LogDay>();
+  const periods: Period[] = [];
+  const bucket = (day: string) => {
+    let row = byDay.get(day);
+    if (!row) byDay.set(day, (row = { day, food: [], moods: [], symptoms: [], ...(female && { ovulationTests: [] }) }));
+    return row;
+  };
+  for (const r of rows) {
+    const at = wall(r.ts, ctx.timeZone).time.slice(0, 5);
+    if (r.type === "menstrual-period") {
+      const p = r.data as Period;
+      if (p.start <= end && start <= p.end) periods.push({ start: p.start, end: p.end, flow: p.flow });
+    } else if (r.day < start) continue;
+    else if (r.type === "nutrition-log") {
+      const f = r.data as LogData["nutrition-log"];
+      bucket(r.day).food.push({ at, name: f.name || null, meal: f.meal, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat });
+    } else if (r.type === "moods") {
+      const m = r.data as LogData["moods"];
+      bucket(r.day).moods.push({ at, moods: m.moods, valence: m.valence });
+    } else if (r.type === "symptoms") {
+      const symptoms = (r.data as LogData["symptoms"]).symptoms.filter((s) => female || !CYCLE_SYMPTOMS.has(s));
+      if (symptoms.length) bucket(r.day).symptoms.push({ at, symptoms });
+    } else bucket(r.day).ovulationTests?.push({ at, result: (r.data as LogData["ovulation-test"]).result });
+  }
+  return { days: [...byDay.values()], ...(female && { periods }) };
+}
+
+/** get_day's `logs`: how the user felt that day, and on a female profile the period covering it and ovulation tests. */
+export async function dayLogs(ctx: QueryCtx, day: string) {
+  const { days, periods } = await readLogs(ctx, day, day);
+  const on = days[0];
+  return {
+    moods: on?.moods.map(({ valence, moods }) => ({ valence, moods })) ?? [],
+    symptoms: on?.symptoms.flatMap((s) => s.symptoms) ?? [],
+    ...(periods && { period: periods[0] ?? null, ovulationTests: on?.ovulationTests?.map((o) => o.result) ?? [] }),
+  };
+}
+
+/** get_log: each entry over the last `days` local days, with its time. */
+export async function logDigest(ctx: QueryCtx, days: number) {
+  const end = todayOf(ctx);
+  const start = addDays(end, -(Math.min(LOG_WINDOW, Math.max(1, days)) - 1));
+  return { start, end, ...(await readLogs(ctx, start, end)) };
 }
 
 /**
@@ -148,16 +252,17 @@ export function coachTools(ctx: QueryCtx, t: Texts = defaultTexts) {
           id: i.id, day: g.day, name: i.name, minutes: Math.round((i.end - i.start) / 60_000),
           strain: num(i.strain, 1), distanceKm: i.distanceKm === null ? null : round(i.distanceKm, 1),
         })));
-        return { start: addDays(a.today, -(days - 1)), end: a.today, total: all.length, truncated: all.length > 30, workouts: all.slice(0, 30) };
+        // Stretches of raised heart rate with no workout recorded: estimates, never scored.
+        const detected = a.groups.flatMap((g) => g.detected.map((d) => ({ day: g.day, likely: d.label, minutes: Math.round((d.end - d.start) / 60_000), avgHr: d.avgHr })));
+        return { start: addDays(a.today, -(days - 1)), end: a.today, total: all.length, truncated: all.length > 30, workouts: all.slice(0, 30), detected: detected.slice(0, 30), recoveryCost: costDigest(a.cost) };
       },
     }),
     get_activity: tool({
       description: t("tool.get_activity"),
       inputSchema: z.object({ id: z.string().min(1).max(100).describe(t("tool.get_activity.id")) }),
       execute: async ({ id }) => {
-        const a = await getActivity(id, ctx);
-        if (!a || a.day > todayOf(ctx)) return { workout: null, reason: "no_data" as const };
-        return { workout: { id: a.id, day: a.day, name: a.name, minutes: Math.round((a.end - a.start) / 60_000), strain: num(a.strain, 1), stats: a.stats.map((v) => ({ label: v.label, unit: v.unit ?? null, ...num(v.metric, 1), baseline: v.average })), zones: a.zones, zoneNote: a.zoneNote, hrRecovery: a.hrr, insight: a.insight }, reason: null };
+        const workout = await activityDigest(ctx, id);
+        return workout ? { workout, reason: null } : { workout: null, reason: "no_data" as const };
       },
     }),
     get_journal_impacts: tool({
@@ -173,13 +278,18 @@ export function coachTools(ctx: QueryCtx, t: Texts = defaultTexts) {
         };
       },
     }),
+    get_log: tool({
+      description: t("tool.get_log"),
+      inputSchema: z.object({ days: z.number().int().min(1).max(LOG_WINDOW).default(7).describe(t("tool.get_log.days")) }),
+      execute: async ({ days }) => logDigest(ctx, days),
+    }),
     get_health: tool({
       description: t("tool.get_health"),
       inputSchema: z.object({ day: Day(t("tool.get_health.day")) }),
       execute: async ({ day }) => {
         const d = await dayOf(ctx, day);
         const dated = { ...ctx, now: Math.min(ctx.now, dayStartOf(ctx, addDays(d, 1)) - 1) };
-        const [mon, hub, fit] = await Promise.all([getMonitor(d, dated), getHealthHub(dated), getFitness(dated)]);
+        const [mon, hub, fit, training, hrv] = await Promise.all([getMonitor(d, dated), getHealthHub(dated), getFitness(dated), getTraining(d, ctx), getHrvStatus(d, ctx)]);
         return {
           day: d, asOf: hub.day,
           trainingLoad: fit.trainingLoad,
@@ -188,6 +298,10 @@ export function coachTools(ctx: QueryCtx, t: Texts = defaultTexts) {
           pulseAge: { value: hub.healthspan.value ? { years: round(hub.healthspan.value.pulseAge, 1), vsActualAge: round(hub.healthspan.value.deltaYears, 1) } : null, reason: hub.healthspan.reason, provisional: hub.healthspan.provisional },
           vo2max: { value: hub.fitness.value ? { vo2max: round(hub.fitness.value.vo2max, 1), category: hub.fitness.value.category } : null, reason: hub.fitness.reason, provisional: hub.fitness.provisional },
           trainingLoadRatio: hub.fitness.value?.acwr ?? null,
+          trainingReadiness: plain(training.readiness, (r) => ({ score: r.score, band: r.band, atWake: r.atWake, summary: r.line, factors: r.factors.map((f) => ({ label: f.label, value: f.value })) })),
+          recoveryTime: plain(training.recoveryTime, (r) => ({ hours: r.hours, atWakeHours: r.atWake })),
+          trainingStatus: plain(training.status, (s) => ({ status: s.status, summary: s.line, vo2PerMonth: s.vo2PerMonth })),
+          hrvStatus: plain(hrv, (h) => ({ status: h.status, direction: h.direction, lastNightMs: h.lastNight, weekAverageMs: h.weekAverage, usualRangeMs: h.band, summary: h.line })),
         };
       },
     }),

@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils"
 
 /**
- * A small line of recent values (oldest first) with the normal range shaded and the latest value dotted, as Bevel puts
+ * A small line of recent values (oldest first) with the normal range shaded and the latest value dotted, as the reference app puts
  * in every tile. Plain SVG stretched to its box; the dot is HTML so it stays round. Gaps (null) break the line.
  */
 export function Sparkline({ values, band, color = "var(--foreground-secondary)", caption, className }: { values: (number | null)[]; band?: { low: number; high: number } | null; color?: string; caption?: string; className?: string }) {

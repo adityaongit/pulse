@@ -206,11 +206,11 @@ export const TREND_VIEW = {
     ] },
   },
   sleep_stress: {
-    group: "sleep", label: "Sleep Stress", short: "time in high stress", format: "duration", direction: "down", colorBy: "stress", chart: "stack", agg: "daily",
-    pick: () => null, flag: "sleepStress",
-    series: [{ key: "low", label: "Low" }, { key: "medium", label: "Medium" }, { key: "high", label: "High" }],
+    group: "sleep", label: "Sleep Stress", short: "sleep stress", unit: "%", format: "int", direction: "down", colorBy: "sleep", chart: "bars", agg: "daily",
+    pick: (r) => (r.sleep?.main ? r.sleep.stressPct : null), domain: [0, 100],
     about: { title: "What is Sleep Stress?", body: [
-      "Sleep stress is how much of the night your heart rate and heart rate variability showed a stress response instead of rest.",
+      "Sleep stress is the share of your sleep where your heart rate stayed well above the night's own calm level for a few minutes running.",
+      "Lower is better: under 10% is optimal and under 20% is sufficient. It is one of the four parts of your Sleep Performance.",
     ] },
   },
   strain: {
@@ -346,7 +346,7 @@ const wholeMonths = (segs: MonthSegment[]) => {
 const PRIOR_WORD: Record<TrendViewRange, string> = { w: "week", m: "month", "6m": "6 months" };
 export const priorLabel = (r: TrendViewRange) => `vs. prior ${PRIOR_WORD[r]}`;
 
-const typeName = (e: ExerciseRow) => e.name ?? e.type.toLowerCase().replace(/(^|_)(\w)/g, (_, s: string, c: string) => `${s ? " " : ""}${c.toUpperCase()}`);
+const typeName = (e: ExerciseRow) => e.name?.trim() || e.type.toLowerCase().replace(/(^|_)(\w)/g, (_, s: string, c: string) => `${s ? " " : ""}${c.toUpperCase()}`);
 
 export async function getTrendView(key: TrendViewKey, end: string, range: TrendViewRange, offset: number, ctx: QueryCtx): Promise<TrendViewVM> {
   const m = def(key);

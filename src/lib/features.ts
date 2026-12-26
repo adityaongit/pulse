@@ -3,10 +3,10 @@
  * until its backend exists; turning a flag on is the only change needed to show it.
  */
 export const FEATURES = {
-  /** Record a workout live (type picker, map, live heart rate). Pulse imports workouts from Fitbit instead. */
-  startActivity: false,
-  /** Add a past workout by hand (type picker, start and end). Pulse can't write a workout to Google Health. */
-  logActivity: false,
+  /** Record an activity with a timer, and live heart rate from a strap where the browser has Web Bluetooth. Kept in Pulse. */
+  startActivity: true,
+  /** Add a past activity by hand (type, start and end). Kept in Pulse, never written to Google Health. */
+  logActivity: true,
   /** Log a strength session exercise by exercise. */
   strengthTrainer: false,
   /** Share a live workout card. */
@@ -15,7 +15,7 @@ export const FEATURES = {
   myPlan: false,
   /** A smart alarm set from Pulse. Fitbit's alarms are not readable through Google Health. */
   sleepAlarm: false,
-  /** Share of the night in high, medium and low stress. Pulse's stress model leaves sleep minutes out. */
+  /** The night's stress line with its high, medium and low share. Pulse scores only the high share, a row on Sleep. */
   sleepStress: false,
   /** Weekly zone, strength and step goals. Pulse has no goals or weekly plan. */
   goals: false,

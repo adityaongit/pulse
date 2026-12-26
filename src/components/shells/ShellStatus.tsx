@@ -24,6 +24,8 @@ export type ShellStatus = {
   avatar?: string | null
   /** This user may use the coach: the round P action opens it instead of the check-in. */
   coach?: boolean
+  /** Settings › App › Show Journal is off: no Journal tab and no check-in button. */
+  journalHidden?: boolean
   /** The signed-in account. The offline check-in queue is kept per account, so it never replays into another one. */
   userId?: number
 }
@@ -52,9 +54,9 @@ const busy = (s: ShellStatus) => s.sync.state === "syncing" || s.connection === 
 export function ShellStatusProvider({ value, live = false, children }: { value: ShellStatus; live?: boolean; children: React.ReactNode }) {
   const router = useRouter()
   const [polled, setPolled] = React.useState<{ from: ShellStatus; status: ShellStatus } | null>(null)
-  // A new server render (navigation, refresh) supersedes what polling saw. Avatar, coach and userId only come from the layout.
+  // A new server render (navigation, refresh) supersedes what polling saw. Avatar, coach, journalHidden and userId only come from the layout.
   const current = React.useMemo(
-    () => (polled?.from === value ? { ...polled.status, avatar: value.avatar, coach: value.coach, userId: value.userId } : value),
+    () => (polled?.from === value ? { ...polled.status, avatar: value.avatar, coach: value.coach, journalHidden: value.journalHidden, userId: value.userId } : value),
     [polled, value],
   )
   // Only the real app polls: a fixture that says "syncing" would poll, refresh and say "syncing" again, forever.

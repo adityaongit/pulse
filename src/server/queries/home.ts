@@ -2,10 +2,13 @@ import { BODY_METRICS, DASHBOARD_DEFAULT, DASHBOARD_LABEL, DASHBOARD_METRICS, ty
 import { EXTRA_METRICS, type ExtraKey, type ExtraMetric } from "@/lib/extraMetrics";
 import { hmm } from "@/lib/format";
 import type { ReasonCode } from "@/lib/reasons";
+import { resolveLayout } from "@/lib/homeLayout";
 import { metricHref, trendHref } from "@/lib/url";
 import { and, desc, eq, gte, like, lte } from "drizzle-orm";
+import { z } from "zod";
 import type { Db } from "../db";
 import { dashboardMetrics, hrDays, journalEntries, reports } from "../db/schema";
+import { getPref } from "../prefs";
 import { addDays, localMinutes } from "../time";
 import { insightOf as recoveryInsight } from "./recovery";
 import { insightOf as sleepInsight } from "./sleep";
@@ -244,6 +247,12 @@ export async function dashboardKeys(db: Db, userId: number): Promise<DashboardKe
   return keys.length ? keys : dashboardDefault(db, userId);
 }
 
+/** Home's sections, in the person's order (Edit Home). Whatever is stored is made whole; unknown keys are dropped. */
+export const homeLayout = async (db: Db, userId: number) => resolveLayout(await getPref(db, userId, "home_layout", z.unknown(), null));
+
+/** Settings › App › Show Journal is off: no Journal tab, Home card or check-in button. */
+export const journalHidden = (db: Db, userId: number) => getPref(db, userId, "journal_hidden", z.boolean(), false);
+
 type StatSpec = Omit<KeyStat, "key" | "label" | "average" | "sd"> & { pick: (r: DayRow) => number | null | undefined };
 
 const spec = (
@@ -308,7 +317,8 @@ function statSpecs(row: DayRow | undefined, isToday: boolean, rows: Map<string, 
     zones45: scored(weekly(rows, zoneSum(3, 5)), dailyReason, "min", "up", trendHref("zones45")),
     zones_all: scored(weekly(rows, zoneSum(0, 5)), dailyReason, "min", "up", "/strain"),
     strength: scored(weekly(rows, strengthDay), dailyReason, "min", "up", trendHref("strength")),
-    vo2max: scored((r) => vo2Of(r)?.value, "no_data", "ml/kg/min", "up", "/health/fitness", "decimal1"),
+    // Fitbit's VO2 max, else Pulse's estimate (provisional), as the Fitness page shows it.
+    vo2max: spec((r) => vo2Of(r)?.value, maybe(row && vo2Of(row)?.value, "no_data", !!(row && vo2Of(row)?.estimate)), "ml/kg/min", "up", "/health/fitness", "decimal1"),
     lean_mass: scored(lean, "no_data", "kg", "neutral", metricHref("weight"), "decimal1"),
   } satisfies Record<ScoredKey, StatSpec>);
   for (const b of BODY_METRICS) {
@@ -361,7 +371,7 @@ export async function latestReport(ctx: QueryCtx, kind: "week" | "month") {
   return null;
 }
 
-/** What the hidden Add / Start Activity flows read (FEATURES.logActivity, startActivity): today's Strain Target and the kinds of the last 30 days' workouts, newest first. */
+/** What the Add and Start Activity sheets read: today's Strain Target and the kinds of the last 30 days' workouts, newest first. */
 export async function activityLogContext(ctx: QueryCtx): Promise<{ strainTarget: [number, number] | null; recent: ActivityKind[] }> {
   const today = todayOf(ctx);
   const [rows, recent] = await Promise.all([loadDays(ctx, today, today), exercisesBetween(ctx, addDays(today, -30), today)]);

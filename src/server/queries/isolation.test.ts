@@ -3,8 +3,10 @@
 // user 2's rows exist (and never mention them), and user 2's must never show user 1's data.
 import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
+import { collectBackup } from "../backup";
 import { type Db, rows, sql } from "../db";
 import {
+  coachChats,
   dailyMetrics,
   dailyScores,
   dailyValues,
@@ -21,19 +23,26 @@ import {
   reports,
   sleepSessions,
   syncState,
+  userPrefs,
 } from "../db/schema";
+import { addBreatheSession, getBreatheLog } from "../breathe";
+import { PREF_KEYS } from "../prefs";
 import { writeSamples } from "../samples";
 import { addUser, ctxFor, dayAt, NOW, seeded, USER } from "../testing";
 import { getActivities } from "./activities";
 import { getActivity } from "./activity";
 import { getActivityCost } from "./activityCost";
 import { getCalendarMonth } from "./calendar";
+import { CHART_METRICS, getChartDay, getChartSeries } from "./chart";
 import type { QueryCtx } from "./common";
+import { getEnergy } from "./energy";
 import { getFitness, getHealthHub, getHealthspan, getMonitor, getStress } from "./health";
+import { getGoalsDay } from "./goals";
 import { dashboardKeys, getHome, activityLogContext } from "./home";
 import { getBehaviours, getJournal, getJournalInsights } from "./journal";
 import { getLog } from "./log";
 import { DETAIL_KEYS, getMetricDetail } from "./metric";
+import { getNutrition, getTargetInputs } from "./nutrition";
 import { getRecovery } from "./recovery";
 import { getReport, getReportArchive } from "./reports";
 import { getMore, getSettings, getShellStatus, getWearStreak, getYourData } from "./settings";
@@ -42,6 +51,8 @@ import { getStrain } from "./strain";
 import { getHrvStatus, getTraining } from "./training";
 import { getTrends } from "./trends";
 import { getTrendView } from "./trendView";
+import { getWeeklyPlan } from "./weeklyPlan";
+import { getLiveSetup } from "./workout";
 
 const TODAY = dayAt(179);
 const PAST = dayAt(170);
@@ -60,14 +71,19 @@ async function screens(ctx: QueryCtx, activityId: string | null, period: string 
     out[`sleep@${d}`] = await getSleep(d, ctx);
     out[`monitor@${d}`] = await getMonitor(d, ctx);
     out[`stress@${d}`] = await getStress(d, ctx);
+    out[`energy@${d}`] = await getEnergy(d, ctx);
     out[`healthspan@${d}`] = await getHealthspan(d, ctx);
     out[`journal@${d}`] = await getJournal(d, ctx);
     out[`training@${d}`] = await getTraining(d, ctx);
     out[`hrvStatus@${d}`] = await getHrvStatus(d, ctx);
+    out[`goals@${d}`] = await getGoalsDay(d, ctx);
+    out[`weeklyPlan@${d}`] = await getWeeklyPlan(d, ctx);
+    for (const v of ["hr", "strain", "stress", "sleep", "energy"] as const) out[`chartDay:${v}@${d}`] = await getChartDay(v, d, ctx);
   }
   for (const key of DETAIL_KEYS) out[`metric:${key}`] = await getMetricDetail(key, TODAY, ctx);
   for (const m of ["recovery", "hrv", "steps", "weight", "glucose"] as const) out[`trends:${m}`] = await getTrends(m, ctx);
   for (const m of ["hrv", "zones13", "strength", "time_in_bed"] as const) out[`trendView:${m}`] = await getTrendView(m, TODAY, "m", 0, ctx);
+  for (const m of CHART_METRICS) out[`chart:${m.key}`] = await getChartSeries(m.key, ctx);
   for (const m of ["recovery", "hrv", "sleep"] as const) out[`insights:${m}`] = await getJournalInsights(m, ctx);
   Object.assign(out, {
     activityLog: await activityLogContext(ctx),
@@ -82,7 +98,11 @@ async function screens(ctx: QueryCtx, activityId: string | null, period: string 
     intruderReport: await getReport("1999-W01", ctx),
     archive: await getReportArchive(ctx),
     behaviours: await getBehaviours(ctx),
+    liveSetup: await getLiveSetup(ctx),
+    breathe: await getBreatheLog(ctx.db, ctx.userId),
     log: await getLog(TODAY, ctx),
+    nutrition: await getNutrition(ctx),
+    targetInputs: await getTargetInputs(ctx),
     more: await getMore(ctx),
     yourData: await getYourData(ctx),
     settings: await getSettings(ctx),
@@ -91,6 +111,8 @@ async function screens(ctx: QueryCtx, activityId: string | null, period: string 
     shellGoogle: await getShellStatus(g),
     streak: await getWearStreak(ctx),
     dashboard: await dashboardKeys(ctx.db, ctx.userId),
+    // Every user_prefs key is in the backup, the coach's memories among them.
+    backup: await collectBackup(ctx),
   });
   return out;
 }
@@ -168,10 +190,20 @@ beforeAll(async () => {
     { ...user, id: "INTRUDER-food", type: "nutrition-log", ts: NOW - 3600, day: TODAY, data: { meal: "lunch", kcal: 777, proteinG: 77 }, createdAt: NOW },
   ]);
   await db.insert(dashboardMetrics).values(["glucose", "distance"].map((key, position) => ({ ...user, key, position })));
+  const fact = { id: "INTRUDER-fact", text: "INTRUDER fact", category: "other", status: "active", supersededBy: null, sourceChat: null, sourceDay: TODAY, createdAt: NOW, updatedAt: NOW, expiresDay: null };
+  const PREFS: Partial<Record<(typeof PREF_KEYS)[number], unknown>> = {
+    goals: { targets: { steps: 7777 } },
+    weekly_plan: { targets: { steps: 7777 } },
+    nutrition_targets: { kcal: 7777 },
+    coach_memories: { on: true, epoch: 0, facts: [fact] },
+  };
+  await db.insert(userPrefs).values(PREF_KEYS.map((key) => ({ ...user, key, data: PREFS[key] ?? "INTRUDER", updatedAt: NOW })));
+  await db.insert(coachChats).values({ ...user, id: "INTRUDER-chat", title: "INTRUDER", messages: [], createdAt: NOW, updatedAt: NOW });
   await db.insert(syncState).values([
     { ...user, type: "heart-rate", lastSuccessAt: NOW, backfillDaysDone: 7, backfillDaysTotal: 777, lastError: "[google] heart-rate: INTRUDER (HTTP 500)" },
     { ...user, type: "seed", lastSuccessAt: NOW - 777, lastError: "[seed] INTRUDER" },
   ]);
+  await addBreatheSession(db, u2, { at: NOW * 1000, protocol: "box", ms: 77_777, completed: true, hrStart: 77, hrEnd: 77 });
   await db.insert(oauthTokens).values({ ...user, accessToken: "INTRUDER", refreshToken: "INTRUDER", expiresAt: NOW, scope: "INTRUDER", revokedAt: NOW, updatedAt: NOW });
 });
 
@@ -212,6 +244,9 @@ describe("screen queries are scoped to one user", () => {
       ["alcohol", "INTRUDER Alcohol"],
       ["intruder_tag", "INTRUDER tag"],
     ]);
+    const backup = vms.backup as Awaited<ReturnType<typeof collectBackup>>;
+    expect(backup.exercises).toEqual([]); // the intruder's run is not one made in Pulse
+    expect([backup.notes, backup.logs, backup.coach.chats, backup.coach.memories].map((x) => x.length)).toEqual([1, 2, 1, 1]);
     const yourData = vms.yourData as Awaited<ReturnType<typeof getYourData>>;
     expect(yourData).toMatchObject({ first: "2026-01-01", days: 1, answers: 2 });
     const shell = vms.shellGoogle as Awaited<ReturnType<typeof getShellStatus>>;
@@ -219,6 +254,8 @@ describe("screen queries are scoped to one user", () => {
     const settings = vms.settingsGoogle as Awaited<ReturnType<typeof getSettings>>;
     expect(settings.source.status).toBe("revoked");
     expect(vms.dashboard).toEqual(["glucose", "distance"]);
+    expect(vms.breathe).toMatchObject([{ ms: 77_777 }]);
+    expect(vms.liveSetup).toMatchObject({ base: null, target: null, body: { weightKg: 177.7 } });
     const monitor = vms[`monitor@${TODAY}`] as Awaited<ReturnType<typeof getMonitor>>;
     expect(monitor.heartRhythm.ecg.map((e) => e.id)).toEqual(["INTRUDER-ecg"]);
     expect(monitor.measurements.find((m) => m.key === "weight")!.metric.value).toBe(177.7);

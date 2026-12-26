@@ -37,7 +37,12 @@ phone, from Health Connect.
 
 - **Sleep, Recovery and Strain** every morning, with a Strain Target for the day
 - **Pulse Age**, **Stress Monitor** and **Energy Bank** through the day
-- **Health Monitor**, **Journal**, **Trends**, **Reports**, **My Dashboard** and an optional **AI coach** with your own key
+- **Goals** and a **Weekly plan**, **Nutrition** against your targets, and workouts you add, record or let Pulse detect
+- **Health Monitor**, **Journal**, **Trends** with a chart explorer, **Reports**, search, and a Home you arrange yourself
+- An optional **AI coach** with your own key, and read-only **MCP** access for ChatGPT and other agents
+- **Backup and restore** of everything Google does not hold
+
+The scores come from the same engine as Pulse Mobile.
 
 Every score is explained on the [metrics pages](https://pulse.portlabs.in/metrics/) and in [docs/algorithms](docs/algorithms).
 More screens: [docs/screenshots.md](docs/screenshots.md).
@@ -54,7 +59,7 @@ docker compose -f compose.dev.yaml up -d && pnpm dev    # http://localhost:3000
 
 ## Documentation
 
-[Setup](docs/setup.md) · [Other setups](docs/other-setups.md) · [Admin](docs/admin.md) · [PWA](docs/pwa.md) ·
+[Setup](docs/setup.md) · [Other setups](docs/other-setups.md) · [Admin](docs/admin.md) · [MCP](docs/mcp.md) · [PWA](docs/pwa.md) ·
 [App shell](docs/mobile.md) · [Technical details](docs/technical-details.md) · [Contributing](CONTRIBUTING.md) ·
 [AGENTS.md](AGENTS.md)
 
@@ -63,5 +68,5 @@ docker compose -f compose.dev.yaml up -d && pnpm dev    # http://localhost:3000
 [PolyForm Noncommercial 1.0.0](LICENSE) · [Security](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 
 <sub><b>Credits.</b> Design inspiration: the interface is inspired by the WHOOP app's look and flow. Pulse is a free, non-commercial community project by an independent developer. It is not affiliated with, endorsed by or competing with WHOOP, Inc., uses no WHOOP device, data, code or assets, and every score is computed from your own Google Health data. WHOOP is a trademark of WHOOP, Inc. If you represent WHOOP or any other company and have a concern, please email work.adityajindal@gmail.com and it will be changed or taken down.<br>
-[noop](https://github.com/ryanbr/noop): the recovery, strain, sleep and readiness scoring is ported from its analytics engine.<br>
+[noop](https://github.com/ryanbr/noop): baselines, the illness signal, heart-rate zones and heart-rate recovery are ported from its analytics engine.<br>
 [Hælan](https://github.com/bardesss/haelan): its notes on how the Google Health API behaves saved a lot of trial and error.</sub>

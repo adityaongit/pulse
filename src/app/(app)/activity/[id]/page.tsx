@@ -16,13 +16,13 @@ import { StatusChip, ValueUnit } from "@/components/metrics/primitives"
 import { DetailShell } from "@/components/shells/DetailShell"
 import { SectionShell } from "@/components/shells/SectionShell"
 import { Card } from "@/components/ui/card"
-import { coachReady } from "@/server/coach/store"
+import { activityCoach } from "@/server/coach/activity"
 import { getActivity } from "@/server/queries/activity"
 import { todayOf, userCtx } from "@/server/queries/common"
 import type { ActivityVM } from "@/server/queries/types"
+import { ActivityCoach } from "../../_lib/ActivityCoach"
 import { CAPTION, hrSeries, statProps } from "../../_lib/view"
 import { ActivityMenu } from "./ActivityMenu"
-import { CoachGlance } from "./CoachGlance"
 import { WorkoutBanner } from "./WorkoutBanner"
 
 export const metadata = { title: "Activity", description: "Activity strain, heart rate, zones and recovery after the workout." }
@@ -31,7 +31,7 @@ export const metadata = { title: "Activity", description: "Activity strain, hear
 export default async function ActivityPage({ params }: PageProps<"/activity/[id]">) {
   const { id } = await params
   const ctx = await userCtx()
-  const [vm, coach] = await Promise.all([getActivity(decodeURIComponent(id), ctx), coachReady(ctx.db, ctx.userId)])
+  const [vm, coach] = await Promise.all([getActivity(decodeURIComponent(id), ctx), activityCoach(ctx)])
   if (!vm) notFound()
   const { timeZone, profile } = ctx
   const today = todayOf(ctx)
@@ -50,7 +50,7 @@ export default async function ActivityPage({ params }: PageProps<"/activity/[id]
       align="start"
       titleIcon={<Icon />}
       backHref={strainHref}
-      action={<ActivityMenu strainHref={strainHref} settingsHref={HR_SETTINGS} />}
+      action={<ActivityMenu strainHref={strainHref} settingsHref={HR_SETTINGS} own={vm.own ? { id: vm.id, name: vm.name } : null} />}
       hero={
         <div className="w-full space-y-6">
           {FEATURES.strengthTrainer && vm.kind === "strength" && <WorkoutBanner />}
@@ -61,7 +61,7 @@ export default async function ActivityPage({ params }: PageProps<"/activity/[id]
       primary={
         noHr ? (
           <Card className="items-center gap-0 px-4 py-2">
-            <ReasonPlaceholder reason={vm.hr.reason} size="md" copy={noHrCopy(vm.hr.reason)} />
+            <ReasonPlaceholder reason={vm.hr.reason} size="md" copy={noHrCopy(vm)} />
           </Card>
         ) : (
           <div className="space-y-6">
@@ -83,6 +83,12 @@ export default async function ActivityPage({ params }: PageProps<"/activity/[id]
       secondary={[
         tiles.length > 0 && (
           <SectionShell key="stats" variant="section" title="Key statistics" aside="vs. 30-day average" level={2} className={cn("flex flex-col", noHr && "xl:col-span-2")}>
+            {vm.bests && (
+              <p className="px-1 pb-2 text-[13px] leading-5 font-semibold text-strain-text">
+                Your {[vm.bests.longest && "longest", vm.bests.fastest && "fastest"].filter(Boolean).join(" and ")}
+                {!vm.bests.longest && " pace"} of the last {vm.bests.of} sessions
+              </p>
+            )}
             {/* Phone: one scrolling row, the next tile peeking at the edge (activity-weightlifting-key-stats), bleeding to the edges. From md the
                 tiles wrap into a grid instead, so a half-width column never hides a tile behind a scrollbar-less scroll. */}
             <ul className="-mx-4 flex flex-1 snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] md:overflow-visible md:px-0 md:pb-0">
@@ -107,7 +113,7 @@ export default async function ActivityPage({ params }: PageProps<"/activity/[id]
         vm.cost?.item.reason === null && <ActivityCostCard key="cost" cost={vm.cost} />,
       ].filter(Boolean)}
       // With the coach set up, its pill takes the insight's place (activity-weightlifting-detail-top, spec §11 R44); without it, the templated insight.
-      footer={coach ? <CoachGlance id={vm.id} question={`Tell me about my ${vm.name.toLowerCase()} on ${dayLabel(vm.day, today).toLowerCase()}.`} /> : vm.insight && <InsightCard body={vm.insight} />}
+      footer={coach ? <ActivityCoach key={vm.id} activity={{ kind: "workout", id: vm.id }} auto={coach.auto} /> : vm.insight && <InsightCard body={vm.insight} />}
     />
   )
 }
@@ -178,8 +184,10 @@ function CardioMuscular({ split }: { split: NonNullable<ActivityVM["split"]> }) 
 }
 
 /** The one band-off notice: what is missing and why. */
-function noHrCopy(reason: string | null | undefined) {
+function noHrCopy({ own, hr: { reason } }: ActivityVM) {
   const what = "heart rate, zones or strain for this activity"
+  // Added or recorded here, so the band may simply not have synced that far yet.
+  if (own) return `No band heart rate for this time yet, so there's no ${what}. It fills in after the next sync if you wore the band.`
   return reason === "band_not_worn" ? `Band not worn, so there's no ${what}.` : `Too little heart-rate data to show ${what}.`
 }
 

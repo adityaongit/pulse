@@ -10,6 +10,7 @@ import type { DashboardKey } from "@/lib/dashboard";
 import type { FormatKey, TimeFormat } from "@/lib/format";
 
 import type { TrainingEffectVM } from "./training";
+import type { TravelKind, TravelTotals } from "./travelTotals";
 import type { ChipTone, GoodDirection, RecoveryBand as Band, StressLevel } from "@/lib/bands";
 import type { Metric, MetricTag, ReasonCode } from "@/lib/reasons";
 
@@ -200,6 +201,8 @@ export type ActivitiesVM = {
   /** True when workouts exist before the window, so "Show older" has something to load. */
   older: boolean;
   cost: ActivityCostVM;
+  /** Runs, walks and rides: this week's and month's running totals beside the ones before. */
+  totals: Partial<Record<TravelKind, TravelTotals>>;
 };
 
 /** A stretch of raised heart rate with no workout recorded (stage 1, autoWorkout.ts): shown for reference, never scored. */
@@ -243,6 +246,8 @@ export type ActivityVM = {
   day: string;
   name: string;
   kind: ActivityKind;
+  /** Made in Pulse, so it can be renamed and deleted here; a synced one cannot. */
+  own: boolean;
   start: number;
   end: number;
   strain: Metric<number>;
@@ -253,6 +258,8 @@ export type ActivityVM = {
   /** Cardio and muscular shares of the strain (0-1). Always null until a source estimates muscular load. */
   split: { cardio: number; muscular: number } | null;
   stats: KeyStat[];
+  /** The longest distance or fastest pace of the last `of` earlier ones of its kind; null with neither. */
+  bests: { longest: boolean; fastest: boolean; of: number } | null;
   insight: string | null;
   hr: Metric<HrChart>;
   zones: Metric<ZoneRow[]>;
@@ -310,7 +317,7 @@ export type SleepVM = {
    * each spell awake fell across the night (`at` and `width` as 0-1 of bed to wake).
    */
   efficiency: Metric<{ pct: number; average: number | null; sd?: number; asleepMin: number; awakeMin: number; wakeEvents: number | null; wakes: { at: number; width: number }[] }>;
-  /** Sleep Stress (`FEATURES.sleepStress`): no source yet, so always `no_data` (spec §11 R33). */
+  /** Sleep Stress by level (`FEATURES.sleepStress`): Pulse knows only the high share, a `summary` row, so always `no_data` (spec §11 R33). */
   sleepStress: Metric<SleepStressNight>;
   planner: Metric<SleepPlanVM & { weekdayWake: boolean }>;
 };
@@ -348,8 +355,12 @@ export type HealthHubVM = {
   monitor: Metric<{ vitals: { key: VitalKey; short: string; status: Vital["status"] }[]; inRange: number; total: number }>;
   stress: Metric<{ highMin: number; typicalHighMin: number | null; /** Today’s weekday, short ("Mon"). */ weekday: string; spark: TimePoint[] }>;
   fitness: Metric<{ vo2max: number; category: string; percentile: number; acwr: number | null; acwrTone: ChipTone | null }>;
-  /** The newest band reading (epoch ms), today or not. */
-  heartRate: { t: number; bpm: number } | null;
+  /** The newest band reading (epoch ms), today or not, and the 30 minutes ending there (a null minute is a gap). */
+  heartRate: { t: number; bpm: number; recent: (number | null)[] } | null;
+  /** Energy Bank's level now, 0-100; null until there is one. */
+  energy: number | null;
+  /** Food logged today; null with none. */
+  nutrition: { kcal: number; protein: number | null } | null;
 };
 
 /** Minute-mean heart rate (`t` epoch ms, a null minute is a gap) and the newest sample; the live route's answer too. */
@@ -404,6 +415,8 @@ export type HealthspanVM = {
   contributors: HealthspanContributor[];
   /** What reaching each habit's target would do to Pulse Age, the most reachable first. */
   plan: PulseAgePlanItem[];
+  /** Until the first Pulse Age: days with data so far, the contributors (by key) with a reading in the 28-day window, and the profile's height. */
+  firstAge: { days: number; measured: string[]; heightCm: number | null } | null;
 };
 
 export type MonitorVM = {
@@ -520,6 +533,22 @@ export type ReportVM = {
   trainingBalance: Metric<{ status: "balanced" | "overreaching" | "undertrained"; word: string; acwr: number; line: string }>;
   topImpacts: DriverItem[];
   bestWorst: { label: "Best day" | "Worst day"; day: string; recovery: number; strain: number | null }[] | null;
+  performance: PerformanceVM;
+};
+
+/** One of the period's biggest changes: "Sleep consistency", "−12%". */
+export type ReportChange = { key: string; label: string; text: string; better: boolean };
+
+/** The Performance Assessment: the period against the one before it and the person's weekly targets. */
+export type PerformanceVM = {
+  /** 1-2 plain-language focus points, most salient first. */
+  focus: string[];
+  /** Up to 2 improved, then up to 2 declined, the largest first. */
+  changes: ReportChange[];
+  /** Hours slept, nights at need and consistency. */
+  sleep: KeyStat[];
+  /** Moderate and vigorous minutes and strength sessions a week, daily steps, and runs and workouts when switched on. */
+  activity: KeyStat[];
 };
 
 // ── More and Settings ────────────────────────────────────────────────────────

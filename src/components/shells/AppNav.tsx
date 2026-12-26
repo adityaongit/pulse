@@ -2,8 +2,8 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { usePathname, useSearchParams } from "next/navigation"
-import { createLucideIcon, HeartPulse, Menu, NotebookPen, Settings, type LucideIcon } from "lucide-react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { createLucideIcon, HeartPulse, Menu, NotebookPen, Search, Settings, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Mark } from "@/components/brand/Mark"
 import { Wordmark } from "@/components/brand/Wordmark"
@@ -21,7 +21,8 @@ const HomeChart = createLucideIcon("home-chart", [
   ["path", { d: "m7 16 3-3 2.5 2.5L17 11", key: "chart" }],
 ])
 
-const TABS: { tab: Tab; label: string; icon: LucideIcon }[] = [
+type NavTab = { tab: Tab; label: string; icon: LucideIcon }
+const TABS: NavTab[] = [
   { tab: "home", label: "Home", icon: HomeChart },
   { tab: "health", label: "Health", icon: HeartPulse },
   { tab: "journal", label: "Journal", icon: NotebookPen },
@@ -57,14 +58,14 @@ function Lens({ index, axis, className }: { index: number; axis: "x" | "y"; clas
   )
 }
 
-/** Phone tab bar: a 62 px glass squircle with four destinations (spec §4.2, G1). */
-function TabBar({ current }: { current: number }) {
+/** Phone tab bar: a 62 px glass squircle with four destinations, three with the Journal hidden (spec §4.2, G1). */
+function TabBar({ tabs, current }: { tabs: NavTab[]; current: number }) {
   const go = useTabNavigate()
   return (
-    <nav aria-label="Primary" onClick={() => haptic(6)} className={cn(GLASS, "relative h-[62px] min-w-0 flex-1 rounded-[22px] p-1")}>
-      <Lens index={current} axis="x" className="inset-y-1 left-1 w-[calc((100%-8px)/4)] rounded-[18px]" />
-      <ul className="relative grid h-full grid-cols-4">
-        {TABS.map(({ tab, label, icon: Icon }, i) => (
+    <nav aria-label="Primary" onClick={() => haptic(6)} style={{ "--tabs": tabs.length } as React.CSSProperties} className={cn(GLASS, "relative h-[62px] min-w-0 flex-1 rounded-[22px] p-1")}>
+      <Lens index={current} axis="x" className="inset-y-1 left-1 w-[calc((100%-8px)/var(--tabs))] rounded-[18px]" />
+      <ul className="relative grid h-full auto-cols-fr grid-flow-col">
+        {tabs.map(({ tab, label, icon: Icon }, i) => (
           <li key={tab} className="min-w-0">
             <Link
               href={TAB_ROOT[tab]}
@@ -84,7 +85,7 @@ function TabBar({ current }: { current: number }) {
 }
 
 /** Tablet rail, 88 px, floating (inferred, I2): the tab bar turned on its side. */
-function Rail({ current, wide, pathname }: { current: number; wide: boolean; pathname: string }) {
+function Rail({ tabs, current, wide, pathname }: { tabs: NavTab[]; current: number; wide: boolean; pathname: string }) {
   const go = useTabNavigate()
   return (
     <nav aria-label="Primary" className={cn(GLASS, "fixed top-[calc(var(--inset-top)+12px)] bottom-3 left-3 z-30 hidden w-[88px] flex-col items-center rounded-[28px] py-4 md:flex", !wide && "xl:hidden")}>
@@ -99,7 +100,7 @@ function Rail({ current, wide, pathname }: { current: number; wide: boolean; pat
       </Link>
       <ul className="relative flex flex-col gap-1">
         <Lens index={current} axis="y" className="inset-x-0 top-0 h-16 rounded-[20px]" />
-        {TABS.map(({ tab, label, icon: Icon }, i) => (
+        {tabs.map(({ tab, label, icon: Icon }, i) => (
           <li key={tab} className="relative">
             <Link
               href={TAB_ROOT[tab]}
@@ -140,9 +141,9 @@ function Rail({ current, wide, pathname }: { current: number; wide: boolean; pat
 }
 
 /** Laptop sidebar, 232 px, floating (inferred, I2), with Settings under a hairline. */
-function Sidebar({ current, pathname }: { current: number; pathname: string }) {
+function Sidebar({ tabs, current, pathname }: { tabs: NavTab[]; current: number; pathname: string }) {
   // Reports, Trends and the rest live in More (U21), so each destination is listed once.
-  const extra = [{ href: "/settings", match: "/settings", label: "Settings", icon: Settings }]
+  const extra = [{ href: "/search", match: "/search", label: "Search", icon: Search }, { href: "/settings", match: "/settings", label: "Settings", icon: Settings }]
   const extraActive = extra.some((e) => pathname.startsWith(e.match))
   const tab = extraActive ? -1 : current
   const go = useTabNavigate()
@@ -174,7 +175,7 @@ function Sidebar({ current, pathname }: { current: number; pathname: string }) {
       </Link>
       <ul className="relative flex flex-col gap-1">
         <Lens index={tab} axis="y" className="inset-x-0 top-0 h-12 rounded-full" />
-        {TABS.map((t, i) => item(TAB_ROOT[t.tab], t.label, t.icon, i === tab))}
+        {tabs.map((t, i) => item(TAB_ROOT[t.tab], t.label, t.icon, i === tab))}
       </ul>
       <div aria-hidden className="mx-3 my-2 h-px bg-foreground/8" />
       <ul className="flex flex-col gap-1">{extra.map((e) => item(e.href, e.label, e.icon, pathname.startsWith(e.match), pathname.startsWith(e.match)))}</ul>
@@ -212,7 +213,7 @@ function Monogram() {
  */
 function CheckInAction({ variant }: { variant: "float" | "rail" | "sidebar" }) {
   const { today } = useShellCalendar()
-  const { coach } = useShellStatus()
+  const { coach, journalHidden } = useShellStatus()
   const params = useSearchParams()
   const { d } = parseDay(params.get("d") ?? undefined, today)
   const label = `Check in for ${dayLabel(d, today)}`
@@ -230,6 +231,7 @@ function CheckInAction({ variant }: { variant: "float" | "rail" | "sidebar" }) {
       </Link>
     )
   }
+  if (journalHidden) return null
   if (variant === "sidebar")
     return (
       <SheetTrigger sheet="checkin" aria-label={label} className={cn(ACTION_FACE, "flex h-12 items-center gap-3 rounded-full pr-4 pl-2.5 text-[15px] leading-5 font-semibold")}>
@@ -259,19 +261,33 @@ function CheckInAction({ variant }: { variant: "float" | "rail" | "sidebar" }) {
  */
 export function AppNav() {
   const pathname = usePathname()
-  const index = TABS.findIndex((t) => t.tab === tabForPath(pathname))
+  const router = useRouter()
+  // Cmd+K (Ctrl+K off a Mac, where it edits text) opens Search from anywhere, on the day on screen.
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "k" || !(/Mac/.test(navigator.platform) ? e.metaKey : e.ctrlKey) || e.altKey || e.shiftKey || e.defaultPrevented) return
+      e.preventDefault()
+      const d = new URLSearchParams(location.search).get("d")
+      if (location.pathname !== "/search") router.push(d ? `/search?d=${encodeURIComponent(d)}` : "/search")
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [router])
+  const { journalHidden } = useShellStatus()
+  const tabs = journalHidden ? TABS.filter((t) => t.tab !== "journal") : TABS
+  const index = tabs.findIndex((t) => t.tab === tabForPath(pathname))
   const root = ROOTS.has(pathname)
   // The coach and Settings keep the rail on laptop too: their own panel sits beside it, and two full sidebars read as one too many.
   const railOnly = pathname === "/coach" || pathname === "/settings"
   return (
     <>
       {/* No tab is current on the coach (tabForPath files it under Home); the Coach button is where you are. */}
-      <Rail current={pathname.startsWith("/coach") || pathname.startsWith("/settings") ? -1 : index} wide={railOnly} pathname={pathname} />
-      {!railOnly && <Sidebar current={index} pathname={pathname} />}
+      <Rail tabs={tabs} current={pathname.startsWith("/coach") || pathname.startsWith("/settings") ? -1 : index} wide={railOnly} pathname={pathname} />
+      {!railOnly && <Sidebar tabs={tabs} current={index} pathname={pathname} />}
       <div className="pointer-events-none fixed inset-x-3 bottom-[max(calc(env(safe-area-inset-bottom)-6px),12px)] z-30 flex touch-manipulation justify-end gap-2 *:pointer-events-auto md:hidden" data-tabbar>
         {root && (
           <div className="flex min-w-0 flex-1">
-            <TabBar current={index} />
+            <TabBar tabs={tabs} current={index} />
           </div>
         )}
         {/* Not on Settings, nor on the coach, whose composer sits where the button would. */}

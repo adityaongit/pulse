@@ -58,6 +58,16 @@ export async function coachSetup(db: Db, userId: number): Promise<CoachSetup> {
   return { provider: r?.provider ?? null, model: r?.model ?? null, last4: r?.keyLast4 ?? null, consent: r?.consentAt != null, instructions: r?.customInstructions ?? null, briefMinute: r?.briefMinute ?? null };
 }
 
+/** The user's decrypted API key for their current provider, or null if not configured or unreadable. */
+export async function savedApiKey(db: Db, userId: number): Promise<{ provider: string; apiKey: string } | null> {
+  const [r] = await db.select({ provider: coachSettings.provider, keyCiphertext: coachSettings.keyCiphertext }).from(coachSettings).where(eq(coachSettings.userId, userId));
+  if (!r?.provider || !r.keyCiphertext) return null;
+  const secret = getConfig().authSecret;
+  if (!secret) return null;
+  const key = decryptKey(r.keyCiphertext, secret);
+  return key ? { provider: r.provider, apiKey: key } : null;
+}
+
 export async function setConsent(db: Db, userId: number, on: boolean): Promise<void> {
   const consentAt = on ? now() : null;
   await db
@@ -73,14 +83,16 @@ export async function setPreferences(db: Db, userId: number, p: { instructions?:
 }
 
 /** Stores the provider and model, and the key encrypted (null for the owner's local model, which needs none). */
-export async function saveProvider(db: Db, userId: number, provider: string, model: string, apiKey: string | null): Promise<void> {
+export async function saveProvider(db: Db, userId: number, provider: string, model: string, apiKey?: string | null): Promise<void> {
   const secret = getConfig().authSecret;
-  if (apiKey !== null && !secret) throw new Error("no_secret");
+  if (apiKey !== undefined && apiKey !== null && !secret) throw new Error("no_secret");
   const values = {
     provider,
     model,
-    keyCiphertext: apiKey === null ? null : encryptKey(apiKey, secret!),
-    keyLast4: apiKey === null ? null : apiKey.slice(-4),
+    ...(apiKey !== undefined && {
+      keyCiphertext: apiKey === null ? null : encryptKey(apiKey, secret!),
+      keyLast4: apiKey === null ? null : apiKey.slice(-4),
+    }),
     updatedAt: now(),
   };
   await db.insert(coachSettings).values({ userId, ...values }).onConflictDoUpdate({ target: coachSettings.userId, set: values });
@@ -207,17 +219,19 @@ export async function deleteAllChats(db: Db, userId: number): Promise<void> {
 
 // ── Requests per minute ──────────────────────────────────────────────────────
 
+/** Counts a request per user; false when they already made `max` in the last minute. */
 // ponytail: in-memory, one Pulse process (the Docker setup); move to Postgres if Pulse ever runs several instances.
-const hits = new Map<number, number[]>();
-export const PER_MINUTE = 10;
-
-/** Counts a request; false when the user already made PER_MINUTE in the last minute. */
-export function allowRequest(userId: number, at = Date.now()): boolean {
-  const recent = (hits.get(userId) ?? []).filter((t) => at - t < 60_000);
-  if (recent.length >= PER_MINUTE) {
-    hits.set(userId, recent);
-    return false;
-  }
-  hits.set(userId, [...recent, at]);
-  return true;
+function perMinute(max: number) {
+  const hits = new Map<number, number[]>();
+  return (userId: number, at = Date.now()): boolean => {
+    const recent = (hits.get(userId) ?? []).filter((t) => at - t < 60_000);
+    const ok = recent.length < max;
+    hits.set(userId, ok ? [...recent, at] : recent);
+    return ok;
+  };
 }
+export const PER_MINUTE = 10;
+/** The chat's and the activity take's guard. */
+export const allowRequest = perMinute(PER_MINUTE);
+/** Memory's own guard, so finding facts never uses up the chat's requests. */
+export const allowMemory = perMinute(6);

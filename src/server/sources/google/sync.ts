@@ -11,12 +11,13 @@
 // Each type runs on its own: a failure records the GoogleError's safe message (status and code,
 // never a body or token) in its sync_state row and the next type carries on. A chunk's rows and its
 // cursor commit in one transaction, so an interrupted backfill resumes where it stopped.
-import { and, eq, getTableColumns, getTableName, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, getTableName, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { getConfig } from "../../config";
 import { type Db, getDb, row } from "../../db";
 import { dailyMetrics, dailyValues, exercises, healthRecords, hrDays, intradayDirty, oauthTokens, sleepSegments, sleepSessions, stepsDays, syncState } from "../../db/schema";
 import { LOG_DAYS } from "@/lib/log";
+import { PULSE_SOURCE } from "../../exercises";
 import { importEntries, pruneEntries } from "../../log";
 import { getProfile } from "../../profile";
 import { mergeSamples } from "../../samples";
@@ -348,13 +349,16 @@ function writer(tz: string, userId: number) {
     return changed;
   }
 
-  /** Deletes the user's rows of `table` with `col` in the window whose id Google did not return. Returns their days. */
+  /**
+   * Deletes the user's rows of `table` with `col` in the window whose id Google did not return, and returns their days.
+   * Workouts made in Pulse were never in Google, so they stay.
+   */
   async function prune(db: Db, table: typeof sleepSessions | typeof exercises, col: PgColumn, win: TimeWindow, returned: { id: string }[]) {
     const keep = new Set(returned.map((r) => r.id));
     const held = await db
       .select({ id: table.id, day: table.day })
       .from(table)
-      .where(and(eq(table.userId, userId), gte(col, win.start), lt(col, win.end)));
+      .where(and(eq(table.userId, userId), ne(table.source, PULSE_SOURCE), gte(col, win.start), lt(col, win.end)));
     const gone = held.filter((r) => !keep.has(r.id));
     if (!gone.length) return [];
     const ids = gone.map((r) => r.id);

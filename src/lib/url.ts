@@ -81,6 +81,9 @@ export function dayHref(href: string, d: string, today: string) {
 /** A metric's own detail screen (Steps, Distance, Weight, …): `/metric/steps`. */
 export const metricHref = (key: string) => `/metric/${key}`;
 
+/** The chart explorer `/chart` on a metric and range (`day`: that day's own view). `dayHref` adds the day. */
+export const chartHref = (metric: string, r?: string) => `/chart?metric=${metric}${r ? `&r=${r}` : ""}`;
+
 /** A Trend View `/trend/[key]` (spec §11 R29), keeping the day and, when set, the range and period offset. */
 export function trendHref(key: string, o: { d?: string; today?: string; r?: string; p?: number } = {}) {
   const q = new URLSearchParams();
@@ -103,9 +106,9 @@ export const TAB_ROOT: Record<Tab, string> = { home: "/", health: "/health", jou
 /** The tab a route belongs to. Detail routes map to their parent tab. */
 export function tabForPath(pathname: string): Tab {
   const first = pathname.split("/")[1] ?? "";
-  if (first === "health") return "health";
+  if (["health", "nutrition", "breathe"].includes(first)) return "health";
   if (first === "journal") return "journal";
-  if (["more", "settings", "reports", "trends"].includes(first)) return "more";
+  if (["more", "settings", "reports", "trends", "chart"].includes(first)) return "more";
   return "home";
 }
 

@@ -8,6 +8,7 @@ import { CAPTION } from "@/components/metrics/primitives"
 import { DetailShell } from "@/components/shells/DetailShell"
 import { SectionShell } from "@/components/shells/SectionShell"
 import { Button } from "@/components/ui/button"
+import { BackupCard } from "./BackupCard"
 
 export const metadata = { title: "Your data" }
 
@@ -26,7 +27,7 @@ function DownloadLink({ href, label }: { href: string; label: string }) {
   )
 }
 
-/** Your data `/more/data` (U21): your daily scores and journal answers as CSV or JSON. */
+/** Your data `/more/data` (U21): backup and restore, then your daily scores and journal answers as CSV or JSON. */
 export default async function YourDataPage() {
   await connection()
   const ctx = await userCtx()
@@ -38,6 +39,14 @@ export default async function YourDataPage() {
       title="Your data"
       primary={
         <div className="mx-auto flex w-full max-w-[640px] flex-col gap-3 md:gap-4">
+          <SectionShell variant="card" level={2} title="Backup">
+            <p className={BODY}>
+              One file with everything Pulse keeps that Google does not: your profile, journal, logs, workouts made in Pulse, dashboard, coach chats, goals and settings. Keep
+              it somewhere private, and restore it here or on another Pulse server.
+            </p>
+            <BackupCard />
+          </SectionShell>
+
           <SectionShell variant="card" level={2} title="Daily scores" aside={<span className={`${CAPTION} tabular-nums`}>{grouped.format(vm.days)}&nbsp;days</span>}>
             <p className={BODY}>
               One row per day{since}: Recovery, Strain, sleep performance, hours and consistency, heart rate variability, resting heart rate, respiratory rate,
