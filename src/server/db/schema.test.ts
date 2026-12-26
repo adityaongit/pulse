@@ -33,6 +33,22 @@ describe("schema", () => {
       await db.insert(schema.account).values({ accountId: String(legacyUser.id), providerId: "credential", userId: legacyUser.id, password: "existing-hash", updatedAt: new Date() });
       await db.execute(sql`insert into session (token, user_id, expires_at, updated_at) values ('legacy-session', ${legacyUser.id}, ${new Date(Date.now() + 60_000)}, now())`);
 
+      // Older OIDC migrations may already have created these structures even though the rebased journal
+      // considers the current OIDC migration pending.
+      await db.execute(sql`create table oidc_logout_replay (
+        issuer text not null,
+        jti text not null,
+        expires_at timestamp not null,
+        constraint oidc_logout_replay_issuer_jti_pk primary key (issuer, jti)
+      )`);
+      await db.execute(sql`alter table session add column oidc_issuer text`);
+      await db.execute(sql`alter table session add column oidc_subject text`);
+      await db.execute(sql`alter table session add column oidc_sid text`);
+      await db.execute(sql`alter table session add column oidc_provider_id text`);
+      await db.execute(sql`create index oidc_logout_replay_expiry_idx on oidc_logout_replay (expires_at)`);
+      await db.execute(sql`create index session_oidc_subject_idx on session (oidc_issuer, oidc_provider_id, oidc_subject)`);
+      await db.execute(sql`create index session_oidc_sid_idx on session (oidc_issuer, oidc_provider_id, oidc_sid)`);
+
       await migrate(db as never, { migrationsFolder: MIGRATIONS });
       expect(await db.select({ id: schema.account.id }).from(schema.account).where(sql`${schema.account.userId} = ${legacyUser.id}`)).toHaveLength(1);
       expect(await db.select({ issuer: schema.session.oidcIssuer, subject: schema.session.oidcSubject, sid: schema.session.oidcSid })
