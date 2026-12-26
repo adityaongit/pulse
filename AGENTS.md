@@ -23,8 +23,9 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before every commit. Run `pnpm e2
 ## Layout
 
 - `src/core/`: pure TypeScript with no I/O.
-  - `scoring/` is the port of noop's analytics (baselines, recovery, strain, sleep, readiness, training load, illness, HR recovery).
-  - `algorithms/` holds Pulse's own models: healthspan, strain target, sleep planner, energy bank, stress, SRI, fitness level, health monitor, journal impact and reports.
+  - `engine/` is the Pulse engine, the scores on screen: Recovery, sleep, Strain and its target, Stress, Energy Bank and Pulse Age. It is a copy of Pulse Mobile's `src/core/engine`; see `docs/algorithms/pulse-engine.md`.
+  - `algorithms/` holds the models beside it: HRV status, training readiness, status and effect, activity cost, detected activities, sleep planner, fitness level, health monitor and reports.
+  - `scoring/` is the port of noop's analytics that the engine's extras still read (illness, forecast, zones, HR recovery).
 - `src/server/`: server-only code: the database, sources (`seed/` demo data, `google/` OAuth + Health API), the sync worker, the two-stage `pipeline/` (stage 1, stage 2 and one scorer per score in `scores.ts`), and `queries/` (one view model per screen, with reason codes).
 - `src/components/`:
   - `ui/` holds the shadcn primitives.
@@ -39,7 +40,8 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before every commit. Run `pnpm e2
 
 ## Rules
 
-- **Scales.** Core keeps Effort on 0–100. `toStrainScale` (×21/100) is applied only for display and in Strain Target. Recovery's `sleepPerf` is on [0, 1].
+- **Scales.** Strain is a percent that can pass 100 (bands at 40, 61 and 80), Stress is 0–100 (medium from 30, high from 60), and the Energy Bank is 1–100. Recovery's `sleepPerf` is on [0, 1]. The bands live in `src/lib/bands.ts`.
+- **One engine, two apps.** Pulse and Pulse Mobile share `src/core` and `SCORING_VERSION`. Change an algorithm in Pulse Mobile first, copy it here and refresh `src/server/pipeline/__parity__/`; never tune a score in one app only.
 - **Causality.** A day's scores depend only on that day and earlier days. Baselines fold from earlier nights only. Never let a later night change history.
 - **Honest states.** Every nullable metric is `{ value, reason, provisional }`, using the reason codes in `src/lib/reasons.ts`. Never show a fabricated number.
 - **UI.** Build only from shells and kit components, using Tailwind utilities and the tokens in `globals.css`. No new CSS files, and no breakpoint logic inside feature components. Every metric renders its five states through `MetricState`. Spec decisions and deviations live in `docs/design/spec.md` §11.

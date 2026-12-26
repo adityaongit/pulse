@@ -5,7 +5,8 @@ import { z } from "zod";
 import { CYCLE_SYMPTOMS, FLOWS, isCycleKind, MEALS, MOODS, OVULATION_RESULTS, RECONNECT, SYMPTOMS, VALENCES } from "@/lib/log";
 import type { ActionResult } from "./actions/journal";
 import { getConfig } from "./config";
-import { getDb } from "./db";
+import { type Db, getDb } from "./db";
+import { intradayDirty } from "./db/schema";
 import { isReadable, logAccess, rewindSync, saveEntries, type LogResult, type LogWriter, type NewEntry } from "./log";
 import { getProfile } from "./profile";
 import { createGoogleClient } from "./sources/google/client";
@@ -58,6 +59,12 @@ export const LOG_MESSAGE: Record<Exclude<LogResult, { ok: true }>["reason"], str
 export function logWriter(userId: number, timeZone: string): LogWriter | null {
   const { google } = getConfig();
   return google ? createGoogleClient({ db: getDb(), userId, google, timeZone }) : null;
+}
+
+/** Marks days dirty and wakes the worker without a Google pull, as a check-in does: stage 2 reads moods as a behaviour. */
+export async function rescoreDays(db: Db, userId: number, days: string[]) {
+  await db.insert(intradayDirty).values([...new Set(days)].map((day) => ({ userId, day }))).onConflictDoNothing();
+  requestSync({ userId, force: true, pull: false });
 }
 
 /** Logs water, food, weight (and body fat), mood, symptoms, or (female profiles) a period or ovulation test for `userId`. */
@@ -123,6 +130,8 @@ export async function logFor(userId: number, input: LogInput): Promise<ActionRes
   const res = await saveEntries(db, userId, entries, { tz, writer: dataSource === "google" ? logWriter(userId, tz) : null, now });
   revalidatePath("/journal");
   if (!res.ok) return { ok: false, error: LOG_MESSAGE[res.reason] };
+  // Mood is a behaviour in journal impact, so its day is scored again, as a check-in's is (actions/journal.ts).
+  if (v.kind === "mood") await rescoreDays(db, userId, entries.map((e) => localDay(e.ts, tz)));
   // Water, food and weight come back through the sync, which owns their totals: fetch them now, from the entry's day.
   const readable = entries.filter((e) => isReadable(e.type));
   if (dataSource === "google" && readable.length) {

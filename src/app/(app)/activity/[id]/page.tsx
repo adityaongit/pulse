@@ -7,9 +7,11 @@ import { dayHref } from "@/lib/url"
 import { IntradayHrChart } from "@/components/charts/IntradayHrChart"
 import { ZoneBars } from "@/components/charts/ZoneBars"
 import { ACTIVITY_ICON } from "@/components/metrics/activityIcon"
+import { ActivityCostCard } from "@/components/metrics/ActivityCost"
 import { InsightCard } from "@/components/metrics/InsightCard"
 import { KeyStatRow } from "@/components/metrics/KeyStatRow"
 import { ReasonPlaceholder } from "@/components/metrics/ReasonPlaceholder"
+import { TrainingEffectCard } from "@/components/metrics/TrainingCards"
 import { StatusChip, ValueUnit } from "@/components/metrics/primitives"
 import { DetailShell } from "@/components/shells/DetailShell"
 import { SectionShell } from "@/components/shells/SectionShell"
@@ -101,6 +103,8 @@ export default async function ActivityPage({ params }: PageProps<"/activity/[id]
             </Card>
           </SectionShell>
         ),
+        vm.trainingEffect && <TrainingEffectCard key="effect" te={vm.trainingEffect} />,
+        vm.cost?.item.reason === null && <ActivityCostCard key="cost" cost={vm.cost} />,
       ].filter(Boolean)}
       // With the coach set up, its pill takes the insight's place (activity-weightlifting-detail-top, spec §11 R44); without it, the templated insight.
       footer={coach ? <CoachGlance id={vm.id} question={`Tell me about my ${vm.name.toLowerCase()} on ${dayLabel(vm.day, today).toLowerCase()}.`} /> : vm.insight && <InsightCard body={vm.insight} />}
@@ -109,8 +113,8 @@ export default async function ActivityPage({ params }: PageProps<"/activity/[id]
 }
 
 const STAT_LABEL = "text-xs leading-4 font-bold tracking-[0.1em] text-foreground-secondary uppercase"
-/** The profile, where max heart rate (and so the zones) is set. */
-const HR_SETTINGS = "/settings?s=account"
+/** Where the heart-rate zones are set. */
+const HR_SETTINGS = "/settings?s=goals"
 
 /**
  * The activity hero (activity-weightlifting-detail-top, activity-running-detail-top): strain in blue with a chip of this kind's 30-day average, then the steps
@@ -121,7 +125,7 @@ function Hero({ vm }: { vm: ActivityVM }) {
   return (
     <div className="w-full space-y-2">
       <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
-        <HeroStat label="Activity strain" value={formatValue("decimal1", s)} average={vm.strainAverage} format="decimal1" valueClass={s === null ? "text-muted-foreground" : "text-strain-text"} raw={s} />
+        <HeroStat label="Activity strain" value={formatValue("pct", s)} average={vm.strainAverage} format="pct" valueClass={s === null ? "text-muted-foreground" : "text-strain-text"} raw={s} />
         {vm.steps ? (
           <HeroStat label="Activity steps" value={formatValue("grouped", vm.steps.value)} average={vm.steps.average} format="grouped" raw={vm.steps.value} />
         ) : (
@@ -134,7 +138,7 @@ function Hero({ vm }: { vm: ActivityVM }) {
   )
 }
 
-function HeroStat({ label, value, raw, average, format, valueClass }: { label: string; value: string; raw: number | null; average: number | null; format: "decimal1" | "grouped"; valueClass?: string }) {
+function HeroStat({ label, value, raw, average, format, valueClass }: { label: string; value: string; raw: number | null; average: number | null; format: "pct" | "grouped"; valueClass?: string }) {
   const dir = raw !== null && average !== null ? deltaTone("neutral", raw, average).dir : null
   return (
     <div>
@@ -187,7 +191,7 @@ function HeartRateRecovery({ hrr }: { hrr: ActivityVM["hrr"] }) {
         <ValueUnit value={formatValue("int", hrr.value.value)} unit="bpm" className="font-numeric text-4xl leading-10 font-bold tracking-[-0.01em]" />
         <StatusChip tone={hrr.value.tone}>{hrr.value.label}</StatusChip>
       </div>
-      <p className={`${CAPTION} max-w-[65ch] text-pretty`}>Drop in the first 60 seconds after you stopped. Above 20 is typical for fit adults.</p>
+      <p className={`${CAPTION} max-w-[65ch] text-pretty`}>The largest drop within 2 minutes, around the end of the workout. 20 or more is good, 12 to 19 typical.</p>
     </div>
   )
 }

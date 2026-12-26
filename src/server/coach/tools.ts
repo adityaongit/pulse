@@ -107,14 +107,14 @@ export async function dayDigest(ctx: QueryCtx, day: string) {
       stages: sleep.stages?.value?.rows.map((r) => ({ stage: r.label, minutes: Math.round(r.minutes), pct: Math.round(r.pct) })) ?? null,
     },
     strain: {
-      ...num(strain.strain, 1),
-      scale: "0-21",
+      ...num(strain.strain),
+      unit: "%",
       soFar: strain.soFar,
-      target: strain.target.value ? [round(strain.target.value.low, 1), round(strain.target.value.high, 1)] : null,
+      target: strain.target.value ? [Math.round(strain.target.value.low), Math.round(strain.target.value.high)] : null,
       coachLine: strain.coach,
     },
     energyBank: { value: bank.value ? { current: round(bank.value.current), charged: round(bank.value.charged), drained: round(bank.value.drained), asOf: bank.value.until } : null, reason: bank.reason, provisional: bank.provisional },
-    stress: stress.gauge.value ? { ...num({ ...stress.gauge, value: stress.gauge.value.value }, 1), level: stress.gauge.value.level } : num({ ...stress.gauge, value: null }),
+    stress: stress.gauge.value ? { ...num({ ...stress.gauge, value: stress.gauge.value.value }), level: stress.gauge.value.level } : num({ ...stress.gauge, value: null }),
   };
 }
 

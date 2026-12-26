@@ -33,14 +33,14 @@ export async function generateMetadata({ params }: PageProps<"/reports/[period]"
 
 const FORMAT: Record<string, { format: FormatKey; unit?: string; scale?: number }> = {
   recovery: { format: "int", unit: "%" },
-  strain: { format: "decimal1" },
+  strain: { format: "pct" },
   sleepPerf: { format: "int", unit: "%" },
   sleepHours: { format: "duration", scale: 60 },
   consistency: { format: "int", unit: "%" },
   hrv: { format: "int", unit: "ms" },
   rhr: { format: "int", unit: "bpm" },
 }
-const DIAL_FORMAT = { sleep: "int", recovery: "int", strain: "decimal1" } as const
+const DIAL_FORMAT = { sleep: "int", recovery: "int", strain: "int" } as const
 const BALANCE_TONE = { balanced: "text-optimal-text", overreaching: "text-warning-text", undertrained: "text-muted-foreground" }
 
 function periodLabel(kind: "week" | "month", start: string, end: string) {
@@ -233,7 +233,7 @@ export default async function ReportPage({ params }: PageProps<"/reports/[period
                         <span aria-hidden className="flex items-center gap-4">
                           <ScoreDial variant="recovery" size="sm" value={b.recovery} />
                           <span className="w-12 text-right">
-                            <span className="block font-numeric text-xl leading-6 font-bold text-strain-text tabular-nums">{formatValue("decimal1", b.strain)}</span>
+                            <span className="block font-numeric text-xl leading-6 font-bold text-strain-text tabular-nums">{formatValue("pct", b.strain)}</span>
                             <span className={CAPTION}>Strain</span>
                           </span>
                         </span>

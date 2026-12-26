@@ -17,7 +17,7 @@ import {
   type TrendViewRange,
 } from "@/lib/trend";
 import { addDays, localMinutes } from "../time";
-import { activityKind, exercisesBetween, finite, firstDay, loadDays, meanSd, todayOf, toStrain, type DayRow, type ExerciseRow, type QueryCtx } from "./common";
+import { activityKind, exercisesBetween, finite, firstDay, loadDays, meanSd, nightNeedMin, todayOf, dayStrainOf, vo2Of, type DayRow, type ExerciseRow, type QueryCtx } from "./common";
 
 // The Trend View `/trend/[key]` (spec §11 R29): one metric over a W / M / 6M window that steps back through time,
 // against the window before it, with a verdict, a breakdown and an explainer.
@@ -88,7 +88,7 @@ export const worn = (r: DayRow) => (r.s1?.hrCount ?? 0) > 0;
 const needMin = (r: DayRow, x: Ctx) => {
   if (!r.sleep) return null;
   const plan = x.rows.get(addDays(r.day, -1))?.sleepPlanner;
-  return plan && plan.reason === null ? plan.needMin : r.sleep.needHours * 60;
+  return plan && plan.reason === null ? plan.needMin : nightNeedMin(r.sleep)!;
 };
 
 export const TREND_VIEW = {
@@ -117,7 +117,7 @@ export const TREND_VIEW = {
   },
   rhr: {
     group: "recovery", label: "Resting Heart Rate", short: "RHR", unit: "bpm", format: "int", direction: "down", colorBy: "single", chart: "line", agg: "daily",
-    pick: (r) => r.metrics?.rhrBpm ?? r.sessionRhr, typical: true,
+    pick: (r) => r.rhr, typical: true,
     about: { title: "What is Resting Heart Rate?", body: [
       "Resting heart rate (RHR) is how many times your heart beats per minute while you are fully at rest, measured during sleep.",
       "A lower RHR generally reflects better fitness and recovery. A rise of a few beats above your typical range can point to fatigue, stress, heat, alcohol or the start of an illness.",
@@ -214,16 +214,16 @@ export const TREND_VIEW = {
     ] },
   },
   strain: {
-    group: "strain", label: "Day Strain", card: "Strain", short: "Day Strain", format: "decimal1", direction: "neutral", colorBy: "strain", chart: "bars", agg: "daily",
-    pick: (r) => (finite(r.s1?.effort) ? toStrain(r.s1.effort) : null), partialToday: true, domain: [0, 21],
-    bands: { title: "Strain breakdown (days)", round: 1, list: [
-      { key: "all_out", label: "All Out", min: 18.1, detail: ">18.0" },
-      { key: "strenuous", label: "Strenuous", min: 14.1, detail: "14.1-18.0" },
-      { key: "moderate", label: "Moderate", min: 10.1, detail: "10.1-14.0" },
-      { key: "light", label: "Light", min: -Infinity, detail: "<10.0" },
+    group: "strain", label: "Day Strain", card: "Strain", short: "Day Strain", format: "pct", direction: "neutral", colorBy: "strain", chart: "bars", agg: "daily",
+    pick: (r) => dayStrainOf(r.s1), partialToday: true, domain: [0, 100],
+    bands: { title: "Strain breakdown (days)", round: 0, list: [
+      { key: "all_out", label: "All Out", min: 80, detail: "80% and up" },
+      { key: "strenuous", label: "Strenuous", min: 61, detail: "61-79%" },
+      { key: "moderate", label: "Moderate", min: 41, detail: "41-60%" },
+      { key: "light", label: "Light", min: -Infinity, detail: "Up to 40%" },
     ] },
     about: { title: "What is Day Strain?", body: [
-      "Day Strain measures the load on your heart and body across the whole day, on a scale from 0 to 21.",
+      "Day Strain measures the load on your heart and body across the whole day, as a percent. 100% is a very big day; an exceptional one goes above it.",
       "It builds from the time you spend in higher heart-rate zones, so the climb gets steeper the harder you go.",
     ] },
   },
@@ -233,7 +233,7 @@ export const TREND_VIEW = {
     footnote: "Zone time is derived from your heart rate through the day.",
     actions: { addActivity: true, goal: "Set a HR zones goal in Weekly Plan" },
     about: { title: "What are Heart Rate Zones 1-3?", body: [
-      "Zones 1 to 3 cover light to moderate effort, 50 to 80% of your heart-rate reserve: brisk walks, easy runs, steady rides.",
+      "Zones 1 to 3 cover light to moderate effort, 50 to 80% of your max heart rate: brisk walks, easy runs, steady rides.",
       "Time here builds your aerobic base and helps recovery without adding much fatigue.",
     ] },
   },
@@ -243,7 +243,7 @@ export const TREND_VIEW = {
     footnote: "Zone time is derived from your heart rate through the day.",
     actions: { addActivity: true, goal: "Update your HR zones 4-5 goal" },
     about: { title: "What are Heart Rate Zones 4-5?", body: [
-      "Zones 4 and 5 are hard effort, above 80% of your heart-rate reserve: intervals, races and the end of a hard climb.",
+      "Zones 4 and 5 are hard effort, above 80% of your max heart rate: intervals, races and the end of a hard climb.",
       "A little time here each week raises your fitness ceiling; too much without rest adds strain faster than you recover.",
     ] },
   },
@@ -274,7 +274,7 @@ export const TREND_VIEW = {
   },
   vo2max: {
     group: "health", label: "VO2 Max", short: "VO2 max", unit: "ml/kg/min", format: "decimal1", direction: "up", colorBy: "single", chart: "line", agg: "daily",
-    pick: (r) => (r.fitness?.reason === null ? r.fitness.vo2max : null), typical: true,
+    pick: (r) => vo2Of(r)?.value, typical: true,
     about: { title: "What is VO2 Max?", body: [
       "VO2 max is the most oxygen your body can use during hard exercise, in millilitres per kilogram of body weight per minute. Fitbit estimates it from your runs, or from your resting heart rate when you don't run.",
       "It is one of the strongest signs of long-term health: higher fitness goes with a longer life. Steady aerobic training raises it over weeks and months.",

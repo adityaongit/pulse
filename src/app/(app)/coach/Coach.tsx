@@ -20,7 +20,7 @@ import { CARD_MATERIAL } from "@/components/ui/card"
 import { ChatList, NewChatButton } from "./ChatList"
 import { Prose } from "./Prose"
 
-import type { CoachSuggestion } from "@/core/algorithms/coachSuggestions"
+import { SUGGESTION_TEXT, type CoachSuggestion } from "@/core/algorithms/coachSuggestions"
 import { Evidence } from "./Evidence"
 import { LogConfirm, type LogPart } from "./LogConfirm"
 import { isLogTool } from "@/lib/log"
@@ -53,7 +53,7 @@ const REASON: Record<string, string> = {
   no_data: "No data",
 }
 
-const MAX: Record<MiniRingVariant, number> = { recovery: 100, sleep: 100, strain: 21 }
+const MAX: Record<MiniRingVariant, number> = { recovery: 100, sleep: 100, strain: 100 }
 
 function Stat({ variant, label, m, unit }: { variant: MiniRingVariant; label: string; m: Num; unit?: string }) {
   const color = m.value === null ? null : DATA_COLORS[dialColor(variant, m.value)]
@@ -426,7 +426,8 @@ export function Coach({ id, initial, groups, next, prefill, auto, suggestions }:
               </span>
               <h2 className="mt-5 text-[22px] leading-7 font-bold tracking-[-0.01em] text-balance md:text-[26px] md:leading-8">What would you like to know?</h2>
               <ul className="mt-8 grid w-full max-w-[600px] gap-2 sm:grid-cols-2">
-                {suggestions.map(({ text, key }) => {
+                {suggestions.map(({ code, key }) => {
+                  const text = SUGGESTION_TEXT[code]
                   const Icon = SUGGESTION_ICONS[key]
                   return (
                   <li key={text} className="min-w-0">

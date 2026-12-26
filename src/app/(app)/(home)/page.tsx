@@ -11,6 +11,7 @@ import { EnergyBankChart } from "@/components/charts/EnergyBankChart"
 import { StrainRecoveryChart } from "@/components/charts/StrainRecoveryChart"
 import { StressChart } from "@/components/charts/StressChart"
 import { ActivityCard } from "@/components/metrics/ActivityCard"
+import { DetectedRow } from "@/components/metrics/ActivityCost"
 import { KeyStatRow } from "@/components/metrics/KeyStatRow"
 import { ReasonPlaceholder } from "@/components/metrics/ReasonPlaceholder"
 import { ScoreDial } from "@/components/metrics/ScoreDial"
@@ -178,7 +179,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                   </Link>
                 }
               >
-                {vm.activities.items.length ? (
+                {vm.activities.items.length || vm.activities.detected.length ? (
                   <div className="space-y-1.5">
                     {vm.activities.items.map((it) =>
                       it.kind === "activity" ? (
@@ -187,6 +188,9 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
                         <SleepCard key={it.id} kind={it.kind} minutes={it.minutes} start={it.start} end={it.end} href={it.kind === "nap" ? napHref(it.id) : at("/sleep")} timeZone={timeZone} />
                       ),
                     )}
+                    {vm.activities.detected.map((x) => (
+                      <DetectedRow key={x.start} item={x} timeZone={timeZone} />
+                    ))}
                   </div>
                 ) : (
                   <EmptyState body={vm.isToday ? "No activities yet today. Workouts appear after Fitbit syncs them." : "No activities on this day."} />
@@ -473,7 +477,7 @@ function StressCard({ vm, href, timeZone, timeFormat }: { vm: HomeVM; href: stri
   return (
     <SectionShell variant="card" title="Stress Monitor" info={false} href={href} level={2}>
       <MonitorLine
-        chip={formatValue("decimal1", s.value.value)}
+        chip={formatValue("int", s.value.value)}
         chipClass={cn("font-numeric text-lg font-bold tabular-nums", tone.chip)}
         top={tone.word}
         topClass={tone.text}
@@ -502,7 +506,7 @@ function StressTile({ vm, href, timeZone, timeFormat }: { vm: HomeVM; href: stri
           </p>
           <p className={cn(LABEL, "flex items-baseline gap-1.5", tone.text)}>
             {tone.word}
-            <span className="font-numeric text-base leading-5 text-foreground tabular-nums">{formatValue("decimal1", s.value)}</span>
+            <span className="font-numeric text-base leading-5 text-foreground tabular-nums">{formatValue("int", s.value)}</span>
           </p>
         </div>
       )}
@@ -537,7 +541,7 @@ function EnergyCard({ vm, timeZone, timeFormat, className }: { vm: HomeVM; timeZ
             <EnergyBankChart data={{ value: energySeries(eb), reason: null, provisional: false }} />
             <div className="mt-auto grid grid-cols-2 gap-3">
               <MiniStat label="Charged" value={formatValue("signedInt", eb.charged)} className="text-optimal-text" />
-              <MiniStat label="Drained" value={formatValue("signedInt", eb.drained)} className="text-warning-text" />
+              <MiniStat label="Drained" value={formatValue("signedInt", -Math.abs(eb.drained))} className="text-warning-text" />
             </div>
             {eb.drains.length > 0 && (
               <ul className="space-y-1">

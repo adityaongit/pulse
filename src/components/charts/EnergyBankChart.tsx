@@ -12,7 +12,7 @@ import { EmptyState } from "@/components/shells/EmptyState"
 import { MetricState } from "@/components/shells/MetricState"
 import { useClock, useOptionalShellCalendar } from "@/components/shells/ShellStatus"
 import { ReasonPlaceholder } from "@/components/metrics/ReasonPlaceholder"
-import { AXIS, BandGradient, bandPaint, ChartFigure, FadeGradient, GlowDot, GRID, LINE_CURSOR, Pill, TOOLTIP_CLASS, TooltipLine, useSeriesAnimation, type Band } from "./ChartFrame"
+import { AXIS, BandGradient, bandPaint, ChartFigure, FadeGradient, GlowDot, GRID, LINE_CURSOR, TOOLTIP_CLASS, TooltipLine, useSeriesAnimation, type Band } from "./ChartFrame"
 import { spanAreas } from "./IntradayHrChart"
 
 export type EnergySeries = {
@@ -81,6 +81,7 @@ function Chart({ e }: { e: EnergySeries }) {
           connectNulls={false}
           {...anim}
         />
+        {/* Dots only: the card lists the drains below, so no label covers the line. */}
         {drains.map((d) => {
           const y = valueAt(d.t)
           return y === null ? null : (
@@ -91,17 +92,6 @@ function Chart({ e }: { e: EnergySeries }) {
               r={3}
               fill="var(--warning)"
               stroke="none"
-              // A pill chip above the point, so the drain reads as a marker, not loose text over the line.
-              label={({ viewBox }: { viewBox?: { x?: number; y?: number; width?: number } }) => (
-                <Pill
-                  x={(viewBox?.x ?? 0) + (viewBox?.width ?? 0) / 2}
-                  y={(viewBox?.y ?? 0) - 12}
-                  anchor="middle"
-                  text={`${formatValue("int", -d.amount)} ${d.label}`}
-                  fill="color-mix(in srgb, var(--warning) 16%, var(--card))"
-                  color="var(--warning)"
-                />
-              )}
             />
           )
         })}

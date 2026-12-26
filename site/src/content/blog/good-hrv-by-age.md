@@ -83,7 +83,7 @@ Not by itself. A low reading relative to your age group is not a diagnosis, and 
 
 ## Where Pulse fits
 
-Pulse, a free app you host yourself, reads your nightly HRV from Google Health and compares it with your own recent nights rather than with an age table. It uses Google's personal range when Google sends one and its own baseline otherwise, and flags a night that falls outside it ([how the HRV page works](/metrics/hrv/), [how Health Monitor builds those ranges](/metrics/health-monitor/)). Pulse is built and tested with the Fitbit Air only. If your HRV reads zero or not at all, [that has its own checklist](/blog/fitbit-air-hrv-zero/).
+Pulse, a free app you host yourself, reads your nightly HRV from Google Health and compares it with your own recent nights rather than with an age table. Your range is the average of your last 30 nights plus or minus one standard deviation, and it flags a night that falls below it ([how the HRV page works](/metrics/hrv/), [how Health Monitor builds those ranges](/metrics/health-monitor/)). Pulse is built and tested with the Fitbit Air only. If your HRV reads zero or not at all, [that has its own checklist](/blog/fitbit-air-hrv-zero/).
 
 ## Sources
 

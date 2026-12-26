@@ -11,6 +11,7 @@ import {
   loadDays,
   maybe,
   ms,
+  nightNeedMin,
   none,
   ok,
   planVM,
@@ -35,7 +36,7 @@ const status = (v: number | null | undefined, optimal: number, sufficient: numbe
 
 const hoursPct = (r: DayRow) => {
   const m = r.sleep?.main;
-  return m && r.sleep ? (m.asleepMin / (r.sleep.needHours * 60)) * 100 : null;
+  return m && r.sleep ? (m.asleepMin / nightNeedMin(r.sleep)!) * 100 : null;
 };
 const efficiencyPct = (r: DayRow) => (r.sleep?.main ? r.sleep.main.efficiency * 100 : null);
 
@@ -243,7 +244,7 @@ export function insightOf(rows: Map<string, DayRow>, day: string, tz: string): s
     return `Your sleep was ${word}. Consistency is the easiest win: you went to bed ${Math.abs(Math.round(shift))} minutes ${shift > 0 ? "later" : "earlier"} than usual.`;
   }
   if (finite(consistency) && consistency < 70) return `Your sleep was ${word}. Keeping a steadier bedtime and wake time would lift your consistency.`;
-  const need = row?.sleep ? row.sleep.needHours * 60 : null;
+  const need = nightNeedMin(row?.sleep);
   if (need && main.asleepMin < need * 0.85) return `Your sleep was ${word}. You slept ${Math.round(need - main.asleepMin)} minutes less than you needed; an earlier night helps.`;
   return `Your sleep was ${word}. You kept to your usual schedule and slept close to your need.`;
 }

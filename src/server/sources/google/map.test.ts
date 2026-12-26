@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { mapDaily, mapExercises, mapExtra, mapHeartRate, mapHeight, mapLogEntries, mapRecords, mapRollup, mapSleep, mapStepsMinutes } from "./map";
+import { mapDaily, mapExercises, mapExtra, mapHeartRate, mapHeight, mapHrv, mapLogEntries, mapRecords, mapRollup, mapSleep, mapStepsMinutes } from "./map";
 import { toDataPoint } from "./write";
 
 const TZ = "Asia/Kolkata"; // UTC+5:30: a night's UTC date and its local wake day differ
@@ -77,6 +77,15 @@ describe("intraday mappers", () => {
     expect(hr.get(ts("2026-10-01T00:00:02Z"))).toBe(51);
     expect(hr.has(ts("2026-10-01T12:45:01Z"))).toBe(false); // HEALTH_CONNECT
     expect(hr.size).toBe(5);
+  });
+
+  it("HRV samples: band only, numbers in ms, unreadable points skipped", () => {
+    const at = (time: string, ms: unknown, platform = "FITBIT") => ({
+      dataSource: { platform },
+      heartRateVariability: { sampleTime: { physicalTime: time }, rootMeanSquareOfSuccessiveDifferencesMilliseconds: ms },
+    });
+    const hrv = mapHrv([at("2026-10-01T00:00:00Z", 41.5), at("2026-10-01T00:05:00Z", 0), at("2026-10-01T00:10:00Z", undefined), at("2026-10-01T00:15:00Z", 60, "HEALTH_CONNECT")]);
+    expect([...hrv]).toEqual([[ts("2026-10-01T00:00:00Z"), 41.5]]);
   });
 
   it("steps per minute: maximum across sources, a long interval spread over its minutes", () => {

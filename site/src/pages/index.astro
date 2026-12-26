@@ -35,16 +35,16 @@ const href = (appSlug: string) => {
 const dials: { part: Part; name: string; line: string; href: string }[] = [
   { part: "dial-sleep", name: "Sleep", line: "How well last night’s sleep met your need.", href: href("sleep") },
   { part: "dial-recovery", name: "Recovery", line: "How ready your body is to take on strain today.", href: href("recovery") },
-  { part: "dial-strain", name: "Strain", line: "The day’s cardiovascular load, from 0 to 21.", href: href("strain") },
+  { part: "dial-strain", name: "Strain", line: "The load of your day, as a percentage.", href: href("strain") },
 ]
 
 // The feature bento: each tile shows one real card of the app (a band of a captured phone screen, in capture pixels).
 type Tile = { name: string; line: string; shot: Shot; crop: [number, number]; tone: string; area: string }
 const tiles: Tile[] = [
   { area: "age", name: "Pulse Age", line: "How old your body is behaving, and whether that is speeding up or slowing down.", shot: "phone-healthspan", crop: [126, 560], tone: "255 167 34" },
-  { area: "rec", name: "Recovery, explained", line: "HRV, resting heart rate, breathing and sleep, each against your last 30 days.", shot: "phone-recovery", crop: [358, 436], tone: "22 236 6" },
+  { area: "rec", name: "Recovery, explained", line: "HRV, resting heart rate, breathing and sleep, read against your last 60 days.", shot: "phone-recovery", crop: [358, 436], tone: "22 236 6" },
   { area: "str", name: "Strain Target", line: "A range for today, set by how recovered you are.", shot: "phone-strain", crop: [360, 434], tone: "0 147 231" },
-  { area: "sts", name: "Stress Monitor", line: "Your stress through the day, on a 0 to 3 scale.", shot: "phone-stress", crop: [84, 440], tone: "103 174 230" },
+  { area: "sts", name: "Stress Monitor", line: "Your stress through the day, on a 0 to 100 scale.", shot: "phone-stress", crop: [84, 440], tone: "103 174 230" },
   { area: "jrn", name: "Journal", line: "Log water, food, weight and mood, synced both ways with Google Health, answer the questions you pick from fifty behaviours, and see what moves tomorrow’s Recovery.", shot: "phone-journal", crop: [44, 560], tone: "0 241 159" },
   { area: "hrt", name: "Health Monitor", line: "Last night’s vitals against your normal range, with ECG readings and irregular rhythm notifications below.", shot: "phone-health-monitor", crop: [40, 440], tone: "255 90 106" },
   { area: "trd", name: "Trends", line: "Any metric by week, month, six months or year.", shot: "phone-trends", crop: [192, 420], tone: "0 147 231" },

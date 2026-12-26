@@ -64,9 +64,9 @@ const series = (f: (i: number) => number | null, provisionalFrom = 182): TrendPo
   days.map((date, i) => ({ date, value: f(i), provisional: i < 14 || i >= provisionalFrom }))
 
 export const recoveryTrend = series((i) => (i % 23 === 5 ? null : Math.round(30 + noise(i) * 60 + Math.sin(i / 9) * 8)))
-export const strainTrend = series((i) => Math.round((6 + noise(i + 3) * 12) * 10) / 10)
+export const strainTrend = series((i) => Math.round(28 + noise(i + 3) * 57))
 export const sleepDebtTrend = series((i) => (i % 31 === 7 ? null : Math.round(noise(i + 9) * 3 * 10) / 10))
-export const stressTrend = series((i) => Math.round(noise(i + 17) * 2.6 * 10) / 10)
+export const stressTrend = series((i) => Math.round(noise(i + 17) * 87))
 export const emptyTrend = series(() => null)
 
 // --- Day strip ---
@@ -126,9 +126,9 @@ export const contributors = [
 ] satisfies RecoveryContributor[]
 
 export const healthspan = [
-  { key: "vo2", label: "VO2 max", metric: ok(58), unit: "ml/kg/min", format: "int", domain: [15, 70], recent: 55, years: -5.3, higherIsBetter: true },
-  { key: "rhr", label: "Resting heart rate", metric: ok(47.3), unit: "bpm", format: "decimal1", domain: [35, 100], recent: 49, years: -0.7, higherIsBetter: false },
-  { key: "lean", label: "Lean body mass", metric: why<number>("no_data"), unit: "%", format: "int", domain: [50, 90], recent: null, years: null, higherIsBetter: true },
+  { key: "vo2", label: "VO2 max", metric: ok(58), unit: "ml/kg/min", format: "int", domain: [15, 70], years: -5.3, higherIsBetter: true },
+  { key: "rhr", label: "Resting heart rate", metric: ok(47.3), unit: "bpm", format: "decimal1", domain: [35, 100], years: -0.7, higherIsBetter: false },
+  { key: "lean", label: "Lean body mass", metric: why<number>("no_data"), unit: "%", format: "int", domain: [50, 90], years: null, higherIsBetter: true },
 ] satisfies HealthspanContributor[]
 
 // --- Drivers ---
@@ -193,9 +193,9 @@ export const recoveryBreakdown: StackedSegment[] = [
   { key: "red", label: "Red (0-33%)", count: 1, color: "recovery-red" },
 ]
 export const stressMinutes: StackedSegment[] = [
-  { key: "low", label: "Low (0.0-0.9)", count: 412, color: "stress-low" },
-  { key: "medium", label: "Medium (1.0-1.9)", count: 233, color: "stress-medium" },
-  { key: "high", label: "High (2.0-3.0)", count: 38, color: "stress-high" },
+  { key: "low", label: "Low (0-29)", count: 412, color: "stress-low" },
+  { key: "medium", label: "Medium (30-59)", count: 233, color: "stress-medium" },
+  { key: "high", label: "High (60-100)", count: 38, color: "stress-high" },
 ]
 
 export const night: HypnogramNight = (() => {
@@ -233,8 +233,8 @@ export const stress: StressSeries = {
     const t = DAY0 + 3 * HOUR + i * 5 * MIN
     const h = (t - DAY0) / HOUR
     if (h > 7.4 && h < 8.3) return { t, value: null } // a run: movement minutes are not scored
-    const v = h < 7 ? 0.4 + noise(i) * 0.4 : h > 13.5 && h < 14.5 ? 2.2 + noise(i) * 0.5 : 1.2 + noise(i) * 0.6
-    return { t, value: Math.round(v * 100) / 100 }
+    const v = h < 7 ? 13 + noise(i) * 13 : h > 13.5 && h < 14.5 ? 72 + noise(i) * 16 : 40 + noise(i) * 20
+    return { t, value: Math.round(v) }
   }),
   spans: [
     { kind: "sleep", start: DAY0 + 3 * HOUR, end: DAY0 + 7 * HOUR, label: "Sleep" },
@@ -248,7 +248,7 @@ export const stress: StressSeries = {
 export const timeline = {
   sleep: { kind: "sleep" as const, minutes: 389, start: DAY0 + 51 * MIN, end: DAY0 + 7 * HOUR + 38 * MIN, href: "/sleep" },
   nap: { kind: "nap" as const, minutes: 26, start: DAY0 + 13 * HOUR + 5 * MIN, end: DAY0 + 13 * HOUR + 31 * MIN, href: "/sleep" },
-  run: { name: "Running", kind: "run" as const, strain: ok(10.3), start: DAY0 + 11 * HOUR + 16 * MIN, end: DAY0 + 12 * HOUR + 14 * MIN, distanceKm: 10.47, paceS: 332, href: "/activity/run-1" },
+  run: { name: "Running", kind: "run" as const, strain: ok(49), start: DAY0 + 11 * HOUR + 16 * MIN, end: DAY0 + 12 * HOUR + 14 * MIN, distanceKm: 10.47, paceS: 332, href: "/activity/run-1" },
   strength: { name: "Strength training", kind: "strength" as const, strain: why<number>("insufficient_hr_data"), start: DAY0 + 18 * HOUR, end: DAY0 + 18 * HOUR + 45 * MIN, href: "/activity/str-1" },
 }
 
@@ -288,6 +288,6 @@ export const strainRecoveryWeek: StrainRecoveryPoint[] = days.slice(-7).map((day
 /** Calibrating: Strain only, zig-zagging off the floor, so labels must clear peaks and valleys of their own line. */
 export const strainOnlyWeek: StrainRecoveryPoint[] = days.slice(-7).map((day, i) => ({
   day,
-  strain: [null, null, 0, 9.1, 0, 10, 8.9][i],
+  strain: [null, null, 0, 43, 0, 48, 42][i],
   recovery: null,
 }))

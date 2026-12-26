@@ -72,7 +72,7 @@ Training Readiness uses HRV status as one of its inputs, so a stubborn Unbalance
 
 ## A Fitbit or Pulse version
 
-Fitbit Air users get HRV in the Google Health app too, but not a Balanced or Unbalanced label. Pulse, a free app you host yourself, reads the nightly HRV from your Google Health data and shows it against your own baseline ([how HRV is used](/metrics/hrv/)). Its Health Monitor flags a vital as elevated or low when it leaves a range of your usual night-to-night swings, which is the same basic idea with different thresholds. It has been tested on the Fitbit Air only, and it is not a replacement for Garmin's status.
+Fitbit Air users get HRV in the Google Health app too, but not a Balanced or Unbalanced label. Pulse, a free app you host yourself, reads the nightly HRV from your Google Health data and shows it against your own baseline ([how HRV is used](/metrics/hrv/)). It also has its own [HRV Status](/metrics/hrv-status/), which compares your 7-day average with the 60 nights before and reads Balanced, Unbalanced or Low. That is the same basic idea with Pulse's own thresholds. It has been tested on the Fitbit Air only, and it is not a replacement for Garmin's status.
 
 ## Sources
 

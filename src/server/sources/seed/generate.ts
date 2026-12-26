@@ -281,6 +281,25 @@ function nap(ctx: Ctx, i: number) {
   return { start, end: start + minutes * 60, asleepMin: minutes - awakeMin, awakeMin };
 }
 
+/** RMSSD relative to the night's mean by stage: higher in deep sleep, lower awake (demo values). */
+const HRV_STAGE: Record<Stage, number> = { deep: 1.15, light: 1.0, rem: 0.92, awake: 0.8 };
+
+/**
+ * The night's HRV samples, one every 5 minutes from bed to wake as Fitbit writes them, around the night's mean by stage.
+ * Its own random stream, so the rest of the seed reads the same as before it existed.
+ */
+function hrvSamples(i: number, n: NonNullable<ReturnType<typeof night>>) {
+  const mean = n.metrics.hrvMs;
+  if (mean == null) return [];
+  const r = rng(i, "hrv");
+  const out: { ts: number; v: number }[] = [];
+  for (let t = n.bed; t < n.wake; t += 300) {
+    const stage = n.segments.find((g) => t >= g.start && t < g.end)?.stage ?? "light";
+    out.push({ ts: t, v: round(clamp(mean * HRV_STAGE[stage] * Math.exp(0.12 * r.g()), 5, 250), 1) });
+  }
+  return out;
+}
+
 /** Share of heart-rate reserve k minutes into a workout. */
 function workoutIntensity(w: Workout, k: number) {
   let a = w.intensity + 0.04 * (k / w.minutes); // cardiac drift
@@ -491,6 +510,7 @@ export function generateDay(ctx: Ctx, i: number) {
       availableAt: lastNight.wake + SLEEP_SYNC_DELAY_S,
       // Weekly, like Fitbit's resting-HR-based estimate.
       values: { ...lastNight.metrics, vo2maxDaily: i % 7 === 6 ? round(vo2 - 0.8 + 0.3 * r.g(), 1) : null, ...googleDerived(ctx, i, lastNight.rhr) },
+      hrv: hrvSamples(i, lastNight),
     },
     runVo2: run && { at: run.endTs, value: round(vo2 + 0.4 * r.g(), 1) },
     weighIn: i % 30 === 2 && {
@@ -627,8 +647,11 @@ async function writeDays(db: Db, userId: number, gs: Day[], now: number, synced:
   }
   if (hr.length) await writeSamples(db, "hr", userId, hr);
   if (steps.length) await writeSamples(db, "steps", userId, steps);
+  // The whole night lands at once, so a pull writes the nights that became available since the last one.
+  const hrv = gs.flatMap((g) => (g.nightly && g.nightly.availableAt <= now && g.nightly.availableAt > after ? g.nightly.hrv : []));
+  if (hrv.length) await writeSamples(db, "hrv", userId, hrv);
   if (dirty.length) await db.insert(intradayDirty).values(dirty).onConflictDoNothing();
-  let n = hr.length + steps.length;
+  let n = hr.length + steps.length + hrv.length;
 
   const sleeps = gs.flatMap((g) => g.sleeps.filter((s) => s.availableAt <= now));
   n += await inChunks(sleeps.map((s) => ({ userId, ...s.row })), async (rows) =>

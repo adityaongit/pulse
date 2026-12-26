@@ -55,7 +55,7 @@ Heart rate is an indirect measure of effort. It lags at the start of an interval
 
 Google's own score is called Cardio Load. It is not on the same scale and is not a 0-21 figure, so it does not translate directly; [Cardio Load vs Strain](/blog/cardio-load-vs-strain/) goes through the differences. The Google Health API also does not hand third-party apps Google's scores, only the underlying data such as heart rate.
 
-That raw heart rate is enough to compute a day score of your own. Pulse, a free app you host yourself, does this for the Fitbit Air: it converts each minute into points by how far into your heart-rate reserve you are, then puts the day's total on a logarithmic 0-21 scale ([how Strain works](/metrics/strain/)). That is Pulse's formula, published in full, not WHOOP's. The two will not agree number for number, and Pulse has been built and tested with the Fitbit Air only; other devices that sync to Google Health send the same data types but have not been tested.
+That raw heart rate is enough to compute a day score of your own. Pulse, a free app you host yourself, does this for the Fitbit Air: it converts each second of heart rate into units by zone, adds your steps, then puts the day's total on a curve that flattens and shows it as a percentage ([how Strain works](/metrics/strain/)). That is Pulse's formula, published in full, not WHOOP's. The two will not agree number for number, and Pulse has been built and tested with the Fitbit Air only; other devices that sync to Google Health send the same data types but have not been tested.
 
 If you want a target to aim at rather than a number to look at, the same idea applies as with WHOOP: pair the day's load with how recovered you are ([how Strain Target works](/metrics/strain-target/)).
 

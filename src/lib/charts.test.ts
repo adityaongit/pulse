@@ -72,9 +72,9 @@ describe("hourTicks", () => {
 });
 
 describe("ScoreDial slices", () => {
-  it("strain target band covers lo to hi on 0-21", () => {
-    expect(targetSlices(12, 15)).toEqual([12, 3, 6]);
-    expect(targetSlices(19, 25)).toEqual([19, 2, 0]);
+  it("strain target band covers lo to hi on 0-100", () => {
+    expect(targetSlices(40, 62)).toEqual([40, 22, 38]);
+    expect(targetSlices(90, 120)).toEqual([90, 10, 0]);
   });
   it("marker slices centre on the value and stay in the domain", () => {
     expect(markerSlices(13.5, 21, 0.2).map((v) => +v.toFixed(2))).toEqual([13.4, 0.2, 7.4]);

@@ -5,7 +5,6 @@ import { type Db, rows, sql } from "../db";
 import { dailyMetrics, foldCheckpoints, intradayDirty, sleepSegments, sleepSessions } from "../db/schema";
 import { lastRun, recompute, type RecoveryRow } from ".";
 import { seedPull } from "../sources/seed/generate";
-import { localMidnight } from "../time";
 import { copyDb, DAY_S, dayAt, dump, NOW, OPTS, PROFILE, seeded, TZ, USER } from "../testing";
 
 const recovery = async (db: Db, day: string) =>
@@ -89,9 +88,10 @@ describe("incremental equals full on 220 days", () => {
     if (segments.length) await late.insert(sleepSegments).values(segments);
     await late.update(m).set(metrics).where(and(eq(m.userId, USER), eq(m.day, day)));
     await recompute(late, OPTS);
-    // Only the days the night touches rerun stage 1: the morning it ended, and the evening before if it started then.
-    const startedBefore = session.startTs < localMidnight(day, TZ);
-    expect(lastRun.stage1Days).toEqual(startedBefore ? [at(199), day] : [day]);
+    // The days the night touches rerun stage 1, and so do later days whose resting-HR baseline or waking floor it moves.
+    // Nothing before the night does.
+    expect(lastRun.stage1Days).toContain(day);
+    expect(lastRun.stage1Days.filter((d) => d < at(199))).toEqual([]);
     // Stage 2 replayed from the checkpoint (day 188, 31 days before the newest) rather than from day 0.
     expect(lastRun.stage2Days).toBe(220 - 189);
     const ck = await rows<{ day: string }>(late, sql`select day from fold_checkpoints where user_id = ${USER}`);

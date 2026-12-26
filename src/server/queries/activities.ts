@@ -1,7 +1,8 @@
 import { addDays } from "../time";
 import { and, eq, lt } from "drizzle-orm";
 import { exercises } from "../db/schema";
-import { activityItem, exercisesBetween, loadDays, type QueryCtx, todayOf, toStrain } from "./common";
+import { detectedItem, getActivityCost } from "./activityCost";
+import { activityItem, exercisesBetween, loadDays, type QueryCtx, todayOf, dayStrainOf } from "./common";
 import type { ActivitiesVM } from "./types";
 
 /** Days per page of `/activities`; "Show older" adds another page. */
@@ -14,7 +15,7 @@ export const ACTIVITY_PAGE_DAYS = 30;
 export async function getActivities(days = ACTIVITY_PAGE_DAYS, ctx: QueryCtx): Promise<ActivitiesVM> {
   const today = todayOf(ctx);
   const from = addDays(today, -(days - 1));
-  const [rows, exs, olderRows] = await Promise.all([
+  const [rows, exs, olderRows, cost] = await Promise.all([
     loadDays(ctx, from, today),
     exercisesBetween(ctx, from, today),
     ctx.db
@@ -22,9 +23,12 @@ export async function getActivities(days = ACTIVITY_PAGE_DAYS, ctx: QueryCtx): P
       .from(exercises)
       .where(and(eq(exercises.userId, ctx.userId), lt(exercises.day, from)))
       .limit(1),
+    getActivityCost(ctx),
   ]);
   const byDay = new Map<string, typeof exs>([[today, []]]);
   for (const e of exs) byDay.set(e.day, [...(byDay.get(e.day) ?? []), e]);
+
+  for (const [day, row] of rows) if (row.detected.length && !byDay.has(day)) byDay.set(day, []);
 
   const groups = [...byDay.keys()]
     .sort((a, b) => b.localeCompare(a))
@@ -37,9 +41,10 @@ export async function getActivities(days = ACTIVITY_PAGE_DAYS, ctx: QueryCtx): P
         items,
         minutes,
         steps: row?.metrics?.steps ?? null,
-        dayStrain: row?.s1?.effort != null ? toStrain(row.s1.effort) : null,
+        dayStrain: dayStrainOf(row?.s1),
+        detected: (row?.detected ?? []).map(detectedItem).sort((a, b) => b.start - a.start),
       };
     });
   const older = olderRows.length > 0;
-  return { today, days, groups, older };
+  return { today, days, groups, older, cost };
 }

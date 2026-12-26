@@ -16,7 +16,7 @@ export type TickScaleProps = {
   max: number
   format: FormatKey
   unit?: string
-  /** Appended to aria-valuetext: "aging slower than your 6-month average". */
+  /** Appended to aria-valuetext: "your body behaves younger than your age". */
   describe?: string
   /** Marker variant: tint ticks inside a range (ACWR 0.8-1.3 optimal, above 1.5 warning). */
   bands?: { from: number; to: number; tone: "optimal" | "warning" }[]

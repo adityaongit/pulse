@@ -79,7 +79,7 @@ If a score looks plainly broken, with no value for weeks despite nightly wear, c
 
 ## A cross-check
 
-Google's Readiness is only available inside the Google Health app. Google's API doesn't expose it, so third-party tools cannot read it. They can read the raw inputs, though: nightly HRV, resting heart rate and sleep. If you'd like a second opinion built from those same inputs, Pulse, a free app you host yourself, computes its own 0-100% Recovery from your Google Health data, using your own running baseline and giving no score until it has 7 nights of HRV ([how Recovery works](/metrics/recovery/)). It is a different score with different weights, not a copy of Google's. Pulse is built and tested on the Fitbit Air only; other devices that sync to Google Health send the same data types, but they have not been tested.
+Google's Readiness is only available inside the Google Health app. Google's API doesn't expose it, so third-party tools cannot read it. They can read the raw inputs, though: nightly HRV, resting heart rate and sleep. If you'd like a second opinion built from those same inputs, Pulse, a free app you host yourself, computes its own 0-100% Recovery from your Google Health data, using your own 60-day baseline, with a first score on your second night ([how Recovery works](/metrics/recovery/)). It is a different score with different weights, not a copy of Google's. Pulse is built and tested on the Fitbit Air only; other devices that sync to Google Health send the same data types, but they have not been tested.
 
 ## A short checklist
 

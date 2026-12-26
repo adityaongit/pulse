@@ -1,11 +1,11 @@
-// Band heart rate and per-minute steps, stored as one row per user and UTC day (hr_days, steps_days): parallel
+// Band heart rate, HRV and per-minute steps, stored as one row per user and UTC day (hr_days, hrv_days, steps_days): parallel
 // arrays of second-of-day offsets and values, sorted by offset. UTC buckets never move when the time zone changes.
 import { and, between, eq, lt } from "drizzle-orm";
 import { type Db, row, sql } from "./db";
-import { hrDays, stepsDays } from "./db/schema";
+import { hrDays, hrvDays, stepsDays } from "./db/schema";
 
-export type SampleTable = "hr" | "steps";
-const T = { hr: hrDays, steps: stepsDays } as const;
+export type SampleTable = "hr" | "hrv" | "steps";
+const T = { hr: hrDays, hrv: hrvDays, steps: stepsDays } as const;
 const DAY = 86_400;
 export const bucketOf = (ts: number) => Math.floor(ts / DAY);
 
@@ -38,6 +38,10 @@ export async function readSamples(db: Db, table: SampleTable, userId: number, lo
 export const readHr = async (db: Db, userId: number, lo: number, hi: number) =>
   (await readSamples(db, "hr", userId, lo, hi)).map((s) => ({ ts: s.ts, bpm: s.v }));
 
+/** HRV as the engine wants it. */
+export const readHrv = async (db: Db, userId: number, lo: number, hi: number) =>
+  (await readSamples(db, "hrv", userId, lo, hi)).map((s) => ({ ts: s.ts, ms: s.v }));
+
 /** The first and last sample time, or null with none. Reads only the first and last bucket's end offsets. */
 export async function sampleRange(db: Db, table: SampleTable, userId: number): Promise<{ min: number; max: number } | null> {
   const t = T[table];
@@ -53,7 +57,7 @@ export async function sampleRange(db: Db, table: SampleTable, userId: number): P
 /**
  * Merges a sync window's samples into storage and returns the timestamps whose value changed (added, updated or
  * removed), for dirty-day marking.
- * - "replace" (heart rate): inside [lo, hi) the stored samples become exactly `incoming`; outside, they stay.
+ * - "replace" (heart rate, HRV): inside [lo, hi) the stored samples become exactly `incoming`; outside, they stay.
  * - "max" (steps): each minute keeps the larger of stored and incoming; nothing is removed.
  */
 export async function mergeSamples(

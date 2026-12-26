@@ -20,8 +20,8 @@ const INFO = {
   title: "About Healthspan",
   body: (
     <p>
-      {AGE_LABEL} estimates how old your body behaves, from nine habits and vitals measured over the last 6 months. Pace of Aging compares your last 30
-      days with those 6 months: 1.0x means aging at the normal rate, below 1.0x slower, above 1.0x faster. Both are estimates for personal insight, not a
+      {AGE_LABEL} estimates how old your body behaves, from eight habits and vitals over the 28 days up to the latest Sunday. Pace of Aging is
+      your {AGE_LABEL} divided by your age: 1.0x means they match, below 1.0x is slower, above 1.0x faster. Both are estimates for personal insight, not a
       medical assessment.
     </p>
   ),
@@ -43,8 +43,42 @@ function Orb({ vm, compact }: { vm: HealthspanVM; compact?: boolean }) {
       <p className={cn(CAPTION, "text-center tabular-nums")}>
         {r ? `Your age: ${formatValue("decimal1", vm.age)}` : "Healthspan needs 20 days of data."}
       </p>
-      {r && vm.result.provisional && <p className={cn(CAPTION, "text-center")}>Healthspan firms up after 20 days of data.</p>}
+      {r && vm.result.provisional && <p className={cn(CAPTION, "text-center")}>Pulse Age firms up as more of its inputs come in.</p>}
     </div>
+  )
+}
+
+const PLAN_TARGET: Record<HealthspanVM["plan"][number]["key"], (target: number) => string> = {
+  steps: (t) => `${formatValue("grouped", t)} steps per day`,
+  sleepHours: (t) => `${formatValue("decimal1", t)} hours of sleep per night`,
+  cardio: (t) => `${t} cardio minutes per week`,
+  strength: (t) => `${t} minutes of strength training per week`,
+}
+
+/** What reaching each habit's target would do to Pulse Age, the most reachable first. */
+function WhatIfPlan({ items }: { items: HealthspanVM["plan"] }) {
+  return (
+    <SectionShell variant="card" title="What-if plan" className="xl:col-span-2">
+      <p className={cn(CAPTION, "max-w-[65ch] text-pretty")}>
+        Each target shows how your estimated Pulse Age would change if you averaged it. The order combines that change with how often you reached the target in
+        this 28-day window.
+      </p>
+      <ul className="mt-3 divide-y divide-border">
+        {items.map((it) => (
+          <li key={it.key} className="flex items-start justify-between gap-4 py-3 last:pb-0">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-[15px] leading-5 font-semibold">{PLAN_TARGET[it.key](it.target)}</p>
+              <p className={cn(CAPTION, "tabular-nums")}>
+                {it.key === "steps" || it.key === "sleepHours"
+                  ? `Reached on ${it.reached} of ${it.observed} recorded days`
+                  : `Reached in ${it.reached} of ${it.observed} weeks with complete records`}
+              </p>
+            </div>
+            <p className="shrink-0 font-numeric text-[17px] leading-5 font-bold text-optimal-text tabular-nums">−{formatValue("decimal2", it.benefitYears)} yr</p>
+          </li>
+        ))}
+      </ul>
+    </SectionShell>
   )
 }
 
@@ -53,7 +87,8 @@ export default async function HealthspanPage({ searchParams }: PageProps<"/healt
   const { d, ctx } = await pageDay(searchParams as SearchParams, "/health/healthspan")
   const vm = await getHealthspan(d, ctx)
   const r = vm.result.value
-  const pace = r ? { value: r.pace, reason: null, provisional: r.paceProvisional } : { value: null, reason: vm.result.reason, provisional: false }
+  // Pace of Aging waits for 21 of the last 31 days with a Recovery.
+  const pace = r && r.pace !== null ? { value: r.pace, reason: null, provisional: r.paceProvisional } : { value: null, reason: r ? ("calibrating" as const) : vm.result.reason, provisional: false }
   const hasHistory = vm.history.some((p) => p.value !== null)
   const group = (g: "sleep" | "strain" | "fitness") => vm.contributors.filter((c) => c.group === g)
   const n = vm.nextUpdateInDays
@@ -65,7 +100,7 @@ export default async function HealthspanPage({ searchParams }: PageProps<"/healt
       label: older ? "Years older" : "Years younger",
       tone: r ? (older ? "warning" : "optimal") : undefined,
     },
-    right: { value: r ? `${formatValue("decimal1", r.pace)}x` : MISSING, label: "Pace of aging" },
+    right: { value: r && r.pace !== null ? `${formatValue("decimal1", r.pace)}x` : MISSING, label: "Pace of aging" },
   } as const
 
   return (
@@ -84,12 +119,12 @@ export default async function HealthspanPage({ searchParams }: PageProps<"/healt
             variant="marker"
             label="Pace of Aging"
             metric={pace}
-            min={-1}
-            max={3}
+            min={0.4}
+            max={1.6}
             format="decimal1"
             unit="x"
-            describe={r ? (r.pace < 1 ? "aging slower than your 6-month average" : r.pace > 1 ? "aging faster than your 6-month average" : "aging at the normal rate") : undefined}
-            ends={["−1.0x", "1.0x", "3.0x"]}
+            describe={r && r.pace !== null ? (r.pace < 1 ? "your body behaves younger than your age" : r.pace > 1 ? "your body behaves older than your age" : "in step with your age") : undefined}
+            ends={["0.4x", "1.0x", "1.6x"]}
             leading={
               <>
                 <Turtle aria-hidden strokeWidth={1.75} /> Slow
@@ -103,8 +138,8 @@ export default async function HealthspanPage({ searchParams }: PageProps<"/healt
           />
           <p className={cn(CAPTION, "mt-3")}>
             {r?.paceProvisional
-              ? "Pace of Aging uses a 6-month window. It firms up as history builds."
-              : "Compares your last 30 days with your 6-month Pulse Age."}
+              ? "Your Pulse Age divided by your age. It firms up as history builds."
+              : "Your Pulse Age divided by your age."}
           </p>
         </SectionShell>
       }
@@ -126,6 +161,7 @@ export default async function HealthspanPage({ searchParams }: PageProps<"/healt
         </SectionShell>
       }
       secondary={[
+        ...(vm.plan.length ? [<WhatIfPlan key="whatIf" items={vm.plan} />] : []),
         <ContributorCard key="sleep" title="Sleep" items={group("sleep")} />,
         // Strain (4 inputs) spans two rows; Sleep (2) and Fitness (3) stack beside it on laptop (U18 HS-01), and it
         // stretches to their bottom, its rows spread evenly, so both columns end on one line (SYM6).

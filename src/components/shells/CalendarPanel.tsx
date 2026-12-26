@@ -214,7 +214,7 @@ function ChevronButton({ dir, disabled, onClick }: { dir: "prev" | "next"; disab
 
 const VALUE_TEXT: Record<CalendarContext, (v: number) => string> = {
   recovery: (v) => `Recovery ${Math.round(v)}%`,
-  strain: (v) => `Strain ${formatValue("decimal1", v)}`,
+  strain: (v) => `Strain ${formatValue("int", v)} percent`,
   sleep: (v) => `Sleep ${Math.round(v)}%`,
 }
 

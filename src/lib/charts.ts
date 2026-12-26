@@ -78,8 +78,8 @@ export function paddedDomain(values: (number | null)[]): [number, number] {
 
 // --- ScoreDial slices (Pie data, not angles) ---
 
-/** Strain Target band on the 0-21 track: [before, band, after]. */
-export function targetSlices(lo: number, hi: number, max = 21) {
+/** Strain Target band on the percent track: [before, band, after]. */
+export function targetSlices(lo: number, hi: number, max = 100) {
   const a = Math.min(Math.max(lo, 0), max);
   const b = Math.min(Math.max(hi, a), max);
   return [a, b - a, max - b];

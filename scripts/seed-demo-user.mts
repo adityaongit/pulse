@@ -9,7 +9,7 @@ import { getDb, migrateDb } from "../src/server/db";
 import { oauthTokens, user } from "../src/server/db/schema";
 import { DEMO_EMAIL, DEMO_PASSWORD } from "../src/server/demo";
 import { ensureDefaultTags } from "../src/server/journalTags";
-import { recompute } from "../src/server/pipeline";
+import { pipelineOptions, recompute } from "../src/server/pipeline";
 import { getProfile, saveProfile } from "../src/server/profile";
 import { DEMO_PROFILE, ensureDemoUser, seedPull } from "../src/server/sources/seed/generate";
 
@@ -37,7 +37,7 @@ await ensureDefaultTags(db, userId);
 if (!(await getProfile(db, userId))) await saveProfile(db, userId, { ...DEMO_PROFILE });
 const profile = (await getProfile(db, userId))!;
 await seedPull(db, { userId, timeZone: profile.timeZone, maxHr: profile.maxHr });
-const run = await recompute(db, { userId, timeZone: profile.timeZone, profile });
+const run = await recompute(db, pipelineOptions(userId, profile));
 console.log(`Seeded user ${userId}: ${run.stage1Days.length} days scored in ${run.ms} ms.`);
 if (!target) console.log(`Sign in with ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
 process.exit(0);

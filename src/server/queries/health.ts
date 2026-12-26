@@ -1,12 +1,13 @@
 // Health hub and its four detail screens (spec §7.6–7.10).
-import { factorCopy } from "@/core/algorithms/healthspanFactor";
+import { fitnessLevel } from "@/core/algorithms/fitnessLevel";
+import type { LoadStatus } from "@/core/engine/strain";
+import { factorCopy, midSentence } from "@/core/algorithms/healthspanFactor";
 import { trendHref } from "@/lib/url";
 import type { TrendViewKey } from "./trendView";
-import type { HealthspanContribution } from "@/core/algorithms/healthspan";
-import { minChronic } from "@/core/scoring/readiness";
-import { standardConfig } from "@/core/scoring/trainingLoad";
+import { healthspanConfig, type HealthspanContribution } from "@/core/algorithms/healthspan";
+import { PULSE_AGE_FACTORS } from "@/core/engine/pulseAge";
 import { acwrTone } from "@/lib/bands";
-import { dayLabel, formatDay } from "@/lib/format";
+import { DAY, dayLabel, formatDay } from "@/lib/format";
 import { weekOf } from "@/lib/url";
 import { and, desc, eq, isNotNull, lte, max } from "drizzle-orm";
 import { dailyMetrics, dailyScores, dailyValues, healthRecords } from "../db/schema";
@@ -85,7 +86,7 @@ export async function getHealthHub(ctx: QueryCtx): Promise<HealthHubVM> {
   const tl = fit.trainingLoad.value;
   return {
     day: today,
-    healthspan: hs.value ? ok({ pulseAge: hs.value.pulseAge, deltaYears: hs.value.deltaYears, pace: hs.value.pace, paceDelta: prevPace == null ? null : hs.value.pace - prevPace }, hs.provisional) : none(hs.reason ?? "no_data", hs.nightsLeft),
+    healthspan: hs.value ? ok({ pulseAge: hs.value.pulseAge, deltaYears: hs.value.deltaYears, pace: hs.value.pace, paceDelta: prevPace == null || hs.value.pace === null ? null : hs.value.pace - prevPace }, hs.provisional) : none(hs.reason ?? "no_data", hs.nightsLeft),
     monitor: monitor.count.value
       ? ok({ vitals: monitor.vitals.map((v) => ({ key: v.key, short: v.short, status: v.status })), inRange: monitor.count.value.inRange, total: 5 })
       : none(monitor.count.reason ?? "no_data"),
@@ -116,15 +117,18 @@ async function latestHr(ctx: QueryCtx) {
 
 // ── Healthspan ──────────────────────────────────────────────────────────────
 
-const HS_META: Record<string, Omit<HealthspanContributor, "metric" | "recent" | "target" | "years" | "caption" | "key" | "state" | "trendHref">> = {
+const HS_SOURCE = "Population mortality studies";
+/** The terms and references follow the Pulse engine's Pulse Age (src/core/engine/pulseAge.ts). `trend`: the factor's Trend View. */
+const HS_META: Record<string, Pick<HealthspanContributor, "group" | "label" | "unit" | "domain" | "higherIsBetter" | "explanation"> & { trend: TrendViewKey }> = {
   sleepHours: {
     group: "sleep",
     label: "Hours of sleep",
     unit: "h",
     domain: [4, 10],
     higherIsBetter: true,
-    explanation: "Both short and long sleep are linked to higher mortality. Seven to eight hours a night carries the lowest risk.",
-    source: "Cappuccio 2010",
+    trend: "hours",
+    explanation:
+      "Pulse Age compares your average sleep duration with 7.5 hours. Both short and long sleep can add years to the estimate.",
   },
   sri: {
     group: "sleep",
@@ -132,26 +136,19 @@ const HS_META: Record<string, Omit<HealthspanContributor, "metric" | "recent" | 
     unit: "%",
     domain: [0, 100],
     higherIsBetter: true,
-    explanation: "Going to bed and waking at the same times predicts a longer life even more strongly than how long you sleep.",
-    source: "Windred 2024",
+    trend: "consistency",
+    explanation:
+      "Being asleep at the same times each day is linked to a longer life, on top of how long you sleep. The reference is a consistency of 70: below it costs years quickly, above it takes a little off. The same Sleep Consistency as on the Sleep screen, averaged over the window.",
   },
-  zone13: {
+  cardio: {
     group: "strain",
-    label: "Heart rate zones 1-3",
+    label: "Cardio minutes",
     unit: "min",
     domain: [0, 300],
     higherIsBetter: true,
-    explanation: "Moderate activity is linked to steeply lower mortality, with most of the benefit in the first 150 minutes a week.",
-    source: "Ekelund 2019",
-  },
-  zone45: {
-    group: "strain",
-    label: "Heart rate zones 4-5",
-    unit: "min",
-    domain: [0, 150],
-    higherIsBetter: true,
-    explanation: "Vigorous activity adds benefit on top of moderate activity. About 75 to 150 minutes a week is where it levels off.",
-    source: "Lee 2022",
+    trend: "zones13",
+    explanation:
+      "Cardio is linked to steeply lower mortality, with the reference at 150 minutes a week and the benefit levelling off well past it. Pulse counts your minutes in Zones 2 and 3 (60 to 80% of max heart rate) once and your minutes in Zones 4 and 5 twice, as exercise guidelines count vigorous effort double. A weekly average of the 28 days.",
   },
   strength: {
     group: "strain",
@@ -159,8 +156,9 @@ const HS_META: Record<string, Omit<HealthspanContributor, "metric" | "recent" | 
     unit: "min",
     domain: [0, 150],
     higherIsBetter: true,
-    explanation: "Muscle-strengthening work is linked to lower mortality, with the lowest risk around 40 minutes a week.",
-    source: "Momma 2022",
+    trend: "strength",
+    explanation:
+      "Muscle-strengthening work (strength training, weights, calisthenics or HIIT) is linked to lower mortality. The reference is 10 minutes a week, and the benefit levels off past about 40.",
   },
   steps: {
     group: "strain",
@@ -168,8 +166,9 @@ const HS_META: Record<string, Omit<HealthspanContributor, "metric" | "recent" | 
     unit: "steps",
     domain: [0, 15000],
     higherIsBetter: true,
-    explanation: "More daily steps go with lower mortality, levelling off around 8,000 to 10,000 steps a day.",
-    source: "Paluch 2022",
+    trend: "steps",
+    explanation:
+      "More daily steps go with lower mortality. The reference is 8,000 a day (6,000 from 60), and credit stops at 10,000 (8,000 from 60). Days without heart rate or steps are left out, so a band left on the charger isn't read as a lazy day.",
   },
   vo2max: {
     group: "fitness",
@@ -177,9 +176,9 @@ const HS_META: Record<string, Omit<HealthspanContributor, "metric" | "recent" | 
     unit: "ml/kg/min",
     domain: [15, 70],
     higherIsBetter: true,
+    trend: "vo2max",
     explanation:
-      "Higher cardiorespiratory fitness is one of the strongest predictors of a longer life. Each extra 1 MET (3.5 ml/kg/min) is linked to about 13% lower all-cause mortality.",
-    source: "Kodama 2009",
+      "Higher cardiorespiratory fitness is one of the strongest predictors of a longer life. The reference comes from a table for your age and sex; each ml/kg/min above it takes about 0.4 years off, each below adds about as much. From Fitbit's VO2 max readings.",
   },
   restingHr: {
     group: "fitness",
@@ -187,32 +186,23 @@ const HS_META: Record<string, Omit<HealthspanContributor, "metric" | "recent" | 
     unit: "bpm",
     domain: [40, 90],
     higherIsBetter: false,
-    explanation: "Each 10 bpm higher resting heart rate is linked to about 9% higher all-cause mortality.",
-    source: "Zhang 2016",
+    trend: "rhr",
+    explanation:
+      "Pulse Age compares your resting heart rate with the reference for your age and sex. The credit levels off at 10 bpm below that reference.",
   },
   leanMass: {
     group: "fitness",
     label: "Lean body mass",
-    unit: "kg",
-    domain: [40, 80],
+    unit: "%",
+    domain: [50, 95],
     higherIsBetter: true,
-    explanation: "More fat-free mass for your height is linked to lower mortality, independent of body fat.",
-    source: "Sedlmeier 2021",
+    trend: "lean_mass",
+    explanation:
+      "The share of your weight that isn't fat, calculated from your body fat readings. The target depends on your age and sex. Below the target adds years to Pulse Age. At age 35 or younger, meeting or beating the target contributes 0.0 years; it does not lower Pulse Age. Above 35, beating the target can lower Pulse Age, with a larger effect as you age.",
   },
 };
-const HS_ORDER = ["sleepHours", "sri", "zone13", "zone45", "strength", "steps", "vo2max", "restingHr", "leanMass"];
-/** Each factor's Trend View (health-whoop-age-sleep-factors's VIEW TREND). */
-const HS_TREND: Record<string, TrendViewKey> = {
-  sleepHours: "hours",
-  sri: "consistency",
-  zone13: "zones13",
-  zone45: "zones45",
-  strength: "strength",
-  steps: "steps",
-  vo2max: "vo2max",
-  restingHr: "rhr",
-  leanMass: "lean_mass",
-};
+
+const VO2_CAPTION = { run: "Measured", daily: "Fitbit estimate", estimate: "Estimated from resting heart rate and activity" } as const;
 
 /** Healthspan `/health/healthspan` for the ISO week containing `day` (spec §7.7). Updated weekly. */
 export async function getHealthspan(day: string, ctx: QueryCtx): Promise<HealthspanVM> {
@@ -223,38 +213,37 @@ export async function getHealthspan(day: string, ctx: QueryCtx): Promise<Healths
   const lastSunday = addDays(weekStart, -1);
   const shown = weekEnd <= last ? weekEnd : rows.get(lastSunday)?.healthspan ? lastSunday : last;
   const hs = rows.get(shown)?.healthspan;
-  const h2 = ctx.profile.heightCm ? (ctx.profile.heightCm / 100) ** 2 : null;
 
   let result: HealthspanVM["result"];
   if (!hs) result = none("no_data");
   else if (hs.reason !== null) result = none("calibrating", Math.max(1, 20 - hs.dataDays));
-  else result = ok({ pulseAge: hs.pulseAge, deltaYears: hs.deltaYears, pace: hs.paceOfAging, paceProvisional: hs.paceProvisional, vo2maxSource: hs.vo2maxSource }, hs.provisional);
+  else result = ok({ pulseAge: hs.pulseAge, deltaYears: hs.deltaYears, pace: hs.paceOfAging, paceDays: hs.paceDays ?? null, paceProvisional: hs.paceProvisional, vo2maxSource: hs.vo2maxSource }, hs.provisional);
 
-  const contributions = hs && hs.reason === null ? hs.contributions : [];
-  const contributors: HealthspanContributor[] = HS_ORDER.map((key) => {
-    const meta = HS_META[key];
+  const contributions = hs && hs.reason === null ? hs.contributions.filter((c) => c.key in HS_META) : [];
+  const contributors: HealthspanContributor[] = Object.entries(HS_META).map(([key, { trend, ...meta }]) => {
     const c = contributions.find((x) => x.key === key);
-    const display = (v: number) => (key === "sri" ? Math.max(0, v) : key === "leanMass" && h2 ? v * h2 : v);
+    const display = (v: number) => (key === "sri" ? Math.max(0, v) : v);
     const target = c ? display(c.reference) : 0;
     const caption =
-      key === "vo2max" && hs?.reason === null && hs.vo2maxSource
-        ? hs.vo2maxSource === "run"
-          ? "From runs"
-          : "Estimated: counts half"
-        : key === "leanMass" && !c
-          ? "No lean body mass: add weight and body fat in Fitbit. Left out of Pulse Age."
+      key === "vo2max" && hs?.reason === null
+        ? hs.vo2maxSource
+          ? [VO2_CAPTION[hs.vo2maxSource], hs.vo2maxDay && `from ${formatDay(hs.vo2maxDay, DAY.monthDay)}`].filter(Boolean).join(" · ")
+          : "Your device hasn't sent VO2 max in 90 days. Fitbit usually records one after an outdoor run with GPS."
+        : key === "leanMass"
+          ? c
+            ? leanCaption(c, hs?.reason === null ? hs.bodyComposition : null)
+            : "Needs body fat or height"
           : undefined;
-    const domain: [number, number] = key === "leanMass" && c ? [target * 0.75, target * 1.25] : meta.domain;
     return {
       key,
       ...meta,
-      domain,
+      source: HS_SOURCE,
+      domain: key === "leanMass" && c ? [target - 25, target + 10] : meta.domain,
       metric: c ? ok(display(c.value), result.provisional) : none("no_data"),
-      recent: c?.recent != null ? display(c.recent) : null,
       target,
       years: c ? c.years : null,
       state: c ? factorCopy(meta.label, c.years) : null,
-      trendHref: trendHref(HS_TREND[key]),
+      trendHref: trendHref(trend),
       ...(caption && { caption }),
     };
   });
@@ -274,20 +263,40 @@ export async function getHealthspan(day: string, ctx: QueryCtx): Promise<Healths
     nextUpdateInDays: weekEnd > last ? Math.max(0, daysBetween(today, weekEnd)) : 0,
     age: hs && hs.reason === null ? hs.age : fractionalYears(ctx.profile.birthDate, shown),
     result,
-    insight: hs && hs.reason === null ? healthspanInsight(hs.paceOfAging, contributions) : null,
+    insight: hs && hs.reason === null ? healthspanInsight(hs.paceOfAging, hs.deltaYears, contributions, hs.termsUsed) : null,
     history,
     contributors,
+    plan: hs?.reason === null ? (hs.plan ?? []) : [],
   };
 }
 
-function healthspanInsight(pace: number, cs: HealthspanContribution[]) {
-  const title = pace < 0.9 ? "Aging slower" : pace > 1.1 ? "Aging faster" : "Steady and healthy";
+/** Lean body mass's caption: the body composition behind the % (FFMI and FMI are kg/m² by definition). */
+function leanCaption(c: HealthspanContribution, b: Extract<NonNullable<DayRow["healthspan"]>, { reason: null }>["bodyComposition"] | undefined) {
+  const parts = [`${(100 - c.value).toFixed(1)}% body fat`];
+  if (b?.leanKg != null && b.fatKg != null) parts.push(`${b.leanKg.toFixed(1)} kg lean, ${b.fatKg.toFixed(1)} kg fat`);
+  if (b?.ffmi != null && b.fmi != null) parts.push(`FFMI ${b.ffmi.toFixed(1)}, FMI ${b.fmi.toFixed(1)} kg/m²`);
+  return `${parts.join(" · ")}.${c.estimated ? " Body fat estimated from your BMI." : ""}`;
+}
+
+/** `termsUsed`: how many of Pulse Age's inputs the shown week rests on. */
+function healthspanInsight(pace: number | null, deltaYears: number, cs: HealthspanContribution[], termsUsed: number | undefined) {
+  const title =
+    pace === null
+      ? deltaYears < -1 ? "Younger than your age" : deltaYears > 1 ? "Older than your age" : "Close to your age"
+      : pace < 0.9 ? "Aging slower" : pace > 1.1 ? "Aging faster" : "Steady and healthy";
   const best = [...cs].sort((a, b) => a.years - b.years)[0];
   const worst = [...cs].sort((a, b) => b.years - a.years)[0];
-  const label = (c: HealthspanContribution) => HS_META[c.key].label.toLowerCase();
-  const parts = [`Your Pace of Aging is ${pace.toFixed(1)}x against your 6-month average.`];
-  if (best && best.years < 0) parts.push(`Your biggest boost is ${label(best)}, worth ${Math.abs(best.years).toFixed(1)} years.`);
+  const parts = [
+    pace === null
+      ? `Pace of Aging shows once ${healthspanConfig.paceMinDays} of the last 30 days have data.`
+      : `Your Pace of Aging is ${pace.toFixed(1)}x: your Pulse Age divided by your age.`,
+  ];
+  if (best && best.years < 0) parts.push(`Your biggest boost is ${midSentence(HS_META[best.key].label)}, worth ${Math.abs(best.years).toFixed(1)} years.`);
   if (worst && worst.years > 0) parts.push(`${HS_META[worst.key].label} adds the most, ${worst.years.toFixed(1)} years.`);
+  if (termsUsed != null) {
+    const total = PULSE_AGE_FACTORS.length;
+    parts.push(termsUsed < total ? `Based on ${termsUsed} of ${total} inputs. Missing inputs contribute zero years.` : `Based on all ${total} inputs.`);
+  }
   return { title, body: parts.join(" ") };
 }
 
@@ -296,7 +305,7 @@ function healthspanInsight(pace: number, cs: HealthspanContribution[]) {
 const VITALS: { key: VitalKey; short: string; unit: string; signed?: boolean; pick: (r: DayRow) => number | null | undefined }[] = [
   { key: "resp", short: "Resp", unit: "rpm", pick: (r) => r.metrics?.respBpm },
   { key: "spo2", short: "SpO2", unit: "%", pick: (r) => r.metrics?.spo2Pct },
-  { key: "restingHr", short: "RHR", unit: "bpm", pick: (r) => r.metrics?.rhrBpm ?? r.sessionRhr },
+  { key: "restingHr", short: "RHR", unit: "bpm", pick: (r) => r.rhr },
   { key: "hrv", short: "HRV", unit: "ms", pick: (r) => r.metrics?.hrvMs },
   { key: "skinTempDev", short: "Temp", unit: "°C", signed: true, pick: (r) => r.recovery?.inputs.skinTempDev },
 ];
@@ -518,6 +527,17 @@ function stressInsight(st: NonNullable<DayRow["stress"]>, tz: string) {
 // ── Fitness ─────────────────────────────────────────────────────────────────
 
 const ACWR_STATUS = { neutral: "detraining", optimal: "optimal", warning: "pushing", alert: "high_risk" } as const satisfies Record<ChipTone, string>;
+type LoadChip = NonNullable<FitnessVM["trainingLoad"]["value"]>["status"];
+const STATUS_TONE: Record<LoadChip, ChipTone> = { detraining: "neutral", optimal: "optimal", pushing: "warning", high_risk: "alert" };
+/** The engine's load statuses on the screen's four chips. */
+const CARDIO_STATUS: Record<Exclude<LoadStatus, "calibrating">, LoadChip> = {
+  detraining: "detraining",
+  maintaining: "optimal",
+  peaking: "optimal",
+  productive: "optimal",
+  fatigued: "pushing",
+  overtraining: "high_risk",
+};
 export const acwrStatus = (acwr: number) => {
   const tone = acwrTone(acwr);
   return { status: ACWR_STATUS[tone], tone };
@@ -534,27 +554,42 @@ export async function getFitness(ctx: QueryCtx): Promise<FitnessVM> {
     const lo = Math.min(70, Math.max(20, Math.floor(age / 10) * 10));
     return `${lo}-${lo + 9}`;
   };
+  // Fitness Age and Pulse's own VO2 max estimate (from resting HR and activity) on the newest day that has one.
+  const estDay = [...rows.keys()].sort().reverse().find((d) => d >= addDays(last, -6) && rows.get(d)?.healthspan?.fitnessEstimate);
+  const est = estDay ? rows.get(estDay)!.healthspan!.fitnessEstimate! : null;
+  const estAge = estDay ? fractionalYears(ctx.profile.birthDate, estDay) : 0;
   const vo2: FitnessVM["vo2"] =
     f && f.reason === null
       ? ok({ value: f.vo2max, source: f.source, sourceDay: f.sourceDay, percentile: f.percentile, category: f.category, ageBand: decade(f.age), sex: ctx.profile.sex }, f.source === "daily")
+      : est && estDay
+        ? ok({ value: est.vo2max, source: "estimate", sourceDay: estDay, ...fitnessLevel(est.vo2max, estAge, ctx.profile.sex), ageBand: decade(estAge), sex: ctx.profile.sex }, true)
+        : none("no_data");
+  const fitnessAge: FitnessVM["fitnessAge"] =
+    est && estDay
+      ? ok({ fitnessAge: est.fitnessAge, age: estAge, vo2max: est.vo2max, method: est.method, activityIndex: est.activityIndex, restingHr: est.restingHr, day: estDay })
       : none("no_data");
-  const tl = row?.trainingLoad;
-  const effortDays = [...rows.values()].filter((r) => r.s1?.effort != null).length;
+  // Cardio Load on the Pulse engine (training_load.cardio): the ratio and its status, mapped onto the screen's chips.
+  const cardio = row?.trainingLoad?.cardio;
   const trainingLoad: Metric<NonNullable<FitnessVM["trainingLoad"]["value"]>> =
-    tl?.acwr != null ? ok({ acwr: tl.acwr, ...acwrStatus(tl.acwr) }) : none("calibrating", Math.max(1, minChronic - effortDays));
+    cardio && cardio.status !== "calibrating" && cardio.ratio != null
+      ? ok({ acwr: cardio.ratio, status: CARDIO_STATUS[cardio.status], tone: STATUS_TONE[CARDIO_STATUS[cardio.status]] })
+      : none("calibrating");
   const load = Array.from({ length: 90 }, (_, k) => {
     const d = addDays(last, k - 89);
-    const t = rows.get(d)?.trainingLoad;
-    return { day: d, ctl: t?.ctl ?? null, atl: t?.atl ?? null, tsb: t?.tsb ?? null };
+    const t = rows.get(d)?.trainingLoad?.cardio;
+    return { day: d, ctl: t?.ctl ?? null, atl: t?.atl ?? null, tsb: t ? t.ctl - t.atl : null };
   });
+  // Measured and Fitbit values; with none in the window, Pulse's own estimate.
+  const measured = trendPoints(rows, last, (r) => r.metrics?.vo2maxRun ?? r.metrics?.vo2maxDaily);
   return {
     vo2,
+    fitnessAge,
     trend: {
-      points: trendPoints(rows, last, (r) => r.metrics?.vo2maxRun ?? r.metrics?.vo2maxDaily),
+      points: measured.some((p) => p.value !== null) ? measured : trendPoints(rows, last, (r) => r.healthspan?.fitnessEstimate?.vo2max, 182, () => true),
     },
     trainingLoad,
     load,
-    loadReason: load.some((p) => p.ctl != null) ? null : { reason: "calibrating", nightsLeft: Math.max(1, standardConfig.minimumDays - (tl?.contiguousDays ?? 0)) },
+    loadReason: load.some((p) => p.ctl != null) ? null : { reason: "calibrating" },
   };
 }
 

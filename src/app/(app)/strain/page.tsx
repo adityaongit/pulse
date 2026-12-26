@@ -9,6 +9,7 @@ import { ActivityCard } from "@/components/metrics/ActivityCard"
 import { InsightCard } from "@/components/metrics/InsightCard"
 import { KeyStatRow } from "@/components/metrics/KeyStatRow"
 import { ScoreDial } from "@/components/metrics/ScoreDial"
+import { TrainingReadinessCard, TrainingStatusCard } from "@/components/metrics/TrainingCards"
 import { MetricTags } from "@/components/metrics/primitives"
 import { DetailShell } from "@/components/shells/DetailShell"
 import { EmptyState } from "@/components/shells/EmptyState"
@@ -16,6 +17,7 @@ import { InfoButton } from "@/components/shells/InfoButton"
 import { SectionShell } from "@/components/shells/SectionShell"
 import { Card } from "@/components/ui/card"
 import { getStrain } from "@/server/queries/strain"
+import { getTraining } from "@/server/queries/training"
 import { getWeeklyTrends, type TrendViewKey } from "@/server/queries/trendView"
 import { WeeklyTrends } from "@/components/metrics/WeeklyTrends"
 import type { StrainVM } from "@/server/queries/types"
@@ -31,7 +33,7 @@ const WEEKLY: readonly TrendViewKey[] = ["strain", "zones13", "zones45", "steps"
 /** Strain `/strain?d=` (spec §7.3). */
 export default async function StrainPage({ searchParams }: PageProps<"/strain">) {
   const { d, today, timeZone, ctx } = await pageDay(searchParams as SearchParams, "/strain")
-  const [vm, weekly] = await Promise.all([getStrain(d, ctx), getWeeklyTrends(WEEKLY, d, ctx)])
+  const [vm, weekly, training] = await Promise.all([getStrain(d, ctx), getWeeklyTrends(WEEKLY, d, ctx), getTraining(d, ctx)])
   const s = vm.strain
   const t = vm.target.value
 
@@ -83,6 +85,8 @@ export default async function StrainPage({ searchParams }: PageProps<"/strain">)
             <EmptyState body="No activities on this day." />
           )}
         </SectionShell>,
+        <TrainingReadinessCard key="readiness" vm={training} />,
+        <TrainingStatusCard key="status" status={training.status} />,
       ]}
       footer={<WeeklyTrends cards={weekly} d={d} today={today} />}
     />
@@ -92,7 +96,7 @@ export default async function StrainPage({ searchParams }: PageProps<"/strain">)
 /** "Strain Target 12.0 - 15.0": a range, so it is drawn beside the KeyStatRows rather than as one (no arrow). */
 function TargetRow({ vm }: { vm: StrainVM }) {
   const t = vm.target
-  const text = t.value ? `${formatValue("decimal1", t.value.low)} - ${formatValue("decimal1", t.value.high)}` : "--"
+  const text = t.value ? `${formatValue("int", t.value.low)} - ${formatValue("pct", t.value.high)}` : "--"
   const reason = t.value ? null : reasonCopy(t.reason, t.nightsLeft).short
   return (
     <div className="flex min-h-13 items-center gap-3 py-2">

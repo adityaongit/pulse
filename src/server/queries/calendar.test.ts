@@ -25,7 +25,7 @@ describe("getCalendarMonth", () => {
     expect(vm.days.filter((x) => x.recovery !== null).length).toBeGreaterThan(20)
     const strains = vm.days.flatMap((x) => (x.strain === null ? [] : [x.strain]))
     expect(Math.min(...strains)).toBeGreaterThanOrEqual(0)
-    expect(Math.max(...strains)).toBeLessThanOrEqual(21)
+    expect(Math.max(...strains)).toBeLessThanOrEqual(130)
   })
   it("has nulls before the first stored day and after today", async () => {
     expect((await getCalendarMonth("2026-03", ctxFor(db))).days.every((x) => x.recovery === null && x.strain === null && x.sleep === null)).toBe(true)

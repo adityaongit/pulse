@@ -74,7 +74,7 @@ One more honest point: a perfect 100 isn't the goal. A schedule that's identical
 
 ## Checking yours
 
-You can compute an SRI by hand from a sleep diary using the formula above, or read it from an app. Some sleep trackers report a regularity or consistency figure; they aren't all the same maths, so find out what yours uses. Pulse, a free app you host yourself, computes a 7-day SRI from your Google Health sleep sessions using Phillips's definition, shows it from 0 to 100%, and counts it as 10% of its Sleep Performance score ([how Sleep consistency works](/metrics/sleep-consistency/)). It's built and tested with a Fitbit Air only.
+You can compute an SRI by hand from a sleep diary using the formula above, or read it from an app. Some sleep trackers report a regularity or consistency figure; they aren't all the same maths, so find out what yours uses. Pulse, a free app you host yourself, computes a 7-day sleep consistency from your Google Health sleep sessions. It compares every pair of days in the window and shows the plain share of matching minutes, from 0 to 100%, so it reads higher than an SRI for the same nights, and it feeds Pulse Age ([how Sleep consistency works](/metrics/sleep-consistency/)). It's built and tested with a Fitbit Air only.
 
 If your number looks low, check the cause before the cure. Is it two late weekend nights, one long daily nap, or a night shift? The fix is different for each.
 

@@ -18,16 +18,16 @@ export const metadata = { title: "Stress Monitor" }
 
 const EMPTY = "No still minutes to score yet today."
 const LEVELS = [
-  { swatch: "bg-stress-low", text: "Low, 0.0 - 0.9: you might be feeling calm, relaxed or sleepy." },
-  { swatch: "bg-stress-medium", text: "Medium, 1.0 - 1.9: neutral, alert or mildly activated." },
-  { swatch: "bg-stress-high", text: "High, 2.0 - 3.0: excited, stressed or highly activated." },
+  { swatch: "bg-stress-low", text: "Low, 0 - 29: you might be feeling calm, relaxed or sleepy." },
+  { swatch: "bg-stress-medium", text: "Medium, 30 - 59: neutral, alert or mildly activated." },
+  { swatch: "bg-stress-high", text: "High, 60 - 100: excited, stressed or highly activated." },
 ]
 
 const INFO = {
   title: "About Stress Monitor",
   body: (
     <>
-      <p>Stress Monitor scores how activated your body is, from 0 to 3, by comparing your heart rate with your daytime resting baseline.</p>
+      <p>Stress Monitor shows how hard your body is working, from 0 to 100, every few minutes. It compares your heart rate with your usual awake heart rate, and at night your HRV with its usual level.</p>
       <ul className="space-y-2">
         {LEVELS.map((l) => (
           <li key={l.swatch} className="flex items-start gap-3">
@@ -36,7 +36,7 @@ const INFO = {
           </li>
         ))}
       </ul>
-      <p>Pulse only scores still minutes. Movement, workouts and sleep are left out, so a walk never counts as stress.</p>
+      <p>Workouts and exercise are left out, so a run never counts as stress. Stress is provisional until your data spans 30 days.</p>
     </>
   ),
 }
@@ -121,7 +121,7 @@ export default async function StressPage({ searchParams }: PageProps<"/health/st
       }
       insight={vm.insight && <InsightCard body={vm.insight} />}
       primary={
-        <SectionShell variant="card" title={vm.isToday ? "Today" : dayLabel(d, today)} info={{ title: "Stress throughout the day", body: "Body activation during still minutes, from 0 to 3. Movement, workouts and sleep appear as excluded periods rather than stress scores." }}>
+        <SectionShell variant="card" title={vm.isToday ? "Today" : dayLabel(d, today)} info={{ title: "Stress throughout the day", body: "Body activation during still minutes, from 0 to 100. Movement, workouts and sleep appear as excluded periods rather than stress scores." }}>
           <StressChart variant="full" data={stressSeries(vm.chart)} />
         </SectionShell>
       }
@@ -135,7 +135,7 @@ export default async function StressPage({ searchParams }: PageProps<"/health/st
           <TrendChart
             label="Stress"
             data={{ value: vm.trend.points.map((p) => ({ date: p.day, value: p.value })), reason: null, provisional: false }}
-            format="decimal1"
+            format="int"
             colorBy="stress"
             direction="down"
             fixedRange="m"

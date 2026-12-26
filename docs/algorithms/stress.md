@@ -1,5 +1,7 @@
 # Stress Monitor
 
+> The score on screen now comes from [the Pulse engine](pulse-engine.md). This page describes the older model, which stays in the code only for the stress history that training readiness reads.
+
 Code: `src/core/algorithms/stress.ts`. Tests: `stress.test.ts`.
 
 The Stress Monitor scores each still, awake minute on a 0–3 scale from how far its heart rate sits above your personal resting daytime heart rate. It follows noop's HR-only `DaytimeStress` path, which has no R-R intervals and therefore no RMSSD term, with two changes:

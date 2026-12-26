@@ -19,8 +19,10 @@ import {
   ok,
   type QueryCtx,
   todayOf,
-  toStrain,
+  activityStrainOf,
 } from "./common";
+import { getActivityCost } from "./activityCost";
+import { trainingEffectVM } from "./training";
 import { hrChartOf, zoneNote, zoneRows } from "./strain";
 import type { Metric } from "@/lib/reasons";
 import type { ActivityVM, KeyStat, ZoneRow } from "./types";
@@ -36,11 +38,15 @@ export async function getActivity(id: string, ctx: QueryCtx): Promise<ActivityVM
   const kind = activityKind(e.type);
   // Steps inside the workout for the kinds that walk or run (activity-running-detail-top), and the same for earlier ones of that kind.
   const stepping = kind === "run" || kind === "walk";
-  const [rows, recent, series] = await Promise.all([
+  const [rows, recent, series, costs, next] = await Promise.all([
     loadDays(ctx, addDays(e.day, -30), e.day),
     exercisesBetween(ctx, addDays(e.day, -30), e.day),
     loadSeries(ctx, e.day, "hr"),
+    getActivityCost(ctx),
+    loadDays(ctx, addDays(e.day, 1), addDays(e.day, 1)),
   ]);
+  const { items: costItems, ...costVm } = costs;
+  const cost = costItems.find((i) => i.kind === kind);
   const row = rows.get(e.day);
   const a = row?.activities.find((x) => x.id === id);
   const reason = a && a.hrCount > 0 ? "insufficient_hr_data" : hrReason(row?.s1 ?? null);
@@ -51,8 +57,7 @@ export async function getActivity(id: string, ctx: QueryCtx): Promise<ActivityVM
   const steps = stepping ? await readSamples(ctx.db, "steps", ctx.userId, Math.min(e.startTs, ...same.map((x) => x.startTs)), e.endTs) : [];
   const stepsIn = (x: { startTs: number; endTs: number }) => steps.reduce((s, m) => (m.ts >= x.startTs && m.ts < x.endTs ? s + m.v : s), 0);
   const strainOf = (x: ExerciseRow) => {
-    const effort = statOf(x)?.effort;
-    return effort == null ? null : toStrain(effort);
+    return activityStrainOf(statOf(x));
   };
   const tile = (key: string, label: string, v: number | null | undefined, unit: string | undefined, prior: (number | null | undefined)[], r = reason): KeyStat => {
     const { mean, sd } = meanSd(prior);
@@ -78,7 +83,7 @@ export async function getActivity(id: string, ctx: QueryCtx): Promise<ActivityVM
   ];
   const ownSteps = stepping ? stepsIn(e) : 0;
 
-  const hrr60 = a?.hrr?.after1Minute;
+  const hrr60 = a?.engine?.hrr?.drop;
   const hrr: ActivityVM["hrr"] =
     hrr60 == null
       ? none("insufficient_hr_data")
@@ -91,7 +96,7 @@ export async function getActivity(id: string, ctx: QueryCtx): Promise<ActivityVM
     kind,
     start: ms(e.startTs),
     end: ms(e.endTs),
-    strain: a?.effort != null ? ok(toStrain(a.effort)) : none(reason),
+    strain: activityStrainOf(a) != null ? ok(activityStrainOf(a)!) : none(reason),
     strainAverage: meanSd(same.map(strainOf)).mean,
     steps: ownSteps > 0 ? { value: ownSteps, average: meanSd(same.map(stepsIn).filter((n) => n > 0)).mean } : null,
     // No source estimates muscular load yet: the split stays empty and its bar hidden (FEATURES.muscularLoad).
@@ -103,6 +108,8 @@ export async function getActivity(id: string, ctx: QueryCtx): Promise<ActivityVM
     maxHr: row?.s1?.maxHr ?? ctx.profile.maxHr,
     zoneNote: zoneNote(row, ctx),
     hrr,
+    trainingEffect: trainingEffectVM(row?.training, id),
+    cost: cost ? { ...costVm, item: cost, nextMorning: next.get(addDays(e.day, 1))?.recovery?.value ?? null } : null,
   };
 }
 

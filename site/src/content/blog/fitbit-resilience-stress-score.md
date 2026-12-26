@@ -73,7 +73,7 @@ Body Responses are a different feature. They are notifications that fire when yo
 
 ## If you miss a number
 
-Some people simply want a figure back. Pulse, a free app you host yourself, has its own Stress Monitor on a 0 to 3 scale. It is built only from heart rate: how far your still-minute heart rate sits above your own calm baseline, with workouts, sleep and minutes with steps left out ([how Stress Monitor works](/metrics/stress-monitor/)). It does not use EDA or HRV, it does not read Resilience, and it is not an equivalent: it can say your heart rate has been elevated while you were still, not that you feel stressed. Pulse is built and tested with the Fitbit Air only.
+Some people simply want a figure back. Pulse, a free app you host yourself, has its own Stress Monitor on a 0 to 100 scale. It is built mainly from heart rate: how high each 6-minute stretch ranks against your own awake heart rates of the last 30 days, with nightly HRV where there is a reading and workouts left out ([how Stress Monitor works](/metrics/stress-monitor/)). It does not use EDA, it does not read Resilience, and it is not an equivalent: it can say your heart rate has been high for you outside exercise, not that you feel stressed. Pulse is built and tested with the Fitbit Air only.
 
 If you are persistently anxious, can't sleep, or have chest symptoms along with a high resting heart rate, a wearable label is no substitute for talking to a doctor.
 

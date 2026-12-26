@@ -80,7 +80,7 @@ Sleep stages from a wrist sensor are an estimate, and Google does not publish ho
 
 ## How this compares with Pulse's Sleep Performance
 
-Pulse can't show your Google sleep score, because the Google Health API has no sleep score field. It does receive the underlying sleep and stage data, and computes its own Sleep Performance on a 0-100% scale from four published parts: hours asleep against your personal sleep need (50%), sleep efficiency (20%), restorative sleep, meaning deep plus REM (20%), and your sleep consistency over seven days (10%). 85% and above is its Optimal band. The weights are public, the parts are different from Google's six, and the two numbers are not interchangeable ([how Sleep Performance works](/metrics/sleep-performance/)). Pulse is built and tested with the Fitbit Air only.
+Pulse can't show your Google sleep score, because the Google Health API has no sleep score field. It does receive the underlying sleep and stage data, and computes its own Sleep Performance on a 0-100% scale from six published parts: time asleep against your sleep need (35%), deep sleep (20%), REM sleep (20%), how far your heart rate dips (10%), sleep efficiency (7.5%) and how few times you woke (7.5%). 85% and above is its Optimal band. The weights are public, the parts are different from Google's six, and the two numbers are not interchangeable ([how Sleep Performance works](/metrics/sleep-performance/)). Pulse is built and tested with the Fitbit Air only.
 
 For the other score that leans on sleep, see [why Fitbit readiness is often low](/blog/fitbit-readiness-always-low/).
 
