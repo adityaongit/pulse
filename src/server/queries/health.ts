@@ -365,6 +365,8 @@ export async function getMonitor(day: string, ctx: QueryCtx, preloaded?: Map<str
       const lo = num(range.low, 1, v.signed);
       const hi = num(range.high, 1, v.signed);
       if (v.key === "spo2" && status === "low" && value < 95) chip = { tone: "warning", text: "Below 95%" };
+      // A high HRV is good, so it is in range, but the chip must not say it is within the bounds.
+      else if (v.key === "hrv" && status === "in_range" && value > range.high) chip = { tone: "optimal", text: `Above ${hi}` };
       else if (status === "in_range") chip = { tone: "optimal", text: v.key === "spo2" ? `Within ${lo} - 100` : `Within ${lo} - ${hi}` };
       else if (status === "high") chip = { tone: "warning", text: `Elevated, above ${hi}` };
       else if (status === "low") chip = { tone: isWarning({ key: v.key, status }) ? "warning" : "neutral", text: `Low, below ${lo}` };

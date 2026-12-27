@@ -1,10 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "../db";
-import { dailyMetrics, dailyScores, dailyValues, healthRecords } from "../db/schema";
+import { dailyMetrics, dailyScores, dailyValues, healthRecords, intradayDirty } from "../db/schema";
 import { SEED_DAYS } from "../sources/seed/scenario";
-import { copyDb, ctxFor, dayAt, seeded, USER } from "../testing";
-import type { HealthMonitorRow } from "../pipeline";
+import { copyDb, ctxFor, dayAt, OPTS, seeded, USER } from "../testing";
+import { type HealthMonitorRow, recompute } from "../pipeline";
 import { getHealthspan, getMonitor } from "./health";
 import { getHome } from "./home";
 
@@ -70,6 +70,16 @@ describe("a low resting heart rate (issue #99)", () => {
     expect(both.count?.status).toBe("out");
     expect(both.alert).toMatchObject({ count: 1, names: ["Respiratory rate"] });
   });
+});
+
+it("an HRV above its range is good, and its chip does not claim it is within", async () => {
+  const own = await copyDb(db);
+  await own.update(dailyMetrics).set({ hrvMs: 150 }).where(and(eq(dailyMetrics.userId, USER), eq(dailyMetrics.day, today)));
+  await own.insert(intradayDirty).values({ userId: USER, day: today });
+  await recompute(own, OPTS);
+  const hrv = (await getMonitor(today, ctxFor(own))).vitals.find((v) => v.key === "hrv")!;
+  expect(hrv.status).toBe("in_range");
+  expect(hrv.chip).toEqual({ tone: "optimal", text: `Above ${hrv.range!.high.toFixed(1)}` });
 });
 
 describe("getMonitor measurements", () => {
