@@ -66,21 +66,21 @@ Google's help page is also inconsistent about whether Cardio Load is a daily or 
 
 ## How a daily Strain Target differs
 
-Google doesn't expose Cardio Load or Target Load through its API, so Pulse cannot show them. Pulse has its own target: a Strain Target, a range for today on the 0 to 21 Strain scale, set by your Recovery and recent load. It is a different design. Google's target is weekly and follows your four-week average. Pulse's is daily and starts from your Recovery band:
+Google doesn't expose Cardio Load or Target Load through its API, so Pulse cannot show them. Pulse has its own target: a Strain Target, a range for today as a Strain percentage, set by your Recovery and recent Strain. It is a different design. Google's target is weekly and follows your four-week average. Pulse's is daily and moves with your Recovery:
 
-| Today's Recovery | Range |
-|---|---|
-| Green | Base × 1.0 to base × 1.25 |
-| Yellow | Base × 0.8 to base × 1.0 |
-| Red | Base × 0.5 to base × 0.75 |
+| Today's Recovery | Centre of the range | Range around it |
+|---|---|---|
+| 100% | Base + 30% | 10 points below to 30 above |
+| 50% | Base | 7.5 points below to 20 above |
+| 0% | Base - 30% | 5 points below to 10 above |
 
-The base is your average Strain over the last 28 days, today excluded. If your training load (last 7 days against last 28) is above 1.3, the top of the range is capped at your base. Below 0.8, both ends rise by 10%. The range stays between 4 and 19 and at least 2 wide. A base of 12 on a green day gives 12.0 to 15.0. With fewer than 14 days of Strain in the last 28, Pulse uses a starting range marked as an estimate: green 14.0 to 18.0, yellow 10.0 to 14.0, red 6.0 to 10.0.
+Between those rows it moves smoothly. The base comes from your last 14 days of Strain, today excluded, with the newest days counting most and a day without Strain counting as 0. The low end stays between 20 and 120%, the high end between 40 and 120%. A base of 47.9 with a Recovery of 72% gives 46 to 79%. With fewer than 14 days of Strain, Pulse uses the days it has and marks the range as an estimate.
 
 ```sketch
-{"kind": "compare", "alt": "Google's Target Load is a weekly range, while Pulse's Strain Target is a daily range set from Recovery.", "columns": [{"title": "Google Target Load", "tone": "blue", "items": ["A weekly range", "Free: your 4-week average", "Premium: coach sets a Training Focus", "Not available to third-party apps"]}, {"title": "Pulse Strain Target", "tone": "teal", "items": ["A range for today, 0 to 21", "Starts from your Recovery band", "Base: 28-day average Strain", "Training balance caps or lifts it"]}]}
+{"kind": "compare", "alt": "Google's Target Load is a weekly range, while Pulse's Strain Target is a daily range set from Recovery.", "columns": [{"title": "Google Target Load", "tone": "blue", "items": ["A weekly range", "Free: your 4-week average", "Premium: coach sets a Training Focus", "Not available to third-party apps"]}, {"title": "Pulse Strain Target", "tone": "teal", "items": ["A range for today, as a percentage", "Moves with your Recovery", "Base: your last 14 days of Strain", "Wider on a high Recovery"]}]}
 ```
 
-That is the same idea Google uses, a recent ratio against a longer average, applied to a daily range. It does not know your training plan, races or injuries. The details are in [how Strain Target works](/metrics/strain-target/) and [training balance](/metrics/training-balance/).
+Like Google's free target, it starts from what you have been doing, then applies it to a single day. It does not know your training plan, races or injuries. The details are in [how Strain Target works](/metrics/strain-target/) and [training balance](/metrics/training-balance/).
 
 Pulse is a free app you host yourself, built and tested on the Fitbit Air only. Other devices that sync to Google Health send the same data types, but they have not been tested.
 

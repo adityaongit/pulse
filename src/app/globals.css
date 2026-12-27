@@ -223,7 +223,7 @@
   /* Recovery blue: recovery data without a valuation (single-series vitals charts, low stress) */
   --recovery-blue: #67aee6;
 
-  /* Stress 0-3 (low < 1, medium 1-2, high >= 2) */
+  /* Stress 0-100 (low < 30, medium 30-59, high >= 60) */
   --stress-low: var(--recovery-blue);
   --stress-medium: #00f19f;
   --stress-high: #ffa722;

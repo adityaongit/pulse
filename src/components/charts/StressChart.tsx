@@ -16,7 +16,7 @@ import { AXIS, BandGradient, bandPaint, ChartFigure, FadeGradient, GlowDot, GRID
 import { spanAreas, type ChartSpan } from "./IntradayHrChart"
 
 export type StressSeries = {
-  /** 0-3 per still minute; moving minutes are null (gaps). */
+  /** 0-100 per still minute; moving minutes are null (gaps). */
   points: { t: number; value: number | null }[]
   spans?: ChartSpan[]
   /** Today only: the dashed "now" line. */
@@ -29,8 +29,8 @@ export type StressChartProps = {
   variant: "full" | "spark"
 }
 
-// Low from 0, medium from 1, high from 2: one continuous line whose colour follows the level (Bevel's stress chart).
-const BANDS: Band[] = (["low", "medium", "high"] as const).map((l, i) => ({ from: i, color: DATA_COLORS[STRESS_COLOR[l]].css }))
+// Low from 0, medium from 30, high from 60 (lib/bands.ts): one continuous line whose colour follows the level.
+const BANDS: Band[] = (["low", "medium", "high"] as const).map((l, i) => ({ from: [0, 30, 60][i], color: DATA_COLORS[STRESS_COLOR[l]].css }))
 
 function Chart({ s, variant }: { s: StressSeries; variant: "full" | "spark" }) {
   const tz = useOptionalShellCalendar()?.timeZone
@@ -46,7 +46,7 @@ function Chart({ s, variant }: { s: StressSeries; variant: "full" | "spark" }) {
   const latest = [...s.points].reverse().find((p) => p.value !== null)
   const full = variant === "full"
   const summary = latest?.value != null
-    ? `Stress through the day, latest ${formatValue("decimal1", latest.value)}, ${STRESS_WORD[stressLevel(latest.value)].toLowerCase()}, at ${at(latest.t, tz)}.`
+    ? `Stress through the day, latest ${formatValue("int", latest.value)}, ${STRESS_WORD[stressLevel(latest.value)].toLowerCase()}, at ${at(latest.t, tz)}.`
     : "Stress through the day."
 
   return (
@@ -56,7 +56,7 @@ function Chart({ s, variant }: { s: StressSeries; variant: "full" | "spark" }) {
           <BandGradient id={`stress-${id}`} top={top} bottom={bottom} bands={BANDS} />
           <FadeGradient id={`stress-fill-${id}`} color={bandColor(top, BANDS)} from={0.22} />
         </defs>
-        {full && <CartesianGrid {...GRID} horizontalValues={[1, 2, 3]} />}
+        {full && <CartesianGrid {...GRID} horizontalValues={[30, 60, 100]} />}
         {full && spanAreas(s.spans, true)}
         <XAxis
           dataKey="x"
@@ -72,7 +72,7 @@ function Chart({ s, variant }: { s: StressSeries; variant: "full" | "spark" }) {
           minTickGap={24}
           {...AXIS}
         />
-        <YAxis domain={[0, 3]} ticks={[0, 1, 2, 3]} tickFormatter={(v: number) => formatValue("decimal1", v)} width={28} hide={!full} {...AXIS} tickMargin={4} />
+        <YAxis domain={[0, 100]} ticks={[0, 30, 60, 100]} tickFormatter={(v: number) => formatValue("int", v)} width={28} hide={!full} {...AXIS} tickMargin={4} />
         {full && (
           <ChartTooltip
             isAnimationActive={false}
@@ -87,7 +87,7 @@ function Chart({ s, variant }: { s: StressSeries; variant: "full" | "spark" }) {
                   const n = Number(v)
                   return (
                     <TooltipLine color={DATA_COLORS[STRESS_COLOR[stressLevel(n)]].css}>
-                      {formatValue("decimal1", n)} {STRESS_WORD[stressLevel(n)]}
+                      {formatValue("int", n)} {STRESS_WORD[stressLevel(n)]}
                     </TooltipLine>
                   )
                 }}
@@ -128,7 +128,7 @@ function NowTick({ x, y, payload, first, now, tz }: { x?: number | string; y?: n
   )
 }
 
-/** Intraday stress 0-3 with level-coloured lines (spec §5.10). */
+/** Intraday stress 0-100 with level-coloured lines (spec §5.10). */
 export function StressChart({ data, variant }: StressChartProps) {
   const empty =
     variant === "full" ? (

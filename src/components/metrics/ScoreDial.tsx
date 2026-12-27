@@ -29,7 +29,7 @@ export type ScoreDialProps = {
   tags?: MetricTag[]
   /** Extra tags such as "so_far" (today's strain) or "estimate" (forecast). */
   extraTags?: TagKind[]
-  /** Strain Target range on the 0-21 track. */
+  /** Strain Target range on the percent track. */
   target?: readonly [number, number] | null
   /** Overrides the default label ("Recovery", "Strain"…). Required for `stat`. */
   label?: string
@@ -92,16 +92,16 @@ function resolve(p: ScoreDialProps): Resolved {
       }
     }
     case "strain":
-      return { label: p.label ?? "Strain", max: 21, color: DATA_COLORS[dialColor("strain", p.value ?? 0)].css, text: formatValue("decimal1", p.value) }
+      return { label: p.label ?? "Strain", max: 100, color: DATA_COLORS[dialColor("strain", p.value ?? 0)].css, unit: "%", text: formatValue("int", p.value) }
     case "sleep":
       return { label: p.label ?? (lg ? "Sleep performance" : "Sleep"), max: 100, color: DATA_COLORS[dialColor("sleep", p.value ?? 0)].css, unit: "%", text: formatValue("int", p.value) }
     case "gauge": {
       const level = p.value === null ? null : stressLevel(p.value)
       return {
         label: p.label ?? "Stress",
-        max: 3,
+        max: 100,
         color: "transparent",
-        text: formatValue("decimal1", p.value),
+        text: formatValue("int", p.value),
         word: level ? { text: STRESS_WORD[level], className: DATA_COLORS[STRESS_COLOR[level]].text } : undefined,
       }
     }
@@ -137,7 +137,7 @@ export function ScoreDial(props: ScoreDialProps) {
     const ring = compact ? 4 : lg ? 7 : 4
     const pct = (px: number) => `${Math.round((px / r) * 1000) / 10}%`
     const inner = r - 4 - ring
-    // Where the arc's ends (215° and −35°, on the stroke's centre line) fall across the dial, for the 0.0 and 3.0 labels.
+    // Where the arc's ends (215° and −35°, on the stroke's centre line) fall across the dial, for the 0 and 100 labels.
     const end = 50 * (1 - Math.cos((35 * Math.PI) / 180) * ((inner + ring / 2) / r))
     return { ring, outer: pct(r - 4), inner: pct(inner), needleInner: pct(inner - 22), tailStart: (inner - 22) / r, headStart: (inner - 2) / r, end }
   })()
@@ -198,7 +198,7 @@ export function ScoreDial(props: ScoreDialProps) {
               {!empty && (
                 <Pie
                   {...pieBase}
-                  data={markerSlices(value, 3, 0.04).map((v, i) => ({ v, fill: i === 1 ? `url(#${gid}-needle)` : "transparent" }))}
+                  data={markerSlices(value, 100, 1.3).map((v, i) => ({ v, fill: i === 1 ? `url(#${gid}-needle)` : "transparent" }))}
                   startAngle={215}
                   endAngle={-35}
                   cornerRadius={1.5}
@@ -246,7 +246,7 @@ export function ScoreDial(props: ScoreDialProps) {
           <PieChart accessibilityLayer={false} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
             <Pie
               {...pieBase}
-              data={markerSlices((target[0] + target[1]) / 2, 21, 0.2).map((v, i) => ({ v, fill: i === 1 ? "var(--foreground)" : "transparent" }))}
+              data={markerSlices((target[0] + target[1]) / 2, 100, 1).map((v, i) => ({ v, fill: i === 1 ? "var(--foreground)" : "transparent" }))}
               {...ARC}
               innerRadius={radii.inner}
               outerRadius={radii.outer}
@@ -306,10 +306,10 @@ export function ScoreDial(props: ScoreDialProps) {
         <div aria-hidden className="absolute inset-x-0 top-[79%] font-numeric text-xs font-medium text-muted-foreground tabular-nums">
           {/* Each label centred under its end of the arc. */}
           <span className="absolute -translate-x-1/2" style={{ left: `${gauge_.end}%` }}>
-            0.0
+            0
           </span>
           <span className="absolute translate-x-1/2" style={{ right: `${gauge_.end}%` }}>
-            3.0
+            100
           </span>
         </div>
       )}

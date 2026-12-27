@@ -10,9 +10,15 @@ const usage = {
 
 export const MOCK_REPLY = "Your recovery is shown above. **Take it easy** if it is low, and aim for your usual bedtime.";
 
+const factIn = (prompt: string) => {
+  const text = /User message:.*remember that ([^".]+)/i.exec(prompt)?.[1];
+  return text ? JSON.stringify({ memories: [{ text, category: "other", durable: true }] }) : null;
+};
+
 export function mockModel() {
   return new MockLanguageModelV4({
-    doGenerate: async () => ({ content: [{ type: "text", text: "ok" }], finishReason: { unified: "stop", raw: undefined }, usage, warnings: [] }),
+    // "Remember that …" in the message gives one fact to keep; anything else is "ok".
+    doGenerate: async ({ prompt }) => ({ content: [{ type: "text", text: factIn(JSON.stringify(prompt)) ?? "ok" }], finishReason: { unified: "stop", raw: undefined }, usage, warnings: [] }),
     doStream: async ({ prompt }) => {
       const text = [
         { type: "text-start" as const, id: "t1" },

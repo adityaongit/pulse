@@ -151,7 +151,8 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
   </section>
 )
 
-export type LogProps = { vm: LogVM }
+/** `sheetOnly`: no tiles, for a page with its own button (Nutrition). */
+export type LogProps = { vm: LogVM; sheetOnly?: boolean }
 
 const n = (v: number) => v.toLocaleString("en-US")
 const MOOD_LABEL = Object.fromEntries([...MOODS, ...VALENCES].map(([v, l]) => [v, l]))
@@ -179,7 +180,7 @@ function tileValue(k: LogKind, vm: LogVM): { value: string; sub?: string } | nul
 }
 
 /** Journal's Log tiles (spec §11 LG1): one per thing to log, with the day's figure, each opening its sheet. */
-export function Log({ vm }: LogProps) {
+export function Log({ vm, sheetOnly }: LogProps) {
   const { demo } = vm
   const router = useRouter()
   const params = useSearchParams()
@@ -251,44 +252,48 @@ export function Log({ vm }: LogProps) {
 
   return (
     <>
-      {/* Phone: one row that scrolls edge to edge, as the day strip above it; from 768 px every tile fits in one row. */}
-      <ul aria-label="Log" className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-flow-col md:auto-cols-fr md:overflow-visible md:px-0">
-        {vm.kinds.map((k) => {
-          const Icon = ICON[k]
-          const t = tileValue(k, vm)
-          const label = KIND_LABEL[k] === "Ovulation test" ? "Ovulation" : KIND_LABEL[k]
-          return (
-            <li key={k} className="shrink-0 snap-start">
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => openSheet("log", k)}
-                aria-label={t ? `${label}, ${t.value}${t.sub ? ` on ${t.sub}` : ""}. Log ${label.toLowerCase()}` : `Log ${label.toLowerCase()}`}
-                className={cn(
-                  CARD_MATERIAL,
-                  "flex h-24 w-24 flex-col items-start justify-between p-3 text-left md:px-2.5 transition-[scale,--tw-gradient-from] duration-150 ease-standard outline-none hover:from-card-hover focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.96] md:w-full"
-                )}
-              >
-                <span className="flex w-full items-start justify-between text-foreground-secondary">
-                  <Icon aria-hidden className="size-5" strokeWidth={1.75} />
-                  <Plus aria-hidden className="size-4" strokeWidth={2} />
-                </span>
-                <span className="flex min-w-0 flex-col">
-                  {t && (
-                    <span className="truncate font-numeric text-[15px] leading-5 font-bold tabular-nums">
-                      {t.value}
-                      {t.sub && <span className="font-medium text-muted-foreground"> · {t.sub}</span>}
+      {!sheetOnly && (
+        <>
+          {/* Phone: one row that scrolls edge to edge, as the day strip above it; from 768 px every tile fits in one row. */}
+          <ul aria-label="Log" className="-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-flow-col md:auto-cols-fr md:overflow-visible md:px-0">
+            {vm.kinds.map((k) => {
+              const Icon = ICON[k]
+              const t = tileValue(k, vm)
+              const label = KIND_LABEL[k] === "Ovulation test" ? "Ovulation" : KIND_LABEL[k]
+              return (
+                <li key={k} className="shrink-0 snap-start">
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={() => openSheet("log", k)}
+                    aria-label={t ? `${label}, ${t.value}${t.sub ? ` on ${t.sub}` : ""}. Log ${label.toLowerCase()}` : `Log ${label.toLowerCase()}`}
+                    className={cn(
+                      CARD_MATERIAL,
+                      "flex h-24 w-24 flex-col items-start justify-between p-3 text-left md:px-2.5 transition-[scale,--tw-gradient-from] duration-150 ease-standard outline-none hover:from-card-hover focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.96] md:w-full"
+                    )}
+                  >
+                    <span className="flex w-full items-start justify-between text-foreground-secondary">
+                      <Icon aria-hidden className="size-5" strokeWidth={1.75} />
+                      <Plus aria-hidden className="size-4" strokeWidth={2} />
                     </span>
-                  )}
-                  <span className="text-[13px] leading-[18px] font-semibold">{label}</span>
-                </span>
-              </button>
-            </li>
-          )
-        })}
-      </ul>
+                    <span className="flex min-w-0 flex-col">
+                      {t && (
+                        <span className="truncate font-numeric text-[15px] leading-5 font-bold tabular-nums">
+                          {t.value}
+                          {t.sub && <span className="font-medium text-muted-foreground"> · {t.sub}</span>}
+                        </span>
+                      )}
+                      <span className="text-[13px] leading-[18px] font-semibold">{label}</span>
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
 
-      {demo && <p className={cn(CAPTION, "mt-3")}>Demo: what you log stays in Pulse and never reaches Google.</p>}
+          {demo && <p className={cn(CAPTION, "mt-3")}>Demo: what you log stays in Pulse and never reaches Google.</p>}
+        </>
+      )}
 
       <ResponsiveSheet
         open={kind !== null}

@@ -47,26 +47,25 @@ describe("deltaTone", () => {
 });
 
 describe("stress and training load", () => {
-  it("stress levels at 1 and 2", () => {
-    expect(stressLevel(0.9)).toBe("low");
-    expect(stressLevel(1)).toBe("medium");
-    expect(stressLevel(1.9)).toBe("medium");
-    expect(stressLevel(2)).toBe("high");
+  it("stress levels at 30 and 60", () => {
+    expect(stressLevel(29.9)).toBe("low");
+    expect(stressLevel(30)).toBe("medium");
+    expect(stressLevel(59.9)).toBe("medium");
+    expect(stressLevel(60)).toBe("high");
   });
   it("ACWR tones", () => {
     expect(acwrTone(0.7)).toBe("neutral");
     expect(acwrTone(1.1)).toBe("optimal");
-    expect(acwrTone(1.4)).toBe("warning");
-    expect(acwrTone(1.6)).toBe("alert");
+    expect(acwrTone(1.4)).toBe("optimal");
+    expect(acwrTone(1.6)).toBe("warning");
   });
   it("ACWR tone and the Reports band agree at the boundaries", () => {
     const cases = [
       [0.79, "neutral", "LOAD_RAMPING_DOWN"],
       [0.8, "optimal", "LOAD_SWEET_SPOT"],
-      [1.29, "optimal", "LOAD_SWEET_SPOT"],
-      [1.3, "warning", "LOAD_BUILDING_FAST"],
-      [1.49, "warning", "LOAD_BUILDING_FAST"],
-      [1.5, "alert", "LOAD_SPIKING"],
+      [1.49, "optimal", "LOAD_SWEET_SPOT"],
+      [1.5, "warning", "LOAD_BUILDING_FAST"],
+      [2, "alert", "LOAD_SPIKING"],
     ] as const;
     for (const [acwr, tone, band] of cases) {
       expect(acwrTone(acwr), String(acwr)).toBe(tone);

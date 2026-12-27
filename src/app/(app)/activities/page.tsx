@@ -3,6 +3,7 @@ import { activityHref } from "@/lib/url"
 import { cn } from "@/lib/utils"
 import { dayLabel, formatValue, hmm } from "@/lib/format"
 import { ActivityCard, type ActivityKind } from "@/components/metrics/ActivityCard"
+import { ActivityCostList, DetectedRow } from "@/components/metrics/ActivityCost"
 import { DetailShell } from "@/components/shells/DetailShell"
 import { EmptyState } from "@/components/shells/EmptyState"
 import { GROUP_LABEL, MORE_COLUMN } from "@/components/shells/LinkList"
@@ -10,6 +11,7 @@ import { CARD_MATERIAL } from "@/components/ui/card"
 import { ACTIVITY_PAGE_DAYS, getActivities } from "@/server/queries/activities"
 import { userCtx } from "@/server/queries/common"
 import type { ActivitiesVM } from "@/server/queries/types"
+import type { TravelKind, TravelTotals } from "@/server/queries/travelTotals"
 import { CAPTION } from "../_lib/view"
 
 export const metadata = { title: "Activities", description: "Every workout, newest first, grouped by day with its Strain." }
@@ -41,9 +43,10 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/activ
   const kinds = [...new Set(vm.groups.flatMap((g) => g.items.map((a) => a.activityKind)))]
   const kind = kinds.find((k) => k === sp.kind) ?? null
   const groups = vm.groups
-    .map((g) => (kind ? { ...g, items: g.items.filter((a) => a.activityKind === kind) } : g))
-    .filter((g) => g.items.length || (!kind && g.day === vm.today))
+    .map((g) => (kind ? { ...g, items: g.items.filter((a) => a.activityKind === kind), detected: [] } : g))
+    .filter((g) => g.items.length || g.detected.length || (!kind && g.day === vm.today))
   const items = groups.flatMap((g) => g.items)
+  const totals = kind && kind in vm.totals ? vm.totals[kind as TravelKind] : undefined
 
   return (
     <DetailShell
@@ -68,9 +71,11 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/activ
               ))}
             </nav>
           )}
+          {totals && <Totals t={totals} />}
           {groups.map((g) => (
             <Day key={g.day} g={g} today={vm.today} timeZone={timeZone} />
           ))}
+          {!kind && <ActivityCostList vm={vm.cost} />}
           {!items.length && groups.length <= 1 && !vm.older && (
             <EmptyState body="No workouts in the last month. Workouts you record on your Fitbit or phone appear here after they sync." />
           )}
@@ -112,8 +117,35 @@ function Summary({ items, days }: { items: ActivitiesVM["groups"][number]["items
       <dl className={cn(CARD_MATERIAL, "grid grid-cols-3 gap-3 p-4")}>
         {stat(items.length, items.length === 1 ? "Activity" : "Activities")}
         {stat(hmm(minutes), "Time")}
-        {stat(<span className={avg === null ? "text-muted-foreground" : "text-strain-text"}>{formatValue("decimal1", avg)}</span>, "Avg strain")}
+        {stat(<span className={avg === null ? "text-muted-foreground" : "text-strain-text"}>{formatValue("pct", avg)}</span>, "Avg strain")}
       </dl>
+    </section>
+  )
+}
+
+/** Runs, walks and rides: this week's and this month's distance, time and count, beside the whole ones before. */
+function Totals({ t }: { t: TravelTotals }) {
+  const col = (label: string, cur: TravelTotals["week"], prevLabel: string, prev: TravelTotals["week"]) => (
+    <div className="min-w-0 space-y-1">
+      <h3 className={STAT_LABEL}>{label}</h3>
+      <p className="font-numeric text-2xl leading-7 font-bold tabular-nums">{formatValue("decimal1", cur.km)} km</p>
+      <p className="font-numeric text-xs leading-4 text-foreground/85 tabular-nums">
+        {hmm(cur.minutes)} · {cur.count} {cur.count === 1 ? "session" : "sessions"}
+      </p>
+      <p className="font-numeric text-xs leading-4 text-muted-foreground tabular-nums">
+        {prevLabel}: {formatValue("decimal1", prev.km)} km · {hmm(prev.minutes)}
+      </p>
+    </div>
+  )
+  return (
+    <section aria-labelledby="totals-title" className="space-y-2">
+      <h2 id="totals-title" className={GROUP_LABEL}>
+        Totals
+      </h2>
+      <div className={cn(CARD_MATERIAL, "grid grid-cols-2 gap-3 p-4")}>
+        {col("This week", t.week, "Last week", t.lastWeek)}
+        {col("This month", t.month, "Last month", t.lastMonth)}
+      </div>
     </section>
   )
 }
@@ -131,16 +163,19 @@ function Day({ g, today, timeZone }: { g: ActivitiesVM["groups"][number]; today:
           {g.steps !== null && g.dayStrain !== null && " · "}
           {g.dayStrain !== null && (
             <>
-              Day strain <span className="font-bold text-strain-text">{formatValue("decimal1", g.dayStrain)}</span>
+              Day strain <span className="font-bold text-strain-text">{formatValue("pct", g.dayStrain)}</span>
             </>
           )}
         </p>
       </div>
-      {g.items.length ? (
+      {g.items.length || g.detected.length ? (
         // 6 px inset in a 16 px card around the rows' 10 px radius, as on Home (spec §2.4).
         <div className={cn(CARD_MATERIAL, "space-y-1.5 p-1.5")}>
           {g.items.map((a) => (
             <ActivityCard key={a.id} name={a.name} kind={a.activityKind} strain={a.strain} start={a.start} end={a.end} distanceKm={a.distanceKm} paceS={a.paceS} href={activityHref(a.id)} timeZone={timeZone} />
+          ))}
+          {g.detected.map((x) => (
+            <DetectedRow key={x.start} item={x} timeZone={timeZone} />
           ))}
         </div>
       ) : (

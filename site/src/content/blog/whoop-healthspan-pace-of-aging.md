@@ -63,7 +63,7 @@ If something worries you about your health, such as a resting heart rate that ha
 
 ## A different way to use the same idea
 
-If you'd rather see an estimate of this kind from data you already own, Pulse, a free app you host yourself, computes its own Pulse Age and Pace of Aging from your Google Health data ([how Pulse Age works](/metrics/pulse-age/)). It combines fitness, resting heart rate, sleep and activity, each mapped to a published mortality study, averaged over six months, with Pace of Aging from the last 30 days. It needs 5 of the 9 inputs, shows as provisional early on, and stays within 15 years of your real age. It is an estimate, it is not WHOOP's number, and it is built and tested with the Fitbit Air only. Other Google Health devices send similar data but are untested.
+If you'd rather see an estimate of this kind from data you already own, Pulse, a free app you host yourself, computes its own Pulse Age and Pace of Aging from your Google Health data ([how Pulse Age works](/metrics/pulse-age/)). It combines fitness, resting heart rate, sleep and activity, each mapped to a change in mortality risk, over the last 28 days, with Pace of Aging as your Pulse Age divided by your real age. It needs 5 of the 8 inputs and shows as provisional early on. It is an estimate, it is not WHOOP's number, and it is built and tested with the Fitbit Air only. Other Google Health devices send similar data but are untested.
 
 The two will not agree to the year. They use different curves and different reference profiles, and neither company's figure is a measurement of your biological age.
 

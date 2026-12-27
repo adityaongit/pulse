@@ -1,3 +1,4 @@
+import fs from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { days, withDay } from "./days";
 
@@ -61,9 +62,9 @@ test("2. browse the past: calendar panel → a past day → ?d= carries into Rec
 test("3. workout review: Strain → activity → HR and zones", async ({ page }) => {
   const d = days().past!;
   await page.goto(withDay("/strain", d));
-  await page.getByRole("region", { name: "Activities" }).getByRole("link", { name: /^Running/ }).click();
+  await page.getByRole("region", { name: "Activities" }).getByRole("link", { name: /^(Easy run|Tempo run|Long run|Intervals|Running)/ }).click();
   await expect(page).toHaveURL(/\/activity\/[^/]+$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Running" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^(Easy run|Tempo run|Long run|Intervals|Running)$/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Heart rate" }).getByRole("figure")).toBeVisible();
   await expect(page.getByRole("region", { name: "Time in zones" }).getByRole("listitem")).toHaveCount(6);
   await page.getByRole("link", { name: "Back" }).click();
@@ -229,20 +230,71 @@ test("Home header: dials, then scroll, then the ring row under a fixed top row",
   await expect(page.getByRole("img", { name: /-day streak$/ })).toBeInViewport();
 });
 
-test("10. My Day's +: the action menu → Add activity explains, Complete your journal opens the check-in", async ({ page }) => {
+test("10. My Day's +: Add activity saves a workout, which can be deleted; Complete your journal opens the check-in", async ({ page }) => {
   await page.goto("/");
   const plus = page.getByRole("button", { name: "Add to today" });
   await plus.click();
   const menu = page.getByRole("menu");
-  // Only entries Pulse has data for; Start activity, Strength trainer and Share live stay off (src/lib/features.ts).
-  await expect(menu.getByRole("menuitem")).toHaveText([/Add activity/i, /Complete your journal/i]);
+  // Strength trainer and Share live stay off (src/lib/features.ts).
+  await expect(menu.getByRole("menuitem")).toHaveText([/Start activity/i, /Add activity/i, /Complete your journal/i]);
   await menu.getByRole("menuitem", { name: /Add activity/i }).click();
-  const info = page.getByRole("dialog", { name: "Add an activity" });
-  await expect(info).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(info).toBeHidden();
+  const form = page.getByRole("dialog", { name: "Add activity" });
+  await form.getByRole("button", { name: "Select activity" }).click();
+  await page.getByRole("searchbox", { name: "Search for activities" }).fill("table tennis");
+  await page.getByRole("button", { name: "Table tennis" }).click();
+  const day = days().past!;
+  await form.getByLabel("Start time").fill(`${day}T13:00`);
+  await form.getByLabel("End time").fill(`${day}T13:40`);
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form).toBeHidden();
+  await page.goto(withDay("/", day));
+  await page.getByRole("link", { name: /Table tennis/i }).first().click();
+  await expect(page).toHaveURL(/\/activity\/pulse-/);
+  await page.getByRole("button", { name: "More for this activity" }).click();
+  await page.getByRole("menuitem", { name: /Delete/i }).click();
+  await page.getByRole("dialog", { name: "Delete activity?" }).getByRole("button", { name: "Delete" }).click();
+  await expect(page).not.toHaveURL(/\/activity\/pulse-/);
+
+  await page.goto("/");
   await plus.click();
   await page.getByRole("menu").getByRole("menuitem", { name: /Complete your journal/i }).click();
   await expect(page).toHaveURL(url("/?checkin=1"));
   await expect(page.getByRole("dialog", { name: "Journal" })).toBeVisible();
+});
+
+test("Edit Home hides a section and Reset brings it back", async ({ page }) => {
+  const bank = page.getByRole("link", { name: /Energy Bank/ });
+  await page.goto(withDay("/", days().past));
+  await expect(bank.first()).toBeVisible();
+  await page.getByRole("button", { name: "Edit Home" }).click();
+  const sheet = page.getByRole("dialog", { name: "Edit Home" });
+  await sheet.getByRole("button", { name: "Remove Energy Bank" }).click();
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(bank).toHaveCount(0);
+  await page.getByRole("button", { name: "Edit Home" }).click();
+  await sheet.getByRole("button", { name: "Reset" }).click();
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(bank.first()).toBeVisible();
+});
+
+test("a backup downloads and restores", async ({ page }) => {
+  await page.goto("/more/data");
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Back up" }).click();
+  const file = await (await download).path();
+  await page.getByLabel("Backup file").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: await fs.readFile(file) });
+  await page.getByRole("dialog", { name: "Restore a backup?" }).getByRole("button", { name: "Restore" }).click();
+  await expect(page.getByText("Backup restored")).toBeVisible();
+});
+
+test("search finds a screen by another name, from the keyboard", async ({ page }) => {
+  await page.goto("/");
+  // As in journey 2: a key pressed before hydration does nothing, so press until Search opens.
+  await expect(async () => {
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
+    await expect(page).toHaveURL(/\/search/, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await page.getByRole("searchbox").fill("body battery");
+  await page.getByRole("link", { name: "Energy Bank" }).click();
+  await expect(page).toHaveURL(/\/health\/energy/);
 });

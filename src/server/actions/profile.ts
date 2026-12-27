@@ -2,10 +2,12 @@
 // Onboarding and Settings › Profile (U19). One action for both: onboarding sends `onboarding=1` and moves on to Home.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { currentUser, SIGNED_OUT } from "../auth";
 import { getDb } from "../db";
-import { ProfileInput, saveProfile } from "../profile";
+import { ProfileInput, saveHrZones, saveProfile, saveSleepGoal, SleepGoalInput } from "../profile";
 import { requestSync } from "../worker";
+import type { ActionResult } from "./journal";
 
 export type ProfileFormState =
   | { ok: true; error?: undefined; fields?: undefined }
@@ -23,6 +25,8 @@ export async function saveProfileAction(_: ProfileFormState, form: FormData): Pr
     sex: form.get("sex") ?? undefined,
     maxHr: optional(form.get("maxHr")),
     heightCm: optional(form.get("heightCm")),
+    // Absent on onboarding, whose form does not ask: the stored value stays.
+    waistCm: form.has("waistCm") ? optional(form.get("waistCm")) : undefined,
     timeZone: form.get("timeZone") ?? undefined,
     timeFormat: typeof timeFormat === "string" && timeFormat !== "" ? timeFormat : undefined,
   });
@@ -36,4 +40,29 @@ export async function saveProfileAction(_: ProfileFormState, form: FormData): Pr
   revalidatePath("/", "layout");
   if (form.get("onboarding") === "1") redirect("/");
   return { ok: true };
+}
+
+/** Settings › Goals: the sleep goal. Rescores the history when the hours change. */
+export async function saveSleepGoalAction(input: SleepGoalInput): Promise<ActionResult> {
+  const user = await currentUser();
+  if (!user) return SIGNED_OUT;
+  const r = SleepGoalInput.safeParse(input);
+  if (!r.success) return { ok: false, error: r.error.issues[0].message };
+  await saveSleepGoal(getDb(), user.userId, r.data);
+  requestSync({ userId: user.userId, force: true });
+  revalidatePath("/", "layout");
+  return { ok: true, data: undefined };
+}
+
+/** Settings › Goals: the person's own heart-rate zone starts, or null for automatic. */
+export async function saveHrZonesAction(input: number[] | null): Promise<ActionResult> {
+  const user = await currentUser();
+  if (!user) return SIGNED_OUT;
+  const zones = z.array(z.number()).nullable().safeParse(input);
+  if (!zones.success) return { ok: false, error: "Enter a whole number of bpm for each zone." };
+  const r = await saveHrZones(getDb(), user.userId, zones.data);
+  if ("error" in r) return { ok: false, error: r.error };
+  if (r.changed) requestSync({ userId: user.userId, force: true });
+  revalidatePath("/", "layout");
+  return { ok: true, data: undefined };
 }

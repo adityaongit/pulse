@@ -2,19 +2,22 @@
 
 import Link from "next/link"
 import * as React from "react"
-import { FlaskConical, ChevronRight } from "lucide-react"
+import { useSearchParams } from "next/navigation"
+import { FlaskConical, ChevronRight, Search } from "lucide-react"
 import { BandIcon } from "@/components/brand/BandIcon"
 import { useSyncing } from "@/lib/sync-activity"
 import { cn } from "@/lib/utils"
 import { COLUMN_WIDTH } from "./column"
 import { ago, agoShort } from "@/lib/format"
+import { dayHref, parseDay } from "@/lib/url"
+import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useNow } from "@/hooks/use-now"
 import { DateSwitcher, type DateSwitcherProps } from "./DateSwitcher"
 import { SyncNowButton } from "./SyncNowButton"
-import { useClock, useShellStatus, type ShellStatus } from "./ShellStatus"
+import { useClock, useShellCalendar, useShellStatus, type ShellStatus } from "./ShellStatus"
 
 // The pieces every header shares (spec §4.3, §4.4): the ground fill, the 24 px fade, sync status.
 
@@ -171,11 +174,29 @@ export function HeaderRow({ left, center, right, className }: { left?: React.Rea
   )
 }
 
+/** Opens Search from a tab root, carrying the selected day. Laptops have it in the sidebar. */
+function SearchLink() {
+  const { today } = useShellCalendar()
+  const { d } = parseDay(useSearchParams().get("d") ?? undefined, today)
+  return (
+    <Button asChild variant="ghost" size="icon-touch" className="hover:bg-foreground/8 xl:hidden">
+      <Link href={dayHref("/search", d, today)} aria-label="Search">
+        <Search aria-hidden strokeWidth={1.75} className="size-[22px]" />
+      </Link>
+    </Button>
+  )
+}
+export const SearchButton = () => (
+  <React.Suspense fallback={<span className="size-11 xl:hidden" />}>
+    <SearchLink />
+  </React.Suspense>
+)
+
 /** Health, Journal and More (spec §4.3 "Other tab roots"): centred title, sync status, optional date pill under it. */
 export function TitleHeader({ title, dateSwitcher }: { title: string; dateSwitcher?: DateSwitcherProps }) {
   return (
     <HeaderFrame>
-      <HeaderRow center={<h1 className={cn(HEADER_TITLE, "truncate")}>{title}</h1>} right={<SyncStatus />} className={cn("h-11 px-4 md:h-13 md:px-6 xl:px-8", COLUMN_WIDTH)} />
+      <HeaderRow left={<SearchButton />} center={<h1 className={cn(HEADER_TITLE, "truncate")}>{title}</h1>} right={<SyncStatus />} className={cn("h-11 px-4 md:h-13 md:px-6 xl:px-8", COLUMN_WIDTH)} />
       {dateSwitcher && (
         <div className="flex justify-center pt-1">
           <DateSwitcher {...dateSwitcher} />

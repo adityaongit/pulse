@@ -189,6 +189,21 @@ export const stepsDays = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.bucket] })],
 );
 
+/**
+ * HRV samples (RMSSD, ms), same layout as hr_days: Fitbit writes one every 5 minutes through the night. The engine labels
+ * them by sleep stage for Stress and Energy Bank; the nightly mean stays in daily_metrics.hrv_ms.
+ */
+export const hrvDays = pgTable(
+  "hrv_days",
+  {
+    userId: userId(),
+    bucket: integer("bucket").notNull(),
+    offsets: integer("offsets").array().notNull(),
+    values: real("values").array().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.bucket] })],
+);
+
 export const dailyMetrics = pgTable(
   "daily_metrics",
   {
@@ -379,6 +394,8 @@ export const dailyScores = pgTable(
     strain: jsonb("strain"),
     activities: jsonb("activities"),
     sessionRhrBpm: real("session_rhr_bpm"),
+    /** Stretches of elevated heart rate with no workout recorded (autoWorkout.ts), shown only. */
+    detected: jsonb("detected"),
     // Stage 2
     recovery: jsonb("recovery"),
     sleep: jsonb("sleep"),
@@ -391,6 +408,8 @@ export const dailyScores = pgTable(
     healthspan: jsonb("healthspan"),
     fitness: jsonb("fitness"),
     journalImpact: jsonb("journal_impact"),
+    hrvStatus: jsonb("hrv_status"),
+    training: jsonb("training"),
   },
   (t) => [primaryKey({ columns: [t.userId, t.day] })],
 );
@@ -462,12 +481,34 @@ export const profile = pgTable("profile", {
   /** Measured max HR; null means estimate it from age. */
   maxHr: integer("max_hr"),
   heightCm: real("height_cm"),
+  /** Waist, cm: sharpens Pulse's own VO2 max estimate (Nes 2011). */
+  waistCm: real("waist_cm"),
+  /** The sleep goal in hours, and whether the person set it or took the automatic estimate. Null: 7.5 h. */
+  sleepGoalHours: real("sleep_goal_hours"),
+  sleepGoalMethod: text("sleep_goal_method", { enum: ["manual", "automatic"] }),
+  /** The person's own lower bounds of zones 1 to 5, bpm. Null: 50, 60, 70, 80 and 90 % of max HR. */
+  hrZones: jsonb("hr_zones").$type<number[]>(),
   /** IANA zone the person lives in: their days start at local midnight there. Chosen at onboarding. */
   timeZone: text("time_zone").notNull(),
   /** How clock times are shown. Display only: a change does not recompute scores. */
   timeFormat: text("time_format", { enum: ["24", "12"] }).notNull().default("24"),
   updatedAt: ts("updated_at").notNull(),
 });
+
+/**
+ * A person's own choices that change no score: the weekly plan, goals, nutrition targets, what Home shows, coach memories.
+ * One row per key (src/server/prefs.ts); a missing row means the defaults.
+ */
+export const userPrefs = pgTable(
+  "user_prefs",
+  {
+    userId: userId(),
+    key: text("key").notNull(),
+    data: jsonb("data").notNull(),
+    updatedAt: ts("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
 
 /** A photo uploaded in Settings; it wins over the Google one. */
 export const avatars = pgTable("avatars", {
@@ -565,6 +606,57 @@ export const pushSubscriptions = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.endpoint] })],
 );
+
+/**
+ * Personal access tokens for the MCP endpoint (/api/mcp): one row per token a person made in Settings. Only the SHA-256
+ * of the token is stored (it is shown once, at creation); `last_used_at` is when an agent last authenticated with it.
+ */
+export const mcpTokens = pgTable(
+  "mcp_tokens",
+  {
+    userId: userId(),
+    id: serial("id").notNull(),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    createdAt: ts("created_at").notNull(),
+    lastUsedAt: ts("last_used_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.id] }), unique("mcp_tokens_hash").on(t.tokenHash)],
+);
+
+/** OAuth grants own all credentials, so revocation also invalidates pending codes atomically. */
+export const mcpOAuthGrants = pgTable("mcp_oauth_grants", {
+  userId: userId(),
+  clientId: text("client_id").notNull(),
+  clientName: text("client_name").notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.clientId] })]);
+
+export const mcpOAuthCodes = pgTable("mcp_oauth_codes", {
+  userId: userId(),
+  clientId: text("client_id").notNull(),
+  codeHash: text("code_hash").notNull(),
+  codeChallenge: text("code_challenge").notNull(),
+  redirectUri: text("redirect_uri").notNull(),
+  resource: text("resource").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.codeHash] }), unique("mcp_oauth_codes_hash").on(t.codeHash), foreignKey({ columns: [t.userId, t.clientId], foreignColumns: [mcpOAuthGrants.userId, mcpOAuthGrants.clientId] }).onDelete("cascade")]);
+
+export const mcpOAuthAccessTokens = pgTable("mcp_oauth_access_tokens", {
+  userId: userId(),
+  clientId: text("client_id").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  resource: text("resource").notNull(),
+  scope: text("scope").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.tokenHash] }), unique("mcp_oauth_access_tokens_hash").on(t.tokenHash), foreignKey({ columns: [t.userId, t.clientId], foreignColumns: [mcpOAuthGrants.userId, mcpOAuthGrants.clientId] }).onDelete("cascade")]);
+
+export const mcpOAuthRefreshTokens = pgTable("mcp_oauth_refresh_tokens", {
+  userId: userId(),
+  clientId: text("client_id").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  resource: text("resource").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.tokenHash] }), unique("mcp_oauth_refresh_tokens_hash").on(t.tokenHash), foreignKey({ columns: [t.userId, t.clientId], foreignColumns: [mcpOAuthGrants.userId, mcpOAuthGrants.clientId] }).onDelete("cascade")]);
 
 /** Tables holding a user's synced Google data and what was computed from it (cleared on a Google account switch). */
 export const SYNCED_TABLES = [

@@ -108,8 +108,10 @@ describe("recompute on the 180-day seed", () => {
     await recompute(later, OPTS);
     expect(await days(later)).toHaveLength(181);
     expect(await rowsBefore(later, dayAt(179))).toBe(await rowsBefore(db, dayAt(179)));
-    // Today itself gained the rest of the day, so its strain moves; its recovery does not.
-    expect(await json<RecoveryRow>(later, "recovery", dayAt(179))).toEqual(await json<RecoveryRow>(db, "recovery", dayAt(179)));
+    // Today itself gained the rest of the day, so its strain moves; its recovery does not. The forecast for tomorrow
+    // reads today's strain so far, so it is left out.
+    const morning = async (d: Db) => ({ ...(await json<RecoveryRow>(d, "recovery", dayAt(179))), forecast: null });
+    expect(await morning(later)).toEqual(await morning(db));
   });
 
   it("scopes by user: another user's recompute leaves this user's rows alone", async () => {
@@ -205,19 +207,22 @@ describe("scale contracts", () => {
     expect(checked).toBeGreaterThan(150);
   });
 
-  it("stores Effort on 0–100 and Strain Target on 0–21", () => {
+  it("stores Effort on 0–100 and Strain Target on the percent scale", () => {
     const efforts = allDays.map((d) => js<{ effort: number | null }>("strain", d).effort).filter((e): e is number => e != null);
     expect(efforts.length).toBeGreaterThan(170);
     expect(Math.max(...efforts)).toBeLessThanOrEqual(100);
     // A training day's Effort is above 21, so it cannot be on the 0–21 axis.
     expect(Math.max(...efforts)).toBeGreaterThan(21);
+    let targets = 0;
     for (const d of allDays) {
       const t = js<StrainTargetRow>("strain_target", d);
       if (t.reason !== null) continue;
-      expect(t.low).toBeGreaterThanOrEqual(4);
-      expect(t.high).toBeLessThanOrEqual(19);
-      expect(t.high - t.low).toBeGreaterThanOrEqual(2 - 1e-9);
+      expect(t.low, d).toBeGreaterThanOrEqual(20);
+      expect(t.high, d).toBeLessThanOrEqual(120);
+      expect(t.high, d).toBeGreaterThan(t.low);
+      targets++;
     }
+    expect(targets).toBeGreaterThan(150);
   });
 
   it("feeds Training load one row per calendar day: 0 on a worn rest day, null only when the band was off", () => {
@@ -233,15 +238,13 @@ describe("scale contracts", () => {
 });
 
 describe("recovery gating on the seed", () => {
-  it("days 1–7 calibrate with the nights left, and day 8 is the first score", () => {
-    for (let i = 0; i < 7; i++) {
-      const r = js<RecoveryRow>("recovery", dayAt(i));
-      expect(r).toMatchObject({ value: null, reason: "calibrating", nightsLeft: 7 - i });
-    }
-    const first = js<RecoveryRow>("recovery", dayAt(7));
+  it("the first night has no baseline; Recovery shows from the second, provisional until 60 days span its data", () => {
+    expect(js<RecoveryRow>("recovery", dayAt(0))).toMatchObject({ value: null, reason: "calibrating", nightsLeft: 1 });
+    const first = js<RecoveryRow>("recovery", dayAt(1));
     expect(first.value).toBeTypeOf("number");
     expect(first.provisional).toBe(true);
-    expect(js<RecoveryRow>("recovery", dayAt(30)).provisional).toBe(false);
+    expect(js<RecoveryRow>("recovery", dayAt(59)).provisional).toBe(true);
+    expect(js<RecoveryRow>("recovery", dayAt(70)).provisional).toBe(false);
   });
 
   it("the no-HRV night and the band-off nights get reasons, not scores", () => {
@@ -250,11 +253,20 @@ describe("recovery gating on the seed", () => {
     expect(js<RecoveryRow>("recovery", dayAt(157))).toMatchObject({ value: null, reason: "band_not_worn" });
   });
 
-  it("the skin-temperature gap leaves its baseline stale on day 100, and the term drops", () => {
-    const r = js<RecoveryRow>("recovery", dayAt(100));
-    expect(r.stale).toContain("skinTemp");
-    expect(r.terms).not.toContain("skinTemp");
-    expect(js<RecoveryRow>("recovery", dayAt(101)).terms).toContain("skinTemp");
+  it("skin temperature only ever lowers Recovery; nights without it have no temperature term", () => {
+    for (const d of allDays) {
+      const r = js<RecoveryRow>("recovery", d);
+      const t = r.drivers.find((x) => x.label === "SKIN_TEMPERATURE");
+      if (t) expect(t.deltaPoints, d).toBeLessThanOrEqual(0);
+      if (r.inputs.skinTempDev == null) expect(r.terms, d).not.toContain("skinTemp");
+    }
+    // Every night with a baseline is within a few degrees of it; one without a baseline has no deviation at all.
+    for (const d of allDays) {
+      const dev = js<RecoveryRow>("recovery", d).inputs.skinTempDev;
+      if (metrics.get(d)?.temp_baseline_c == null) expect(dev, d).toBeNull();
+      else if (dev != null) expect(Math.abs(dev), d).toBeLessThan(5);
+    }
+    expect(js<RecoveryRow>("recovery", dayAt(120)).inputs.skinTempDev).toBeTypeOf("number");
   });
 });
 
@@ -265,7 +277,7 @@ describe("Google's inputs first (docs/research/google-vs-pulse-metrics.md)", () 
     for (const d of [dayAt(120), dayAt(157)]) {
       const s1 = js<Stage1Day>("strain", d);
       const reserve = s1.maxHr - s1.restingHr;
-      expect(s1.zoneLower).toEqual([0.5, 0.6, 0.7, 0.8, 0.9].map((e) => Math.round((s1.restingHr + e * reserve) * 10) / 10));
+      expect(s1.zoneLower).toEqual([0.4, 0.6, 0.7, 0.8, 0.9].map((e) => Math.round((s1.restingHr + e * reserve) * 10) / 10));
       expect(s1.zoneSeconds).toHaveLength(5);
     }
   });
@@ -276,17 +288,33 @@ describe("Google's inputs first (docs/research/google-vs-pulse-metrics.md)", () 
     expect(js<Stage1Day>("strain", dayAt(120))).toMatchObject({ restingHr: rhr, restingHrSource: "daily" });
   });
 
-  it("skin temperature: nightly − Google's baseline; Health Monitor takes Google's ranges", () => {
+  it("skin temperature: nightly − Google's baseline; Health Monitor's ranges are the last 30 nights'", () => {
     const d = dayAt(120);
     const dev = (metric(d, "nightly_temp_c") as number) - (metric(d, "temp_baseline_c") as number);
-    expect(js<RecoveryRow>("recovery", d).inputs.skinTempDev).toBeCloseTo(dev, 9);
+    expect(js<RecoveryRow>("recovery", d).inputs.skinTempDev).toBeCloseTo(Math.round(dev * 100) / 100, 9);
     const hm = js<HealthMonitorRow>("health_monitor", d);
     if (hm.reason !== null) throw new Error("no health monitor");
-    const by = Object.fromEntries(hm.vitals.map((v) => [v.key, v]));
-    expect(by.restingHr).toMatchObject({ rangeSource: "google", range: { low: metric(d, "rhr_range_low"), high: metric(d, "rhr_range_high") } });
-    expect(by.hrv).toMatchObject({ rangeSource: "google", range: { low: metric(d, "hrv_range_low"), high: metric(d, "hrv_range_high") } });
-    const sd = metric(d, "temp_sd_c") as number;
-    expect(by.skinTempDev).toMatchObject({ rangeSource: "google", range: { low: -2 * sd, high: 2 * sd } });
-    expect(by.resp.rangeSource).toBe("pulse");
+    for (const v of hm.vitals) {
+      expect(v.rangeSource, v.key).toBe("pulse");
+      if (v.value == null || !v.range) continue;
+      if (v.status === "low") expect(v.value, v.key).toBeLessThan(v.range.low + 0.01);
+      else if (v.status === "high") expect(v.value, v.key).toBeGreaterThan(v.range.high - 0.01);
+      else if (v.key !== "hrv") expect(v.value, v.key).toBeLessThanOrEqual(v.range.high + 0.01);
+    }
+  });
+
+  it("Health Monitor's HRV is one-sided: a night above the band is in range", () => {
+    let above = 0;
+    for (const d of allDays) {
+      const hm = js<HealthMonitorRow>("health_monitor", d);
+      if (hm.reason !== null) continue;
+      const hrv = hm.vitals.find((v) => v.key === "hrv")!;
+      expect(hrv.status, d).not.toBe("high");
+      if (hrv.value != null && hrv.range && hrv.value > hrv.range.high) {
+        above++;
+        expect(hrv.status, d).toBe("in_range");
+      }
+    }
+    expect(above).toBeGreaterThan(0);
   });
 });

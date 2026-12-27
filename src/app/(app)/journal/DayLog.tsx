@@ -28,7 +28,8 @@ const NOT_LISTED = `Total from Google Health. Entries from other apps are listed
 /** What the entry sheet shows: one entry, or a weigh-in's weight and body fat together. */
 type Open = { title: string; kicker: string; entries: LoggedEntry[] }
 
-function Group({ icon: Icon, title, total, kind, vm, children }: { icon: LucideIcon; title: string; total?: string; kind: LogKind; vm: LogVM; children: React.ReactNode }) {
+function Group({ icon: Icon, title, total, kind, vm, hidden, children }: { icon: LucideIcon; title: string; total?: string; kind: LogKind; vm: LogVM; hidden?: boolean; children: React.ReactNode }) {
+  if (hidden) return null
   return (
     <section aria-label={title} className="border-t border-border py-2 first:border-t-0">
       <div className="flex min-h-11 items-center gap-3">
@@ -62,8 +63,8 @@ function Row({ e, title, detail, time, onOpen }: { e: LoggedEntry; title: string
 
 const Empty = ({ children }: { children: React.ReactNode }) => <p className={cn(CAPTION, "pb-2")}>{children}</p>
 
-/** Journal's day log (spec §11 LG1): the selected day's entries, grouped, each opening a sheet with its details. */
-export function DayLog({ vm }: { vm: LogVM }) {
+/** Journal's day log (spec §11 LG1): the selected day's entries, grouped, each opening a sheet with its details. `foodOnly`: Nutrition's list. */
+export function DayLog({ vm, foodOnly }: { vm: LogVM; foodOnly?: boolean }) {
   const router = useRouter()
   const [open, setOpen] = React.useState<Open | null>(null)
   // What the sheet shows: kept while it animates closed, so it never empties mid-way.
@@ -115,7 +116,7 @@ export function DayLog({ vm }: { vm: LogVM }) {
   return (
     <>
       <Card className="gap-0 px-4 py-1 xl:px-5">
-        <Group icon={ICON.water} title="Water" total={vm.water.total ? `${n(vm.water.total)} ml` : undefined} kind="water" vm={vm}>
+        <Group icon={ICON.water} title="Water" total={vm.water.total ? `${n(vm.water.total)} ml` : undefined} kind="water" vm={vm} hidden={foodOnly}>
           {vm.water.entries.length ? (
             <ul aria-label="Drinks" className="flex flex-wrap gap-2 pb-2">
               {vm.water.entries.map((e) => (
@@ -181,7 +182,7 @@ export function DayLog({ vm }: { vm: LogVM }) {
           ))}
         </Group>
 
-        <Group icon={ICON.weight} title="Body" kind="weight" vm={vm}>
+        <Group icon={ICON.weight} title="Body" kind="weight" vm={vm} hidden={foodOnly}>
           {vm.body.weighins.length ? (
             vm.body.weighins.map((w, i) => weighin(w, i === vm.body.weighins.length - 1))
           ) : (
@@ -189,7 +190,7 @@ export function DayLog({ vm }: { vm: LogVM }) {
           )}
         </Group>
 
-        <Group icon={ICON.mood} title="Mood and symptoms" kind="mood" vm={vm}>
+        <Group icon={ICON.mood} title="Mood and symptoms" kind="mood" vm={vm} hidden={foodOnly}>
           {vm.moods.length + vm.symptoms.length ? (
             [...vm.moods, ...vm.symptoms]
               .sort((a, b) => a.ts - b.ts)
@@ -200,7 +201,7 @@ export function DayLog({ vm }: { vm: LogVM }) {
         </Group>
 
         {vm.cycle.length > 0 && (
-          <Group icon={ICON.period} title="Cycle" kind="period" vm={vm}>
+          <Group icon={ICON.period} title="Cycle" kind="period" vm={vm} hidden={foodOnly}>
             {vm.cycle.map((e) => {
               const when = e.type === "menstrual-period" ? dayLabel(e.day, vm.today) : time(e.ts)
               return <Row key={e.id} e={e} title={e.title} detail={e.detail} time={when} onOpen={() => show({ title: e.title, kicker: when, entries: [e] })} />

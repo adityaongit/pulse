@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rows, sql } from "./db";
 import { dailyMetrics } from "./db/schema";
-import { getProfile, ProfileInput, saveProfile } from "./profile";
+import { getProfile, ProfileInput, saveHrZones, saveProfile, saveSleepGoal } from "./profile";
 import { wholeYears } from "./time";
 import { addUser, freshDb, seeded, USER } from "./testing";
 
@@ -16,7 +16,7 @@ describe("profile", () => {
     const db = await freshDb();
     await saveProfile(db, USER, input);
     // Age 36 on 2026-10-02: 208 - 0.7 * 36 = 182.8
-    expect(await getProfile(db, USER, "2026-10-02")).toEqual({ birthDate: "1990-06-15", sex: "female", maxHr: 183, maxHrSource: "estimated", heightCm: 165, timeZone: "Asia/Kolkata", timeFormat: "24" });
+    expect(await getProfile(db, USER, "2026-10-02")).toEqual({ birthDate: "1990-06-15", sex: "female", maxHr: 183, maxHrSource: "estimated", heightCm: 165, timeZone: "Asia/Kolkata", timeFormat: "24", engineMaxHr: 184, waistCm: null, sleepGoal: null, hrZones: null });
     // Birthday not reached yet, age 35: 183.5
     expect((await getProfile(db, USER, "2026-06-14"))!.maxHr).toBe(184);
     await saveProfile(db, USER, { ...input, maxHr: 190 });
@@ -56,6 +56,35 @@ describe("profile", () => {
     expect(await saveProfile(db, USER, { ...input, timeZone: "UTC", timeFormat: "12" })).toBe(false);
     expect(await dirty()).toBe(0);
     expect(await getProfile(db, USER, "2026-10-02")).toMatchObject({ timeZone: "UTC", timeFormat: "12" });
+  });
+
+  it("a new sleep goal or new heart-rate zones rescore every day; the same ones, or impossible zones, do not", async () => {
+    const db = await seeded();
+    const count = async (q: ReturnType<typeof sql>) => (await rows<{ n: number }>(db, q))[0].n;
+    const days = await count(sql`select count(distinct day) n from daily_metrics where user_id = ${USER}`);
+    const dirty = async () => {
+      const n = await count(sql`select count(*) n from intraday_dirty`);
+      await db.execute(sql`delete from intraday_dirty`);
+      return n;
+    };
+    await saveProfile(db, USER, { ...input, maxHr: 190 });
+    await dirty();
+    await saveSleepGoal(db, USER, { hours: 7.5, method: "manual" });
+    expect(await dirty()).toBe(days);
+    await saveSleepGoal(db, USER, { hours: 7.5, method: "manual" });
+    expect(await dirty()).toBe(0);
+    const zones = [100, 120, 140, 160, 175];
+    expect(await saveHrZones(db, USER, zones)).toEqual({ changed: true });
+    expect(await dirty()).toBe(days);
+    expect(await getProfile(db, USER)).toMatchObject({ hrZones: zones, sleepGoal: { hours: 7.5 } });
+    expect(await saveHrZones(db, USER, zones)).toEqual({ changed: false });
+    expect(await saveHrZones(db, USER, [100, 120, 110, 160, 175])).toHaveProperty("error");
+    expect(await dirty()).toBe(0);
+    // Saving the profile form leaves both alone.
+    await saveProfile(db, USER, { ...input, maxHr: 190, waistCm: 80 });
+    expect(await getProfile(db, USER)).toMatchObject({ hrZones: zones, sleepGoal: { hours: 7.5 }, waistCm: 80 });
+    expect(await saveHrZones(db, USER, null)).toEqual({ changed: true });
+    expect((await getProfile(db, USER))!.hrZones).toBeNull();
   });
 
   it("validates input, coercing form strings", () => {

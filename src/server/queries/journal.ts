@@ -1,5 +1,6 @@
 import type { ImpactMetric, TagImpact } from "@/core/algorithms/journalImpact";
 import type { JournalImpactRow } from "../pipeline";
+import { MOOD_LABEL, MOOD_TAG, readMoods } from "../pipeline/mood";
 import { addDays } from "../time";
 import { and, desc, eq, gte, isNotNull, lte } from "drizzle-orm";
 import { behavior, questionOf } from "@/lib/behaviors";
@@ -18,6 +19,9 @@ async function tagsOf(ctx: QueryCtx): Promise<JournalTag[]> {
     .orderBy(t.position, t.seq);
   return rows.map((r) => ({ tag: r.tag, label: r.label, question: questionOf(r.tag, r.label), section: behavior(r.tag)?.section ?? "custom", isDefault: r.isDefault, hidden: r.hidden }));
 }
+
+/** Labels by tag, the logged mood included. */
+const labelsOf = (tags: JournalTag[]) => new Map<string, string>([...tags.map((t) => [t.tag, t.label] as const), [MOOD_TAG, MOOD_LABEL]]);
 
 /** More › Behaviours and Select Behaviors: every tag, hidden ones included. */
 export async function getBehaviours(ctx: QueryCtx): Promise<BehavioursVM> {
@@ -56,7 +60,7 @@ export async function getJournal(day: string, ctx: QueryCtx): Promise<JournalVM>
     latestImpact(ctx),
     ctx.db.select({ text: n.text }).from(n).where(and(eq(n.userId, ctx.userId), eq(n.day, day))),
   ]);
-  const label = new Map(tags.map((t) => [t.tag, t.label]));
+  const label = labelsOf(tags);
   const byDay = new Map<string, typeof entries>();
   for (const e of entries) byDay.set(e.day, [...(byDay.get(e.day) ?? []), e]);
 
@@ -106,8 +110,9 @@ export async function getJournalInsights(metric: ImpactMetricKey = "recovery", c
   const impact = await latestImpact(ctx);
   if (!impact) return { metric, unit, items: [], needsMore: [] };
   const from = addDays(impact.asOf, -90);
-  const [tags, entries, rows] = await Promise.all([tagsOf(ctx), entriesBetween(ctx, from, addDays(impact.asOf, -1)), loadDays(ctx, addDays(from, 1), impact.asOf)]);
-  const label = new Map(tags.map((t) => [t.tag, t.label]));
+  const [tags, answers, moods, rows] = await Promise.all([tagsOf(ctx), entriesBetween(ctx, from, addDays(impact.asOf, -1)), readMoods(ctx.db, ctx.userId), loadDays(ctx, addDays(from, 1), impact.asOf)]);
+  const entries = [...answers, ...moods.filter((m) => m.day >= from && m.day < impact.asOf)];
+  const label = labelsOf(tags);
   const outcome = (day: string) => {
     const r = rows.get(day);
     return key === "recovery" ? r?.recovery?.value : key === "hrvZ" ? r?.recovery?.hrvZ : r?.sleep?.performance;

@@ -66,7 +66,7 @@ PAI answers: "Have I done enough over the week to count as active?" A daily stra
 
 A person with a PAI of 120 can still have a recovery problem today, if they stacked three hard days in a row. A person with a PAI of 40 might be in fine shape and just coming off a rest week. Neither number tells you what to do this morning.
 
-For the daily side, Pulse, a free app you host yourself, computes a 0 to 21 Strain from your heart rate across the day, using your heart-rate reserve and a log scale ([how Strain works](/metrics/strain/)). It reads data from Google Health, is tested with the Fitbit Air only, and does not compute PAI. If you are comparing a weekly total with a daily load on a Fitbit, [Cardio Load vs Strain](/blog/cardio-load-vs-strain/) covers that pair.
+For the daily side, Pulse, a free app you host yourself, computes Strain as a percentage from your heart rate and steps across the day, on a curve that flattens as it grows ([how Strain works](/metrics/strain/)). It reads data from Google Health, is tested with the Fitbit Air only, and does not compute PAI. If you are comparing a weekly total with a daily load on a Fitbit, [Cardio Load vs Strain](/blog/cardio-load-vs-strain/) covers that pair.
 
 ## What to do with the number
 

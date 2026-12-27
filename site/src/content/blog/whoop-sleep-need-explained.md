@@ -65,13 +65,13 @@ If you sleep nine or more hours routinely and still feel exhausted, or you snore
 
 ## A published version of the same idea
 
-If you'd like to see the arithmetic laid out, Pulse, a free app you host yourself, computes Sleep Performance and a Sleep Planner from Google Health sleep data. Its [Sleep Performance](/metrics/sleep-performance/) score is 50% hours against need, 20% efficiency, 20% restorative sleep (deep plus REM) and 10% consistency. Its need is the upper quartile of your last 28 nights, between 8 and 9.5 hours.
+If you'd like to see the arithmetic laid out, Pulse, a free app you host yourself, computes Sleep Performance and a Sleep Planner from Google Health sleep data. Its [Sleep Performance](/metrics/sleep-performance/) score is 35% time asleep against need, 20% deep sleep, 20% REM sleep, 10% heart-rate dip, 7.5% efficiency and 7.5% for how few times you woke. Its need starts from a goal of 7.5 hours, or your own, and stays between 6.5 and 11 hours.
 
 ```sketch
-{"kind": "bars", "alt": "Pulse's Sleep Performance weights: 50% hours, 20% efficiency, 20% restorative sleep, 10% consistency.", "unit": "%", "max": 100, "tones": ["sleep"], "bars": [{"label": "Hours vs need", "value": 50}, {"label": "Efficiency", "value": 20}, {"label": "Restorative sleep", "value": 20}, {"label": "Consistency", "value": 10}], "caption": "Pulse's published weights."}
+{"kind": "bars", "alt": "Pulse's Sleep Performance weights: 35% time asleep, 20% deep sleep, 20% REM sleep, 10% heart-rate dip, 7.5% efficiency, 7.5% wake-ups.", "unit": "%", "max": 100, "tones": ["sleep"], "bars": [{"label": "Time asleep vs need", "value": 35}, {"label": "Deep sleep", "value": 20}, {"label": "REM sleep", "value": 20}, {"label": "Heart-rate dip", "value": 10}, {"label": "Efficiency", "value": 7.5}, {"label": "Few wake-ups", "value": 7.5}], "caption": "Pulse's published weights."}
 ```
 
-The [Sleep Planner](/metrics/sleep-planner/) then adds 3 minutes for each Strain point above your 28-day average, plus 20% of your sleep debt, minus today's naps, and counts back from your usual wake time to give bedtimes for 100%, 85% and 70% of that need. These are Pulse's own numbers and differ from WHOOP's: for example, Pulse scores restorative sleep where WHOOP uses sleep stress. Pulse is tested with the Fitbit Air only, and its planner needs 7 main sleeps before it gives bedtimes.
+The [Sleep Planner](/metrics/sleep-planner/) adds up to 1.7 hours for the day's Strain, plus half your sleep debt, at most an hour, and counts back from your usual wake time to give bedtimes for 100%, 85% and 70% of that need. These are Pulse's own numbers and differ from WHOOP's: for example, Pulse scores deep sleep, REM sleep and a heart-rate dip where WHOOP uses consistency and sleep stress. Pulse is tested with the Fitbit Air only, and its planner needs 7 main sleeps before it gives bedtimes.
 
 ## Sources
 

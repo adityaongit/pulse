@@ -73,7 +73,7 @@ An occasional gap is not worth chasing. If it is every night for a week with ful
 
 ## What it does to scores that use HRV
 
-Anything built on nightly HRV has to decide what to do with a gap. Google does not say how Daily Readiness treats one. Pulse's Recovery is documented: a night Fitbit could not stage has no HRV, so that night gets no Recovery score at all rather than a guess, and after more than 14 nights without HRV the first night back is not scored. The first score needs 7 nights of HRV, and the score is marked Provisional until 14. Missing nights don't get filled in with an average. [How HRV is used](/metrics/hrv/) and [how Recovery works](/metrics/recovery/) explain what it does with the nightly value.
+Anything built on nightly HRV has to decide what to do with a gap. Google does not say how Daily Readiness treats one. Pulse's Recovery is documented: a night Fitbit could not stage has no HRV, so that night gets no Recovery score at all rather than a guess. The first score comes on your second night, once there is an earlier night to compare with, and the score is marked Provisional until your data spans 60 days. Missing nights don't get filled in with an average. [How HRV is used](/metrics/hrv/) and [how Recovery works](/metrics/recovery/) explain what it does with the nightly value.
 
 Pulse is a free app you host yourself, built and tested on the Fitbit Air only. Other devices that sync to Google Health send the same data types, but they have not been tested.
 

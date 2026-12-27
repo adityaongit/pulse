@@ -12,7 +12,7 @@ import { EmptyState } from "@/components/shells/EmptyState"
 import { MetricState } from "@/components/shells/MetricState"
 import { useClock, useOptionalShellCalendar } from "@/components/shells/ShellStatus"
 import { ReasonPlaceholder } from "@/components/metrics/ReasonPlaceholder"
-import { AXIS, BandGradient, bandPaint, ChartFigure, FadeGradient, GlowDot, GRID, LINE_CURSOR, Pill, TOOLTIP_CLASS, TooltipLine, useSeriesAnimation, type Band } from "./ChartFrame"
+import { AXIS, BandGradient, bandPaint, ChartFigure, FadeGradient, GlowDot, GRID, LINE_CURSOR, TOOLTIP_CLASS, TooltipLine, useSeriesAnimation, type Band } from "./ChartFrame"
 import { spanAreas } from "./IntradayHrChart"
 
 export type EnergySeries = {
@@ -23,12 +23,12 @@ export type EnergySeries = {
   naps?: { start: number; end: number }[]
 }
 
-export type EnergyBankChartProps = { data: Metric<EnergySeries> | null | undefined }
+export type EnergyBankChartProps = { data: Metric<EnergySeries> | null | undefined; /** Take a stretched card's spare height (ChartFigure). */ grow?: boolean }
 
 // Energy bands like Recovery: red ≤ 33, yellow 34-66, green ≥ 67.
 const BANDS: Band[] = [0, 34, 67].map((from) => ({ from, color: DATA_COLORS[recoveryColor(from)].css }))
 
-function Chart({ e }: { e: EnergySeries }) {
+function Chart({ e, grow }: { e: EnergySeries; grow?: boolean }) {
   const tz = useOptionalShellCalendar()?.timeZone
   const at = useClock()
   const anim = useSeriesAnimation()
@@ -46,7 +46,7 @@ function Chart({ e }: { e: EnergySeries }) {
   const summary = `Energy from ${at(first, tz)}: started at ${formatValue("int", startV)} percent, now ${formatValue("int", latest?.value)} percent.`
 
   return (
-    <ChartFigure summary={summary} config={{ all: { label: "Energy", color: "var(--recovery-green)" } }} className="h-[140px]">
+    <ChartFigure summary={summary} config={{ all: { label: "Energy", color: "var(--recovery-green)" } }} className={grow ? "h-[140px] xl:h-auto xl:min-h-[140px]" : "h-[140px]"} grow={grow}>
       <ComposedChart data={data} accessibilityLayer margin={{ top: 18, right: 8, bottom: 0, left: 0 }}>
         <CartesianGrid {...GRID} />
         <defs>
@@ -81,6 +81,7 @@ function Chart({ e }: { e: EnergySeries }) {
           connectNulls={false}
           {...anim}
         />
+        {/* Dots only: the card lists the drains below, so no label covers the line. */}
         {drains.map((d) => {
           const y = valueAt(d.t)
           return y === null ? null : (
@@ -91,17 +92,6 @@ function Chart({ e }: { e: EnergySeries }) {
               r={3}
               fill="var(--warning)"
               stroke="none"
-              // A pill chip above the point, so the drain reads as a marker, not loose text over the line.
-              label={({ viewBox }: { viewBox?: { x?: number; y?: number; width?: number } }) => (
-                <Pill
-                  x={(viewBox?.x ?? 0) + (viewBox?.width ?? 0) / 2}
-                  y={(viewBox?.y ?? 0) - 12}
-                  anchor="middle"
-                  text={`${formatValue("int", -d.amount)} ${d.label}`}
-                  fill="color-mix(in srgb, var(--warning) 16%, var(--card))"
-                  color="var(--warning)"
-                />
-              )}
             />
           )
         })}
@@ -114,7 +104,7 @@ function Chart({ e }: { e: EnergySeries }) {
 }
 
 /** another app's Energy Bank in the reference app's language (spec §5.9). */
-export function EnergyBankChart({ data }: EnergyBankChartProps) {
+export function EnergyBankChart({ data, grow }: EnergyBankChartProps) {
   const empty = (
     <div className="grid place-items-center">
       <EmptyState body="Energy Bank starts once you wake up." />
@@ -131,7 +121,7 @@ export function EnergyBankChart({ data }: EnergyBankChartProps) {
         </div>
       )}
     >
-      {(e) => (e.points.some((p) => p.value !== null) ? <Chart e={e} /> : empty)}
+      {(e) => (e.points.some((p) => p.value !== null) ? <Chart e={e} grow={grow} /> : empty)}
     </MetricState>
   )
 }

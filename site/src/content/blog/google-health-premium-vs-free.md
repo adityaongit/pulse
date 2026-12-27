@@ -74,7 +74,7 @@ If the answer to all four is no, the subscription would be paying for features y
 
 ## What Premium doesn't give you
 
-Premium doesn't change the data the watch collects, and it doesn't add the recovery or strain figures people sometimes expect from a subscription band. Google's scores are Readiness (a 0-100 figure, with 65 and above counted as High), Cardio Load and the Sleep Score. There's no Strain on a 0-21 scale and no morning Recovery percentage. If you want those without a subscription, [Pulse](/) is a free app you host yourself that computes them from the same Google Health data; it needs Docker and your own Google Cloud project, and it's built and tested with a Fitbit Air only. There's a fuller side-by-side on the [Google Health Premium comparison page](/compare/google-health-premium/).
+Premium doesn't change the data the watch collects, and it doesn't add the recovery or strain figures people sometimes expect from a subscription band. Google's scores are Readiness (a 0-100 figure, with 65 and above counted as High), Cardio Load and the Sleep Score. There's no daily Strain score and no morning Recovery percentage. If you want those without a subscription, [Pulse](/) is a free app you host yourself that computes them from the same Google Health data; it needs Docker and your own Google Cloud project, and it's built and tested with a Fitbit Air only. There's a fuller side-by-side on the [Google Health Premium comparison page](/compare/google-health-premium/).
 
 ## A sensible way to decide
 

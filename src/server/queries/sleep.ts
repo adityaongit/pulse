@@ -1,4 +1,3 @@
-import { FEATURES } from "@/lib/features";
 import { metricHref, trendHref } from "@/lib/url";
 import { and, eq } from "drizzle-orm";
 import { sleepSegments, sleepSessions } from "../db/schema";
@@ -11,6 +10,7 @@ import {
   loadDays,
   maybe,
   ms,
+  nightNeedMin,
   none,
   ok,
   planVM,
@@ -35,9 +35,19 @@ const status = (v: number | null | undefined, optimal: number, sufficient: numbe
 
 const hoursPct = (r: DayRow) => {
   const m = r.sleep?.main;
-  return m && r.sleep ? (m.asleepMin / (r.sleep.needHours * 60)) * 100 : null;
+  return m && r.sleep ? (m.asleepMin / nightNeedMin(r.sleep)!) * 100 : null;
 };
 const efficiencyPct = (r: DayRow) => (r.sleep?.main ? r.sleep.main.efficiency * 100 : null);
+const restorativeMin = (r: DayRow) => (r.sleep?.main?.deepMin != null && r.sleep.main.remMin != null ? r.sleep.main.deepMin + r.sleep.main.remMin : null);
+const restorativePct = (r: DayRow) => {
+  const min = restorativeMin(r);
+  const asleep = r.sleep?.main?.asleepMin;
+  return min !== null && asleep ? (min / asleep) * 100 : null;
+};
+/** Sleep Stress as Sleep Performance's fourth part reads it (sleepStress.ts). */
+const stressPct = (r: DayRow) => (r.sleep?.main ? r.sleep.stressPct : null);
+/** Lower is better. A guess, there are no published bands: under 10% optimal, under 20% sufficient. */
+const stressStatus = (v: number | null | undefined): SleepStatus | undefined => (!finite(v) ? undefined : v < 10 ? "optimal" : v < 20 ? "sufficient" : "poor");
 
 export async function getSleep(day: string, ctx: QueryCtx): Promise<SleepVM> {
   const today = todayOf(ctx);
@@ -56,13 +66,13 @@ export async function getSleep(day: string, ctx: QueryCtx): Promise<SleepVM> {
     const sv = st?.(v);
     return { key, label, metric: maybe(v, r), ...(unit && { unit }), average: mean, ...(sd !== undefined && { sd }), direction: "up", ...(sv && { status: sv }) };
   };
-  // The reference app's four rows, each opening its Trend View; restorative sleep sits under the stages instead.
+  // Each row opens its Trend View.
   const summary = [
     { ...stat("hours", "Hours vs. needed", hoursPct, "%", (v) => status(v, 85, 70)), href: trendHref("hours_need") },
     { ...stat("consistency", "Sleep consistency", (r) => r.sleep?.consistency, "%", (v) => status(v, 80, 70), main ? "calibrating" : reason), href: trendHref("consistency") },
     { ...stat("efficiency", "Sleep efficiency", efficiencyPct, "%", (v) => status(v, 85, 75)), href: trendHref("efficiency") },
-    // Built, off until Pulse scores stress during sleep (the stress model leaves sleep minutes out).
-    ...(FEATURES.sleepStress ? [{ ...stat("sleepStress", "High sleep stress", () => null, "%", undefined, "no_data"), href: trendHref("sleep_stress") }] : []),
+    { ...stat("restorative", "Restorative sleep", restorativePct, "%", (v) => status(v, 40, 30)), href: trendHref("restorative") },
+    { ...stat("sleepStress", "Sleep stress", stressPct, "%", stressStatus, main ? "insufficient_hr_data" : reason), direction: "down" as const, href: trendHref("sleep_stress") },
   ];
 
   // Last night's need is the plan made the evening before.
@@ -88,7 +98,6 @@ export async function getSleep(day: string, ctx: QueryCtx): Promise<SleepVM> {
     { ...stat("debt", "Sleep debt", (r) => (r.sleep?.main ? r.sleep.debtMin : null), "min"), direction: "down" as const },
   ];
 
-  const restorativeMin = (r: DayRow) => (r.sleep?.main?.deepMin != null && r.sleep.main.remMin != null ? r.sleep.main.deepMin + r.sleep.main.remMin : null);
   const restPrior = priorStats(rows, day, restorativeMin);
   const restNow = row ? restorativeMin(row) : null;
   const restorative: SleepVM["restorative"] = finite(restNow)
@@ -243,7 +252,7 @@ export function insightOf(rows: Map<string, DayRow>, day: string, tz: string): s
     return `Your sleep was ${word}. Consistency is the easiest win: you went to bed ${Math.abs(Math.round(shift))} minutes ${shift > 0 ? "later" : "earlier"} than usual.`;
   }
   if (finite(consistency) && consistency < 70) return `Your sleep was ${word}. Keeping a steadier bedtime and wake time would lift your consistency.`;
-  const need = row?.sleep ? row.sleep.needHours * 60 : null;
+  const need = nightNeedMin(row?.sleep);
   if (need && main.asleepMin < need * 0.85) return `Your sleep was ${word}. You slept ${Math.round(need - main.asleepMin)} minutes less than you needed; an earlier night helps.`;
   return `Your sleep was ${word}. You kept to your usual schedule and slept close to your need.`;
 }

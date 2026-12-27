@@ -52,7 +52,7 @@ export function useSeriesAnimation() {
   return { isAnimationActive: !reduced, animationDuration: 500, animationEasing: "ease-out" as const }
 }
 
-/** Dashed, faint horizontal lines (WHOOP and Bevel both dash theirs). */
+/** Dashed, faint horizontal lines (both reference apps dash theirs). */
 export const GRID = { vertical: false, stroke: "var(--chart-grid)", strokeDasharray: "3 4" } as const
 export const AXIS = { tickLine: false, axisLine: false, tickMargin: 8 } as const
 /** A card-coloured outline under a point label, so a line crossing it never strikes through the digits. */

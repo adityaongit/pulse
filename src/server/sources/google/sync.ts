@@ -11,12 +11,13 @@
 // Each type runs on its own: a failure records the GoogleError's safe message (status and code,
 // never a body or token) in its sync_state row and the next type carries on. A chunk's rows and its
 // cursor commit in one transaction, so an interrupted backfill resumes where it stopped.
-import { and, eq, getTableColumns, getTableName, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, eq, getTableColumns, getTableName, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { getConfig } from "../../config";
 import { type Db, getDb, row } from "../../db";
 import { dailyMetrics, dailyValues, exercises, healthRecords, hrDays, intradayDirty, oauthTokens, sleepSegments, sleepSessions, stepsDays, syncState } from "../../db/schema";
 import { LOG_DAYS } from "@/lib/log";
+import { PULSE_SOURCE } from "../../exercises";
 import { importEntries, pruneEntries } from "../../log";
 import { getProfile } from "../../profile";
 import { mergeSamples } from "../../samples";
@@ -34,6 +35,7 @@ import {
   mapExtra,
   mapHeartRate,
   mapHeight,
+  mapHrv,
   mapLogEntries,
   mapRecords,
   mapRollup,
@@ -67,7 +69,7 @@ type Job =
   | { key: string; kind: "rollup"; type: RollupType }
   | { key: string; kind: "extra"; type: ExtraType }
   | { key: string; kind: "records"; type: "electrocardiogram" | "irregular-rhythm-notification" }
-  | { key: string; kind: "sleep" | "exercise" | "hr" | "steps" | "height"; type: DataTypeId };
+  | { key: string; kind: "sleep" | "exercise" | "hr" | "hrv" | "steps" | "height"; type: DataTypeId };
 
 /** Shown-only extras (src/lib/extraMetrics.ts). heart-rate's roll-up gets its own key: "heart-rate" is the sample list. */
 export const EXTRA_JOBS: Job[] = [
@@ -95,6 +97,7 @@ const JOBS: Job[] = [
   { key: "time-in-heart-rate-zone", kind: "rollup", type: "time-in-heart-rate-zone" },
   // Personal ranges (rhr/hrv) are not fetched: the API answers UNSUPPORTED_DATA_TYPE_ACTION to a roll-up on the
   // daily types (checked on a real account, 2026-10-03), so Health Monitor keeps Pulse's own ranges.
+  { key: "heart-rate-variability", kind: "hrv", type: "heart-rate-variability" },
   { key: "heart-rate", kind: "hr", type: "heart-rate" },
   // Last, so the scored data lands first; each fails on its own (a scope granted later, a 400 on a new type).
   ...EXTRA_JOBS,
@@ -346,13 +349,16 @@ function writer(tz: string, userId: number) {
     return changed;
   }
 
-  /** Deletes the user's rows of `table` with `col` in the window whose id Google did not return. Returns their days. */
+  /**
+   * Deletes the user's rows of `table` with `col` in the window whose id Google did not return, and returns their days.
+   * Workouts made in Pulse were never in Google, so they stay.
+   */
   async function prune(db: Db, table: typeof sleepSessions | typeof exercises, col: PgColumn, win: TimeWindow, returned: { id: string }[]) {
     const keep = new Set(returned.map((r) => r.id));
     const held = await db
       .select({ id: table.id, day: table.day })
       .from(table)
-      .where(and(eq(table.userId, userId), gte(col, win.start), lt(col, win.end)));
+      .where(and(eq(table.userId, userId), ne(table.source, PULSE_SOURCE), gte(col, win.start), lt(col, win.end)));
     const gone = held.filter((r) => !keep.has(r.id));
     if (!gone.length) return [];
     const ids = gone.map((r) => r.id);
@@ -387,6 +393,12 @@ function writer(tz: string, userId: number) {
       }
       case "hr":
         return writeHr(db, mapHeartRate(points), win);
+      case "hrv": {
+        // As heart rate (writeHr): an empty or unreadable answer never wipes a window.
+        const hrv = mapHrv(points);
+        if (hrv.size) for (const ts of await mergeSamples(db, "hrv", userId, win, hrv, "replace")) dirty.add(dayOf(ts));
+        break;
+      }
       case "steps": {
         // Max with the stored minute too: a multi-minute interval that starts before the re-fetch
         // window must not shrink the minutes it spills into.

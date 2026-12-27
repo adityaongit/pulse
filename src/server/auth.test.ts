@@ -8,6 +8,7 @@ import { parseConfig, type Config } from "./config";
 import { type Db, rows, sql } from "./db";
 import { invites, profile, user } from "./db/schema";
 import { DEMO_EMAIL, DEMO_PASSWORD } from "./demo";
+import { createToken, userForToken } from "./mcp/tokens";
 import { ensureDemoUser, seedPull } from "./sources/seed/generate";
 import { freshDb, NOW, TZ, USER } from "./testing";
 
@@ -107,6 +108,19 @@ describe("better-auth", () => {
     expect(await rows(db, sql`select id from "user" where id = ${id}`)).toEqual([]);
     expect((await counts(USER)).profile).toBe(1);
     expect(await codeOf(getAuth().api.signInEmail({ body: { email: ADA.email, password: ADA.password } }))).toBe("INVALID_EMAIL_OR_PASSWORD");
+  });
+
+  it("a new password disconnects the person's agents, and a refused change does not", async () => {
+    const id = Number((await getAuth().api.signUpEmail({ body: ADA })).user.id);
+    const token = await createToken(db, id, "Agent");
+    const theirs = await createToken(db, USER, "Other");
+    const headers = await signedIn(ADA.email, ADA.password);
+    const change = (currentPassword: string) => codeOf(getAuth().api.changePassword({ headers, body: { currentPassword, newPassword: "difference-engine", revokeOtherSessions: true } }));
+    expect(await change("wrong-password")).not.toBe("ok");
+    expect(await userForToken(db, token)).toBe(id);
+    expect(await change(ADA.password)).toBe("ok");
+    expect(await userForToken(db, token)).toBeNull();
+    expect(await userForToken(db, theirs)).toBe(USER);
   });
 
   it("sign-up is closed on a demo instance and with DISABLE_SIGNUP", async () => {

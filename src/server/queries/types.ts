@@ -3,10 +3,14 @@ import type { BehaviorChip } from "@/core/algorithms/behaviorChips";
 // View models returned by server/queries, one per screen (spec §7). Shapes mirror the U12 kit props
 // (src/lib/reasons.ts Metric, ZoneBars' ZoneRow, DriverList's DriverItem…), importing only types from the kit.
 // Conventions: instants are epoch **milliseconds** (as the kit's charts and cards take them), days are
-// local `YYYY-MM-DD`, Strain is on the reference app's 0–21 scale, and no number is ever NaN or ±Infinity.
+// local `YYYY-MM-DD`, Strain is a percent and Stress runs 0–100 (docs/algorithms), and no number is ever NaN or ±Infinity.
+import type { AutoSleepGoal } from "@/core/engine/sleep";
+import type { PulseAgePlanItem } from "@/core/engine/pulseAge";
 import type { DashboardKey } from "@/lib/dashboard";
 import type { FormatKey, TimeFormat } from "@/lib/format";
 
+import type { TrainingEffectVM } from "./training";
+import type { TravelKind, TravelTotals } from "./travelTotals";
 import type { ChipTone, GoodDirection, RecoveryBand as Band, StressLevel } from "@/lib/bands";
 import type { Metric, MetricTag, ReasonCode } from "@/lib/reasons";
 
@@ -105,7 +109,7 @@ export type EnergyBankVM = {
   charged: number;
   /** Negative. */
   drained: number;
-  /** Every 5 minutes from wake. */
+  /** Every 5 minutes from where the day's curve starts (midnight when it carries on from yesterday, else wake). */
   curve: TimePoint[];
   drains: { label: string; kind: "workout" | "activity" | "stress"; start: number; amount: number }[];
   naps: { start: number; end: number }[];
@@ -122,7 +126,7 @@ export type HomeVM = {
   dials: {
     sleep: Metric<number>;
     recovery: Metric<number>;
-    /** 0–21. */
+    /** Percent of a full day's load; can pass 100. */
     strain: Metric<number>;
     strainTarget: [number, number] | null;
     soFar: boolean;
@@ -130,9 +134,10 @@ export type HomeVM = {
     reason: { reason: ReasonCode; nightsLeft?: number } | null;
   };
   monitorAlert: { kind: "flagged" | "illness"; count: number; names: string[] } | null;
-  monitor: Metric<{ inRange: number; total: number; flagged: number }>;
+  /** `flagged`: vitals worth a warning; a low resting heart rate is `lowRhr` instead. */
+  monitor: Metric<{ inRange: number; total: number; flagged: number; lowRhr: boolean }>;
   stress: Metric<{ value: number; level: StressLevel; at: number | null; dayAverage: boolean }>;
-  activities: { title: "Today’s activities" | "Activities"; items: TimelineItem[] };
+  activities: { title: "Today’s activities" | "Activities"; items: TimelineItem[]; detected: DetectedItem[] };
   energyBank: Metric<EnergyBankVM>;
   tonight: Metric<SleepPlanVM>;
   keyStats: KeyStat[];
@@ -151,7 +156,7 @@ export type HomeVM = {
   plan: { title: string; daysLeft: number; /** 0-1 */ done: number } | null;
   /** The Stress Monitor dashboard tile's line; null when the tile is not on the dashboard. */
   stressChart: Metric<StressDayChart> | null;
-  /** The 7 days ending on `day`, oldest first: Strain 0-21 and Recovery %. */
+  /** The 7 days ending on `day`, oldest first: Strain % and Recovery %. */
   strainRecovery: { day: string; strain: number | null; recovery: number | null }[];
 };
 
@@ -193,9 +198,32 @@ export type ActivitiesVM = {
   today: string;
   /** How many days back the list reaches. */
   days: number;
-  groups: { day: string; items: ActivityItem[]; minutes: number; steps: number | null; dayStrain: number | null }[];
+  groups: { day: string; items: ActivityItem[]; minutes: number; steps: number | null; dayStrain: number | null; detected: DetectedItem[] }[];
   /** True when workouts exist before the window, so "Show older" has something to load. */
   older: boolean;
+  cost: ActivityCostVM;
+  /** Runs, walks and rides: this week's and month's running totals beside the ones before. */
+  totals: Partial<Record<TravelKind, TravelTotals>>;
+};
+
+/** A stretch of raised heart rate with no workout recorded (stage 1, autoWorkout.ts): shown for reference, never scored. */
+export type DetectedItem = { kind: "walk" | "run" | "cardio"; label: string; start: number; end: number; avgHr: number; steps: number | null };
+
+/** One kind's Activity Cost; `change` and `nextMorning` are Recovery points. */
+export type ActivityCostEntry = { kind: ActivityKind; name: string; sessions: number } & (
+  | { reason: null; change: number; nextMorning: number; daysToBaseline: number | null; confidence: "building" | "solid" }
+  | { reason: "not_enough_data" }
+);
+
+/** What each kind of workout costs next-morning Recovery, over all history. */
+export type ActivityCostVM = {
+  /** Mean Recovery the kinds are measured against; null with no Recovery yet. */
+  baseline: number | null;
+  /** "rest": days with no workout in the week before; "all": every day (too few rest days). */
+  baselineKind: "rest" | "all";
+  /** Workouts with a next-morning Recovery a kind needs before it is measured. */
+  minSessions: number;
+  items: ActivityCostEntry[];
 };
 
 export type StrainVM = {
@@ -219,6 +247,8 @@ export type ActivityVM = {
   day: string;
   name: string;
   kind: ActivityKind;
+  /** Made in Pulse, so it can be renamed and deleted here; a synced one cannot. */
+  own: boolean;
   start: number;
   end: number;
   strain: Metric<number>;
@@ -229,6 +259,8 @@ export type ActivityVM = {
   /** Cardio and muscular shares of the strain (0-1). Always null until a source estimates muscular load. */
   split: { cardio: number; muscular: number } | null;
   stats: KeyStat[];
+  /** The longest distance or fastest pace of the last `of` earlier ones of its kind; null with neither. */
+  bests: { longest: boolean; fastest: boolean; of: number } | null;
   insight: string | null;
   hr: Metric<HrChart>;
   zones: Metric<ZoneRow[]>;
@@ -236,6 +268,10 @@ export type ActivityVM = {
   /** How the zones are set: five on heart-rate reserve from the day's resting and max heart rate. */
   zoneNote: string;
   hrr: Metric<{ value: number; tone: ChipTone; label: "Good" | "Typical" | "Low" }>;
+  /** Its Aerobic Training Effect; null without enough heart rate. */
+  trainingEffect: TrainingEffectVM | null;
+  /** This kind's Activity Cost, with the Recovery the morning after this workout. */
+  cost: (Omit<ActivityCostVM, "items"> & { item: ActivityCostEntry; nextMorning: number | null }) | null;
 };
 
 // ── Sleep ────────────────────────────────────────────────────────────────────
@@ -282,12 +318,12 @@ export type SleepVM = {
    * each spell awake fell across the night (`at` and `width` as 0-1 of bed to wake).
    */
   efficiency: Metric<{ pct: number; average: number | null; sd?: number; asleepMin: number; awakeMin: number; wakeEvents: number | null; wakes: { at: number; width: number }[] }>;
-  /** Sleep Stress (`FEATURES.sleepStress`): no source yet, so always `no_data` (spec §11 R33). */
+  /** Sleep Stress by level (`FEATURES.sleepStress`): Pulse knows only the high share, a `summary` row, so always `no_data` (spec §11 R33). */
   sleepStress: Metric<SleepStressNight>;
   planner: Metric<SleepPlanVM & { weekdayWake: boolean }>;
 };
 
-/** A night's stress: the share in high stress against the prior 30 nights, the 0-3 line, and minutes at each level. */
+/** A night's stress: the share in high stress against the prior 30 nights, the 0-100 line, and minutes at each level. */
 export type SleepStressNight = {
   pct: number;
   average: number | null;
@@ -316,12 +352,16 @@ export type Vital = {
 export type HealthHubVM = {
   day: string;
   /** `paceDelta`: this week's Pace of Aging minus last week's; null without both. */
-  healthspan: Metric<{ pulseAge: number; deltaYears: number; pace: number; paceDelta: number | null }>;
+  healthspan: Metric<{ pulseAge: number; deltaYears: number; pace: number | null; paceDelta: number | null }>;
   monitor: Metric<{ vitals: { key: VitalKey; short: string; status: Vital["status"] }[]; inRange: number; total: number }>;
   stress: Metric<{ highMin: number; typicalHighMin: number | null; /** Today’s weekday, short ("Mon"). */ weekday: string; spark: TimePoint[] }>;
   fitness: Metric<{ vo2max: number; category: string; percentile: number; acwr: number | null; acwrTone: ChipTone | null }>;
-  /** The newest band reading (epoch ms), today or not. */
-  heartRate: { t: number; bpm: number } | null;
+  /** The newest band reading (epoch ms), today or not, and the 30 minutes ending there (a null minute is a gap). */
+  heartRate: { t: number; bpm: number; recent: (number | null)[] } | null;
+  /** Energy Bank's level now, 0-100; null until there is one. */
+  energy: number | null;
+  /** Food logged today; null with none. */
+  nutrition: { kcal: number; protein: number | null } | null;
 };
 
 /** Minute-mean heart rate (`t` epoch ms, a null minute is a gap) and the newest sample; the live route's answer too. */
@@ -345,10 +385,8 @@ export type HealthspanContributor = {
   group: "sleep" | "strain" | "fitness";
   label: string;
   unit: string;
-  /** The 6-month mean the score uses. */
+  /** The mean of the 28 days Pulse Age uses. */
   metric: Metric<number>;
-  /** The 30-day mean (the Pace of Aging window); null when unknown. */
-  recent: number | null;
   target: number;
   years: number | null;
   domain: [number, number];
@@ -370,17 +408,22 @@ export type HealthspanVM = {
   asOf: string;
   nextUpdateInDays: number;
   age: number;
-  result: Metric<{ pulseAge: number; deltaYears: number; pace: number; paceProvisional: boolean; vo2maxSource: "run" | "daily" | null }>;
+  /** `pace` is the weekly value (Mondays), null with fewer than 21 of the last 31 days scored for Recovery (`paceDays`). */
+  result: Metric<{ pulseAge: number; deltaYears: number; pace: number | null; paceDays: number | null; paceProvisional: boolean; vo2maxSource: "run" | "daily" | "estimate" | null }>;
   insight: { title: string; body: string } | null;
   /** Pulse Age at each week end. */
   history: DayPoint[];
   contributors: HealthspanContributor[];
+  /** What reaching each habit's target would do to Pulse Age, the most reachable first. */
+  plan: PulseAgePlanItem[];
+  /** Until the first Pulse Age: days with data so far, the contributors (by key) with a reading in the 28-day window, and the profile's height. */
+  firstAge: { days: number; measured: string[]; heightCm: number | null } | null;
 };
 
 export type MonitorVM = {
   day: string;
   isToday: boolean;
-  count: Metric<{ inRange: number; total: number; status: "within" | "out" | "illness"; outOfRange: number }>;
+  count: Metric<{ inRange: number; total: number; status: "within" | "low_rhr" | "out" | "illness"; outOfRange: number }>;
   illness: { level: string; score: number } | null;
   vitals: Vital[];
   heartRhythm: HeartRhythm;
@@ -435,7 +478,10 @@ export type StressVM = {
 };
 
 export type FitnessVM = {
-  vo2: Metric<{ value: number; source: "run" | "daily"; sourceDay: string; percentile: number; category: string; ageBand: string; sex: "male" | "female" }>;
+  /** `source`: a measured value, Fitbit's estimate, or Pulse's own estimate when there is neither. */
+  vo2: Metric<{ value: number; source: "run" | "daily" | "estimate"; sourceDay: string; percentile: number; category: string; ageBand: string; sex: "male" | "female" }>;
+  /** Fitness Age from resting heart rate and activity (Nes 2011), and the VO2 max it estimates. */
+  fitnessAge: Metric<{ fitnessAge: number; age: number; vo2max: number; method: "nes" | "uth"; activityIndex: number; restingHr: number; day: string }>;
   trend: Trend;
   trainingLoad: Metric<{ acwr: number; status: "detraining" | "optimal" | "pushing" | "high_risk"; tone: ChipTone }>;
   /** 90 days of CTL ("Fitness"), ATL ("Fatigue") and TSB ("Form"). */
@@ -488,6 +534,22 @@ export type ReportVM = {
   trainingBalance: Metric<{ status: "balanced" | "overreaching" | "undertrained"; word: string; acwr: number; line: string }>;
   topImpacts: DriverItem[];
   bestWorst: { label: "Best day" | "Worst day"; day: string; recovery: number; strain: number | null }[] | null;
+  performance: PerformanceVM;
+};
+
+/** One of the period's biggest changes: "Sleep consistency", "−12%". */
+export type ReportChange = { key: string; label: string; text: string; better: boolean };
+
+/** The Performance Assessment: the period against the one before it and the person's weekly targets. */
+export type PerformanceVM = {
+  /** 1-2 plain-language focus points, most salient first. */
+  focus: string[];
+  /** Up to 2 improved, then up to 2 declined, the largest first. */
+  changes: ReportChange[];
+  /** Hours slept, nights at need and consistency. */
+  sleep: KeyStat[];
+  /** Moderate and vigorous minutes and strength sessions a week, daily steps, and runs and workouts when switched on. */
+  activity: KeyStat[];
 };
 
 // ── More and Settings ────────────────────────────────────────────────────────
@@ -517,7 +579,11 @@ export type SettingsVM = {
   };
   import: { done: number; total: number } | null;
   sync: { key: string; label: string; lastSuccessAt: number | null; status: "ok" | "stale" | "error" | "never"; error: string | null }[];
-  profile: { birthDate: string; age: number; sex: "male" | "female"; maxHr: number; maxHrSource: "set" | "estimated"; timeZone: string; timeFormat: TimeFormat; heightCm: number | null };
+  profile: { birthDate: string; age: number; sex: "male" | "female"; maxHr: number; maxHrSource: "set" | "learned" | "estimated"; timeZone: string; timeFormat: TimeFormat; heightCm: number | null; waistCm: number | null };
+  /** `estimate`: the automatic goal, from the nights before the best Recovery mornings; null without enough nights. */
+  sleepGoal: { hours: number; method: "manual" | "automatic"; estimate: AutoSleepGoal | null };
+  /** Zone starts in bpm: the person's own (null: automatic), the automatic ones, and the max HR they run to. */
+  zones: { own: number[] | null; auto: readonly number[]; maxHr: number };
   version: string;
   scoringVersion: number;
 };
@@ -547,7 +613,7 @@ export type YourDataVM = {
 
 // ── Calendar (DateSwitcher month panel) ─────────────────────────────────────
 
-/** One day's three headline scores; null when the day has none. Strain is on the 0–21 scale. */
+/** One day's three headline scores; null when the day has none. Strain is a percentage and can pass 100. */
 export type CalendarDayVM = { day: string; recovery: number | null; strain: number | null; sleep: number | null };
 /** Every day of `month` ("YYYY-MM"), first to last. */
 export type CalendarMonthVM = { month: string; days: CalendarDayVM[] };

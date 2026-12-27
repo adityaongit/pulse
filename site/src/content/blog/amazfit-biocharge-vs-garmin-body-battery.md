@@ -65,7 +65,7 @@ If it stays low for weeks while you feel fine, compare it against your HRV and r
 
 Not usefully. A 60 on Body Battery and a 60 on HybridCharge come from different models, different stated inputs and different baselines. Compare a gauge only against your own history on the same device. The same goes for a Garmin against an Oura or a WHOOP: the names sound alike, the scales differ and the methods are private.
 
-If you wear a Fitbit Air or another device that syncs to Google Health, none of this applies directly. Pulse, a free app you host yourself, computes its own 0-100% [Energy Bank](/metrics/energy-bank/) from your Google Health data: a morning starting level from Recovery and Sleep Performance, then minute-by-minute drains for heart-rate load and stress and recharge for rest and naps. It's built and tested with the Fitbit Air only, and it does not read Amazfit or Garmin data. Its own page says it is an estimate with tuned constants and no published validation, which is the same honest caveat both vendors should carry.
+If you wear a Fitbit Air or another device that syncs to Google Health, none of this applies directly. Pulse, a free app you host yourself, computes its own 1-100% [Energy Bank](/metrics/energy-bank/) from your Google Health data: a level that carries over from yesterday, charges with sleep and calm time, and drains with stress and workouts. It's built and tested with the Fitbit Air only, and it does not read Amazfit or Garmin data. Its own page says it is a model with no published validation, not a measurement, which is the same honest caveat both vendors should carry.
 
 Amazfit's other headline number works on a different timescale: [PAI, its weekly activity score](/blog/amazfit-pai-explained/), explained.
 

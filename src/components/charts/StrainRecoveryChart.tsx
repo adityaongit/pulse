@@ -12,7 +12,7 @@ export type StrainRecoveryPoint = { day: string; strain: number | null; recovery
 const BAND_TEXT = { green: "var(--recovery-green)", yellow: "var(--recovery-yellow)", red: "var(--recovery-red-text)" } as const
 const BAND_FILL = { green: "var(--recovery-green)", yellow: "var(--recovery-yellow)", red: "var(--recovery-red)" } as const
 const RIGHT_TICKS = [0, 33, 66, 100]
-const LEFT_TICKS = [0, 7, 14, 21]
+const LEFT_TICKS = [0, 33, 66, 100]
 /**
  * How far today's lit column runs below the plot, behind the 40 px two-line day tick, with room under the date.
  * The bottom margin keeps it inside the svg: at 0 the svg clipped its last 4 px, square corners and all.
@@ -56,7 +56,7 @@ function RecoveryDot({ cx, cy, payload }: { cx?: number; cy?: number; payload?: 
 }
 
 /** Height on the plot, 0 (floor) to 1 (top), so the two axes compare. */
-const heightOf = (r: Row | undefined, k: "strain" | "recovery") => (r?.[k] == null ? null : k === "strain" ? r.strain! / 21 : r.recovery! / 100)
+const heightOf = (r: Row | undefined, k: "strain" | "recovery") => (r?.[k] == null ? null : k === "strain" ? Math.min(1, r.strain! / 100) : r.recovery! / 100)
 
 /**
  * Each label sits where neither line runs: when the other series' dot is close, on the side away from it; otherwise
@@ -90,13 +90,13 @@ function StrainLabel({ x, y, value, index, rows = [] }: LabelProps) {
   if (typeof value !== "number" || x == null || y == null) return null
   return (
     <text x={Number(x)} y={Number(y) + labelDy(rows, index, "strain")} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--strain-text)" {...LABEL_HALO}>
-      {formatValue("decimal1", value)}
+      {formatValue("pct", value)}
     </text>
   )
 }
 
 /**
- * the reference app's Home "Strain & Recovery" week [latest-home-collapsed-2]: Strain on the left axis (0-21, blue),
+ * the reference app's Home "Strain & Recovery" week [latest-home-collapsed-2]: Strain on the left axis (0-100 %, blue; a bigger day sits on the top line),
  * Recovery on the right (0-100 %, band colours), hollow dots with value labels, today's column lit.
  * Missing days are gaps, never interpolated.
  */
@@ -113,7 +113,7 @@ export function StrainRecoveryChart({ points, today, grow }: { points: StrainRec
   const strains = points.map((p) => p.strain).filter((v): v is number => v !== null)
   const recs = points.map((p) => p.recovery).filter((v): v is number => v !== null)
   const summary = `Strain and Recovery over the last ${points.length} days: Strain ${
-    strains.length ? `from ${formatValue("decimal1", Math.min(...strains))} to ${formatValue("decimal1", Math.max(...strains))}` : "not recorded"
+    strains.length ? `from ${formatValue("pct", Math.min(...strains))} to ${formatValue("pct", Math.max(...strains))}` : "not recorded"
   }, Recovery ${recs.length ? `from ${Math.round(Math.min(...recs))} to ${Math.round(Math.max(...recs))} percent` : "not recorded"}.`
 
   return (
@@ -121,7 +121,7 @@ export function StrainRecoveryChart({ points, today, grow }: { points: StrainRec
       <ComposedChart data={rows} accessibilityLayer margin={{ top: 20, right: 4, bottom: TODAY_TAIL - 40 + 2, left: 4 }} barCategoryGap="18%">
         <CartesianGrid {...GRID} yAxisId="s" />
         <XAxis dataKey="day" interval={0} height={40} tick={<XTick rows={rows} />} {...AXIS} tickMargin={4} />
-        <YAxis yAxisId="s" domain={[0, 21]} ticks={LEFT_TICKS} width={24} tick={{ fill: "var(--strain-text)", fontSize: 12, fontWeight: 600 }} {...AXIS} />
+        <YAxis yAxisId="s" domain={[0, 100]} ticks={LEFT_TICKS} width={28} tick={{ fill: "var(--strain-text)", fontSize: 12, fontWeight: 600 }} {...AXIS} />
         <YAxis yAxisId="r" orientation="right" domain={[0, 100]} ticks={RIGHT_TICKS} width={40} tick={<RightTick />} {...AXIS} />
         {/* Today's column: a light band behind both series, as the reference app lights the current day. */}
         {/* It runs down behind the day ticks too, so "Sat 3" sits inside the lit column as in the reference app [latest-home-collapsed-3] (spec §11 F9). */}

@@ -14,7 +14,7 @@ import { useMediaQuery, useReducedMotion } from "@/hooks/use-reduced-motion"
 import { MiniRing, type MiniRingVariant } from "@/components/metrics/MiniRing"
 import { DateSwitcher } from "./DateSwitcher"
 import { useShellStatus } from "./ShellStatus"
-import { HEADER_FILL, SyncStatus } from "./TopBar"
+import { HEADER_FILL, SearchButton, SyncStatus } from "./TopBar"
 
 export type HeaderRing = { value: number | null; href: string }
 /** The day's three scores for the ring row (the dials' own view model), with their detail links. */
@@ -44,7 +44,7 @@ function ringLabel(key: MiniRingVariant, label: string, value: number | null) {
   if (value === null) return `${label}: no score. Open ${label}`
   if (key === "recovery") return `Recovery ${formatValue("int", value)} percent, ${BAND_WORD[recoveryBand(value)].toLowerCase()}. Open Recovery`
   if (key === "sleep") return `Sleep performance ${formatValue("int", value)} percent. Open Sleep`
-  return `Strain ${formatValue("decimal1", value)} of 21. Open Strain`
+  return `Strain ${formatValue("int", value)} percent. Open Strain`
 }
 
 /**
@@ -336,7 +336,8 @@ export function HomeHeader({ rings }: { rings?: HeaderRings }) {
               </React.Suspense>
             </div>
             <DateSwitcher mode="day" narrow />
-            <div className="-mr-0.5 flex justify-end">
+            <div className="-mr-0.5 flex items-center justify-end">
+              <SearchButton />
               <SyncStatus />
             </div>
           </div>

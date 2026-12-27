@@ -137,8 +137,8 @@ export function CheckInSheet() {
   const [saving, setSaving] = React.useState(false)
   const [saveError, setSaveError] = React.useState(false)
   const [done, setDone] = React.useState(false)
-  // The Dismiss journal? dialog: open, and the day to go to once dismissed (null: close the journal).
-  const [confirm, setConfirm] = React.useState<{ to: string | null } | null>(null)
+  // The Dismiss journal? dialog.
+  const [confirm, setConfirm] = React.useState(false)
   const [quiet, setQuiet] = React.useState(false)
   const [label, setLabel] = React.useState("")
   const [addError, setAddError] = React.useState<string | null>(null)
@@ -202,7 +202,7 @@ export function CheckInSheet() {
       setOpen(true)
       load(urlDay)
     } else if (!wants && open && !confirm) {
-      if (dirty && !saving && !done) setConfirm({ to: null })
+      if (dirty && !saving && !done) setConfirm(true)
       else setOpen(false)
     }
   }
@@ -213,12 +213,12 @@ export function CheckInSheet() {
   }, [open])
 
   const finish = () => {
-    setConfirm(null)
+    setConfirm(false)
     setOpen(false)
     closeSheet("checkin")
   }
   const keepEditing = () => {
-    setConfirm(null)
+    setConfirm(false)
     if (!new URLSearchParams(window.location.search).has("checkin")) openSheet("checkin")
   }
   const dismiss = () => {
@@ -226,26 +226,20 @@ export function CheckInSheet() {
       try {
         localStorage.setItem(QUIET_KEY, "1")
       } catch {}
-    const to = confirm?.to
-    if (to) {
-      setConfirm(null)
-      load(to)
-    } else finish()
+    finish()
   }
-  // The reference app asks on every X (journal-dismiss-dialog) until "Don't show me this message again"; a day switch asks only
-  // when it would drop answers.
+  // The reference app asks on every X (journal-dismiss-dialog) until "Don't show me this message again". A day switch
+  // saves the answers first, so several days can be filled in one go.
   const close = (next: boolean) => {
     if (next || saving) return
     if (done || quietDismiss()) return finish()
     setQuiet(false)
-    setConfirm({ to: null })
+    setConfirm(true)
   }
   const go = (to: string) => {
-    if (to === day || to > today) return
-    if (dirty) {
-      setQuiet(false)
-      setConfirm({ to })
-    } else load(to)
+    if (saving || to === day || to > today) return
+    if (dirty) void save(to)
+    else load(to)
   }
 
   // An invalid name keeps focus on the field, so the error under it is read out and fixable in place.
@@ -254,7 +248,8 @@ export function CheckInSheet() {
     input.current?.focus()
   }
 
-  const save = async () => {
+  /** Saves the day, then shows Saved, or moves on to `to`. */
+  const save = async (to?: string) => {
     if (!loaded) return
     setSaving(true)
     setSaveError(false)
@@ -272,10 +267,13 @@ export function CheckInSheet() {
         if (!r.ok) return setSaveError(true)
       }
       haptic()
-      setDone(true)
+      if (!to) return setDone(true)
+      toast.success(`Saved ${dayLabel(loaded.day, today)}`)
+      load(to)
     } catch {
       // A Server Action throws only when it can't reach the server: keep what wasn't sent on this device and send it
-      // when the connection is back (PwaRuntime flushes the queue). A note waits for the connection.
+      // when the connection is back (PwaRuntime flushes the queue). The queue holds no notes, so an unsaved note keeps the journal open.
+      if (text !== loaded.checkIn.note) return setSaveError(true)
       if (userId !== undefined) enqueue(userId, changes.slice(sent).map((c) => ({ day: loaded.day, ...c })))
       finish()
       toast("Saved on this device", { description: "It sends when you’re back online." })
@@ -327,7 +325,7 @@ export function CheckInSheet() {
                 <AlertDescription className="text-recovery-red-text">Couldn’t save. Check your connection and try again.</AlertDescription>
               </Alert>
             )}
-            <Button size="sheet" onClick={save} disabled={saving || !loaded} aria-live="polite">
+            <Button size="sheet" onClick={() => save()} disabled={saving || !loaded} aria-live="polite">
               {saving ? "Saving…" : "Save journal"}
             </Button>
           </>
@@ -481,7 +479,7 @@ export function CheckInSheet() {
       <SelectBehaviorsSheet open={picking} onOpenChange={setPicking} onSaved={() => setRequest((r) => ({ day, n: (r?.n ?? 0) + 1, keep: true }))} />
 
       {/* journal-dismiss-dialog. */}
-      <Dialog open={!!confirm} onOpenChange={(o) => !o && keepEditing()}>
+      <Dialog open={confirm} onOpenChange={(o) => !o && keepEditing()}>
         <DialogContent className="gap-5 bg-linear-to-b from-popover-top to-popover p-6 ring-1 ring-border sm:max-w-sm">
           <DialogHeader className="items-center pt-4 text-center">
             <DialogTitle className="text-[15px] leading-5 font-bold tracking-[0.1em] uppercase">Dismiss journal?</DialogTitle>

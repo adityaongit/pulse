@@ -2,26 +2,33 @@ import { Flame } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { formatValue } from "@/lib/format"
 import { reasonCopy } from "@/lib/reasons"
-import { activityHref, trendHref } from "@/lib/url"
+import { activityHref, chartHref, dayHref, trendHref } from "@/lib/url"
 import { IntradayHrChart } from "@/components/charts/IntradayHrChart"
 import { ZoneBars } from "@/components/charts/ZoneBars"
 import { ActivityCard } from "@/components/metrics/ActivityCard"
 import { InsightCard } from "@/components/metrics/InsightCard"
 import { KeyStatRow } from "@/components/metrics/KeyStatRow"
 import { ScoreDial } from "@/components/metrics/ScoreDial"
+import { TrainingReadinessCard, TrainingStatusCard } from "@/components/metrics/TrainingCards"
 import { MetricTags } from "@/components/metrics/primitives"
 import { DetailShell } from "@/components/shells/DetailShell"
 import { EmptyState } from "@/components/shells/EmptyState"
 import { InfoButton } from "@/components/shells/InfoButton"
 import { SectionShell } from "@/components/shells/SectionShell"
 import { Card } from "@/components/ui/card"
+import { getGoalsDay } from "@/server/queries/goals"
 import { getStrain } from "@/server/queries/strain"
+import { getTraining } from "@/server/queries/training"
 import { getWeeklyTrends, type TrendViewKey } from "@/server/queries/trendView"
+import { getWeeklyPlan } from "@/server/queries/weeklyPlan"
 import { WeeklyTrends } from "@/components/metrics/WeeklyTrends"
 import type { StrainVM } from "@/server/queries/types"
 import { pageDay, type SearchParams } from "../_lib/day"
+import { GoalsCard } from "../_lib/Goals"
+import { HashScroll } from "../_lib/HashScroll"
 import { STRAIN_INFO, STRAIN_TARGET_INFO } from "../_lib/info"
 import { CAPTION, hrSeries, LABEL, statProps, TodayVsLegend } from "../_lib/view"
+import { WeeklyPlanCard } from "../_lib/WeeklyPlan"
 
 export const metadata = { title: "Strain", description: "Day Strain, your Strain Target, heart-rate zones, activities, calories burned and workout time." }
 
@@ -31,7 +38,7 @@ const WEEKLY: readonly TrendViewKey[] = ["strain", "zones13", "zones45", "steps"
 /** Strain `/strain?d=` (spec §7.3). */
 export default async function StrainPage({ searchParams }: PageProps<"/strain">) {
   const { d, today, timeZone, ctx } = await pageDay(searchParams as SearchParams, "/strain")
-  const [vm, weekly] = await Promise.all([getStrain(d, ctx), getWeeklyTrends(WEEKLY, d, ctx)])
+  const [vm, weekly, training, goals, plan] = await Promise.all([getStrain(d, ctx), getWeeklyTrends(WEEKLY, d, ctx), getTraining(d, ctx), getGoalsDay(d, ctx), getWeeklyPlan(d, ctx)])
   const s = vm.strain
   const t = vm.target.value
 
@@ -64,12 +71,20 @@ export default async function StrainPage({ searchParams }: PageProps<"/strain">)
       }
       insight={vm.coach && <InsightCard body={vm.coach} action={{ label: "Explore your strain insights", href: trendHref("strain", { d, today }) }} />}
       primary={
-        <SectionShell variant="card" title="Heart rate" level={2}>
-          <IntradayHrChart data={hrSeries(vm.hr, vm.maxHr)} />
-        </SectionShell>
+        <div className="flex flex-col gap-3 xl:gap-4">
+          {/* Side by side on laptop; a card with nothing to show leaves the row to the other. */}
+          <div className="grid gap-3 empty:hidden xl:gap-4 xl:has-[>:nth-child(2)]:grid-cols-2">
+            <GoalsCard vm={goals} today={today} />
+            <WeeklyPlanCard vm={plan} today={today} />
+          </div>
+          <SectionShell variant="card" title="Heart rate" level={2} action={{ label: "Explore", href: dayHref(chartHref("strain", "day"), d, today) }}>
+            <IntradayHrChart data={hrSeries(vm.hr, vm.maxHr)} />
+          </SectionShell>
+          <HashScroll />
+        </div>
       }
       secondary={[
-        <SectionShell key="zones" variant="card" title="Time in zones" level={2} fill className="xl:row-span-2">
+        <SectionShell key="zones" id="zones" variant="card" title="Time in zones" level={2} fill className="xl:row-span-2">
           <ZoneBars variant="rows" data={vm.zones} note={vm.zoneNote} emptyCopy={vm.isToday ? "No heart-rate zones yet today." : "No heart-rate zones on this day."} />
         </SectionShell>,
         <SectionShell key="activities" variant="card" title="Activities" level={2}>
@@ -83,6 +98,8 @@ export default async function StrainPage({ searchParams }: PageProps<"/strain">)
             <EmptyState body="No activities on this day." />
           )}
         </SectionShell>,
+        <TrainingReadinessCard key="readiness" vm={training} />,
+        <TrainingStatusCard key="status" status={training.status} />,
       ]}
       footer={<WeeklyTrends cards={weekly} d={d} today={today} />}
     />
@@ -92,7 +109,7 @@ export default async function StrainPage({ searchParams }: PageProps<"/strain">)
 /** "Strain Target 12.0 - 15.0": a range, so it is drawn beside the KeyStatRows rather than as one (no arrow). */
 function TargetRow({ vm }: { vm: StrainVM }) {
   const t = vm.target
-  const text = t.value ? `${formatValue("decimal1", t.value.low)} - ${formatValue("decimal1", t.value.high)}` : "--"
+  const text = t.value ? `${formatValue("int", t.value.low)} - ${formatValue("pct", t.value.high)}` : "--"
   const reason = t.value ? null : reasonCopy(t.reason, t.nightsLeft).short
   return (
     <div className="flex min-h-13 items-center gap-3 py-2">

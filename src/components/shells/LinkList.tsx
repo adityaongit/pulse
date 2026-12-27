@@ -15,6 +15,8 @@ export type LinkListRow = {
   description?: string
   /** Opens in a new tab with an arrow instead of the chevron (GitHub). */
   external?: boolean
+  /** Client parents only: also runs when the row is opened. */
+  onClick?: () => void
 }
 
 /** Groups of rows: one column in reading order, two from 1280 px (More, Reports, their loading shapes). */
@@ -41,9 +43,10 @@ export function LinkList({ title, rows, columns, className }: { title: string; r
       </h2>
       <ul className={cn("grid gap-2", columns === 2 && "xl:grid-cols-2")}>
         {rows.map((r) => (
-          <li key={r.href} className="min-w-0">
+          <li key={r.href + r.label} className="min-w-0">
             <Link
               href={r.href}
+              onClick={r.onClick}
               {...(r.external && { target: "_blank", rel: "noreferrer" })}
               className={cn(CARD_LINK, ROW, "h-full")}
             >

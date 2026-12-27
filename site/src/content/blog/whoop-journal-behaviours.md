@@ -61,9 +61,9 @@ None of this makes the tool useless. It makes it a source of hypotheses. A good 
 
 ## Doing the same on your own data
 
-If you'd rather run this kind of comparison on Google Health data you already have, Pulse, a free app you host yourself, has a journal with the same yes/no idea ([how behaviour insights work](/metrics/behaviour-insights/)). For each behaviour it compares the next day's Recovery, HRV and Sleep Performance on "yes" days against "no" days, needing at least 5 of each in 90 days. It then resamples your days 1,000 times and shows whether the middle 90% of the possible differences sits clearly above or below zero, or crosses zero (no clear effect).
+If you'd rather run this kind of comparison on Google Health data you already have, Pulse, a free app you host yourself, has a journal with the same yes/no idea ([how behaviour insights work](/metrics/behaviour-insights/)). For each behaviour it compares the next day's Recovery, HRV and Sleep Performance on "yes" days against "no" days, needing at least 5 of each in 90 days. It then runs a t-test on the two groups and shows whether a 70% interval around the difference sits clearly above or below zero, or crosses zero (no clear effect).
 
-Pulse is plain about the limits: it does not adjust for other behaviours or training load, and about 1 in 10 behaviours with no real effect will still show a clear one by chance. It is built and tested with the Fitbit Air only. The point of mentioning it here is the resampling: an average difference alone can't say whether you are looking at an effect or at noise, and a confidence range is one way to tell.
+Pulse is plain about the limits: it does not adjust for other behaviours or training load, and about 3 in 10 behaviours with no real effect will still show a clear one by chance. It is built and tested with the Fitbit Air only. The point of mentioning it here is the interval: an average difference alone can't say whether you are looking at an effect or at noise, and a confidence range is one way to tell.
 
 ## What to expect after six months
 

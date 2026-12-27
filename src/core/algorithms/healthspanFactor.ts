@@ -12,10 +12,12 @@ export function factorState(years: number): FactorState {
   return "on_track";
 }
 
+/** A label inside a sentence: "Hours of sleep" reads "hours of sleep"; an initialism ("VO2 max") keeps its capitals. */
+export const midSentence = (label: string) => (/^[A-Z][a-z]/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label);
+
 /** The heading and sentence for a factor, `label` as the user reads it ("Hours of sleep"). */
 export function factorCopy(label: string, years: number): { state: FactorState; title: string; body: string } {
-  // "Hours of sleep" reads "hours of sleep" mid-sentence; an initialism ("VO2 max") keeps its capitals.
-  const name = /^[A-Z][a-z]/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label;
+  const name = midSentence(label);
   const state = factorState(years);
   if (state === "outperforming")
     return { state, title: "Outperforming", body: `You're boosting your long-term health with your ${name}. Keep it up to hold on to the benefit.` };

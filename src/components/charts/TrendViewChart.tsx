@@ -188,8 +188,8 @@ export function TrendViewChart(p: TrendViewChartProps) {
     Math.max(780, ...rows.flatMap((r) => (r.span ? [Math.ceil((r.span[1] - 60) / 240) * 240 + 60] : []))),
   ]
   const domain: [number, number] =
-    p.chart === "range" ? rangeDomain : p.domain ?? (p.chart === "line" || p.chart === "pair" || (six && !weekly) ? lineDomain() : [0, Math.max(1, ...values, ...segVals) * 1.15])
-  const yTicks = p.domain && p.domain[1] === 100 ? [0, 25, 50, 75, 100] : p.domain && p.domain[1] === 21 ? [0, 5, 10, 15, 21] : niceTicks(domain, p.format === "duration")
+    p.chart === "range" ? rangeDomain : p.domain ? [p.domain[0], Math.max(p.domain[1], ...values.map((v) => Math.ceil(v / 10) * 10))] : (p.chart === "line" || p.chart === "pair" || (six && !weekly) ? lineDomain() : [0, Math.max(1, ...values, ...segVals) * 1.15])
+  const yTicks = p.domain && p.domain[1] === 100 ? [0, 25, 50, 75, 100] : niceTicks(domain, p.format === "duration")
   const ticks = p.chart === "range" ? Array.from({ length: Math.round((domain[1] - domain[0]) / 240) + 1 }, (_, i) => domain[0] + i * 240) : undefined
 
   const xTicks = six ? keys.filter((k, i) => i === 0 || k.slice(0, 7) !== keys[i - 1].slice(0, 7)).map((k) => keys.find((x) => x.slice(0, 7) === k.slice(0, 7) && x.slice(8) >= "14") ?? k) : p.range === "m" && !weekly ? keys.filter((_, i) => (keys.length - 1 - i) % 7 === 0) : keys

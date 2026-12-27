@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { BirthDatePicker } from "./BirthDatePicker"
 import { canonicalZone, describeZone, TimeZoneCombobox } from "./TimeZoneCombobox"
 
-export type ProfileDefaults = { birthDate: string; sex: "male" | "female" | null; maxHr: number | null; heightCm: number | null; timeZone: string | null; timeFormat?: "24" | "12" | null }
+export type ProfileDefaults = { birthDate: string; sex: "male" | "female" | null; maxHr: number | null; heightCm: number | null; waistCm?: number | null; timeZone: string | null; timeFormat?: "24" | "12" | null }
 
 const noSubscribe = () => () => {}
 
@@ -159,6 +159,9 @@ export function ProfileForm({
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-4">
           <Field id="heightCm" label="Height" hint="In cm. Adds lean body mass to Pulse Age." error={f?.heightCm} optional>
             <input id="heightCm" name="heightCm" type="number" inputMode="decimal" min={100} max={250} step="0.1" placeholder="cm" defaultValue={defaults.heightCm ?? ""} className={FIELD} {...described("heightCm")} />
+          </Field>
+          <Field id="waistCm" label="Waist" hint="In cm. Sharpens Pulse’s own VO2 max estimate when your device sends none." error={f?.waistCm} optional>
+            <input id="waistCm" name="waistCm" type="number" inputMode="decimal" min={40} max={200} step="0.1" placeholder="cm" defaultValue={defaults.waistCm ?? ""} className={FIELD} {...described("waistCm")} />
           </Field>
           <Field id="maxHr" label="Max heart rate" hint="Leave blank to estimate it from your age." error={f?.maxHr} optional>
             <input id="maxHr" name="maxHr" type="number" inputMode="numeric" min={100} max={240} step="1" placeholder="bpm" defaultValue={defaults.maxHr ?? ""} className={FIELD} {...described("maxHr")} />

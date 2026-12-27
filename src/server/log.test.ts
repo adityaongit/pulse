@@ -251,12 +251,15 @@ describe("rewindSync and totalsBetween", () => {
   });
 
   it("totals each day as waterOn does: roll-up plus pending Pulse entries, null for a day with nothing", async () => {
-    await saveEntries(db, USER, [{ type: "hydration-log", ts: T, data: { ml: 250 } }, { type: "nutrition-log", ts: T, data: { name: null, meal: "SNACK", kcal: 100, protein: null, carbs: null, fat: null } }], { tz: TZ, writer: null, now: T });
-    await db.insert(dailyValues).values([{ userId: USER, day: "2026-10-01", key: "water", value: 900 }]);
+    await saveEntries(db, USER, [{ type: "hydration-log", ts: T, data: { ml: 250 } }, { type: "nutrition-log", ts: T, data: { name: null, meal: "SNACK", kcal: 100, protein: 12.5, carbs: null, fat: null } }], { tz: TZ, writer: null, now: T });
+    await db.insert(dailyValues).values([
+      { userId: USER, day: "2026-10-01", key: "water", value: 900 },
+      { userId: USER, day: "2026-10-02", key: "protein", value: 40 },
+    ]);
     expect(await totalsBetween(db, USER, "2026-09-30", "2026-10-02")).toEqual([
-      { day: "2026-09-30", water: null, kcal: null },
-      { day: "2026-10-01", water: 900, kcal: null },
-      { day: "2026-10-02", water: 250, kcal: 100 },
+      { day: "2026-09-30", water: null, kcal: null, protein: null, carbs: null, fat: null },
+      { day: "2026-10-01", water: 900, kcal: null, protein: null, carbs: null, fat: null },
+      { day: "2026-10-02", water: 250, kcal: 100, protein: 52.5, carbs: null, fat: null },
     ]);
     expect((await totalsBetween(db, USER, "2026-10-02", "2026-10-02"))[0].water).toBe(await waterOn(db, USER, "2026-10-02"));
     await db.insert(syncState).values({ userId: USER, type: "nutrition-log", lastSuccessAt: T + 60 });

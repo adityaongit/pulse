@@ -109,12 +109,12 @@ describe("getHome", () => {
     const seen = new Set<string>();
     for (let i = 0; i < 180; i++) inspect((await getHome(dayAt(i), ctxFor(db))), seen);
     inspect((await getHome(dayAt(179), ctxFor(early, BEFORE_WAKE))), seen);
-    expect([...seen].sort()).toEqual([...REASONS, "provisional", "stale_baseline"].sort());
+    expect([...seen].sort()).toEqual([...REASONS.filter((r) => r !== "insufficient_hr_data"), "provisional"].sort());
   });
 
   it("shows the seeded reasons: calibrating with nights left, no HRV, band off, and today before wake", async () => {
-    for (let i = 0; i < 7; i++) expect((await getHome(dayAt(i), ctxFor(db))).dials.recovery).toMatchObject({ value: null, reason: "calibrating", nightsLeft: 7 - i });
-    expect((await getHome(dayAt(7), ctxFor(db))).dials.recovery.value).toBeTypeOf("number");
+    expect((await getHome(dayAt(0), ctxFor(db))).dials.recovery).toMatchObject({ value: null, reason: "calibrating" });
+    expect((await getHome(dayAt(1), ctxFor(db))).dials.recovery.value).toBeTypeOf("number");
     expect((await getHome(dayAt(164), ctxFor(db))).dials.recovery.reason).toBe("no_hrv_last_night");
     for (const i of [156, 157]) {
       const vm = await getHome(dayAt(i), ctxFor(db));
@@ -122,12 +122,14 @@ describe("getHome", () => {
       expect(vm.dials.sleep.reason).toBe("band_not_worn");
     }
     expect((await getHome(dayAt(156), ctxFor(db))).dials.strain.reason).toBe("band_not_worn");
-    expect((await getHome(dayAt(157), ctxFor(db))).dials.strain.reason).toBe("insufficient_hr_data");
+    // Too little heart rate for a night, but the day's steps still count toward Strain.
+    expect((await getHome(dayAt(157), ctxFor(db))).dials.strain.value).not.toBeNull();
 
     const morning = await getHome(dayAt(179), ctxFor(early, BEFORE_WAKE));
     expect(morning.dials.recovery.reason).toBe("awaiting_sleep_sync");
     expect(morning.dials.sleep.reason).toBe("awaiting_sleep_sync");
-    expect(morning.energyBank.reason).toBe("awaiting_sleep_sync");
+    // The bank carries on from yesterday, so it has a level before the night syncs.
+    expect(morning.energyBank.value?.current).toBeTypeOf("number");
     expect(morning.dials.reason).toEqual({ reason: "awaiting_sleep_sync" });
     expect(morning.keyStats.find((s) => s.key === "hrv")!.metric.reason).toBe("awaiting_sleep_sync");
   });
@@ -160,7 +162,8 @@ describe("getHome", () => {
     await c.execute(sql`insert into intraday_dirty (user_id, day) select user_id, day from daily_metrics where user_id = ${USER} on conflict do nothing`);
     await recompute(c, OPTS);
     const vm = await getHome(dayAt(170), ctxFor(c));
-    expect(vm.dials.strain.value).toBeNull();
+    // Strain still counts the phone's steps, a little.
+    expect(vm.dials.strain.value!).toBeLessThan(30);
     // The demo seed writes the phone extras (distance, active minutes) beside steps and calories.
     expect(vm.phone?.map((s) => s.key)).toEqual(["steps", "distance", "calories", "active_minutes"]);
     expect(vm.phone?.[0]).toMatchObject({ label: "Steps", metric: { value: expect.any(Number) }, average: expect.any(Number) });
@@ -207,7 +210,7 @@ describe("getHome", () => {
       expect(by.restorative_pct.metric.value!).toBeLessThan(100);
       expect(by.debt).toMatchObject({ direction: "down", href: "/sleep" });
       expect(by.recovery).toMatchObject({ unit: "%", href: "/trend/recovery" });
-      expect(by.strain).toMatchObject({ format: "decimal1", href: "/trend/strain" });
+      expect(by.strain).toMatchObject({ format: "int", unit: "%", href: "/trend/strain" });
       for (const k of keys.filter((k) => k !== "lean_mass")) expect(by[k].average, k).not.toBeNull();
     } finally {
       await db.delete(dashboardMetrics).where(eq(dashboardMetrics.userId, USER));
@@ -222,7 +225,7 @@ describe("getHome", () => {
     expect((await getHome(dayAt(179), ctxFor(db, at(17)))).outlook).toMatchObject({ kind: "review", title: "Your day in review" });
     const past = (await getHome(dayAt(170), ctxFor(db))).outlook!;
     expect(past.kind).toBe("review");
-    expect(past.body).toMatch(/Day Strain was \d+\.\d/);
+    expect(past.body).toMatch(/Day Strain was \d+%/);
     // A day with no band data has nothing to summarise.
     expect((await getHome(dayAt(156), ctxFor(db))).outlook).toBeNull();
   });
@@ -245,7 +248,7 @@ describe("getHome", () => {
     expect(vm.journalWeek.some((w) => w.done)).toBe(true);
     expect(vm.strainRecovery.map((p) => p.day)).toEqual(vm.journalWeek.map((w) => w.day));
     for (const p of vm.strainRecovery) {
-      if (p.strain !== null) expect(p.strain >= 0 && p.strain <= 21).toBe(true);
+      if (p.strain !== null) expect(p.strain >= 0 && p.strain <= 130).toBe(true);
       if (p.recovery !== null) expect(p.recovery >= 0 && p.recovery <= 100).toBe(true);
     }
     // The band-off day has neither score.

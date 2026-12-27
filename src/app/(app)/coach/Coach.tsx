@@ -4,9 +4,13 @@ import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useChat } from "@ai-sdk/react"
+import { toast } from "sonner"
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from "ai"
 import { Activity, ArrowUp, Check, ChevronRight, Copy, Dumbbell, History, Moon, NotebookPen, PanelLeftClose, PanelLeftOpen, Pencil, RotateCcw, Settings2, Square, type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { forgetMemoriesAction } from "@/server/actions/coach"
+import type { CoachActivity } from "@/server/coach/activity"
+import type { Remembered } from "@/server/coach/memory"
 import type { dayDigest } from "@/server/coach/tools"
 import type { ChatCursor, ChatGroup } from "@/server/coach/store"
 import { Mark } from "@/components/brand/Mark"
@@ -20,7 +24,7 @@ import { CARD_MATERIAL } from "@/components/ui/card"
 import { ChatList, NewChatButton } from "./ChatList"
 import { Prose } from "./Prose"
 
-import type { CoachSuggestion } from "@/core/algorithms/coachSuggestions"
+import { SUGGESTION_TEXT, type CoachSuggestion } from "@/core/algorithms/coachSuggestions"
 import { Evidence } from "./Evidence"
 import { LogConfirm, type LogPart } from "./LogConfirm"
 import { isLogTool } from "@/lib/log"
@@ -39,6 +43,7 @@ const RUNNING: Record<string, string> = {
   get_trend: "Checking your trends…",
   get_activities: "Looking at your workouts…",
   get_journal_impacts: "Reading your journal…",
+  get_log: "Reading what you logged…",
   get_health: "Checking your Health Monitor…",
   get_report: "Reading your report…",
   get_profile: "Checking your profile…",
@@ -53,7 +58,7 @@ const REASON: Record<string, string> = {
   no_data: "No data",
 }
 
-const MAX: Record<MiniRingVariant, number> = { recovery: 100, sleep: 100, strain: 21 }
+const MAX: Record<MiniRingVariant, number> = { recovery: 100, sleep: 100, strain: 100 }
 
 function Stat({ variant, label, m, unit }: { variant: MiniRingVariant; label: string; m: Num; unit?: string }) {
   const color = m.value === null ? null : DATA_COLORS[dialColor(variant, m.value)]
@@ -275,7 +280,7 @@ export function CoachBarActions({ chatCount, chatOpen }: { chatCount: number; ch
   )
 }
 
-export function Coach({ id, initial, groups, next, prefill, auto, suggestions }: { id: string; initial: UIMessage[]; groups: ChatGroup[]; next: ChatCursor | null; prefill: string; auto: boolean; suggestions: CoachSuggestion[] }) {
+export function Coach({ id, initial, groups, next, prefill, auto, activity = null, suggestions }: { id: string; initial: UIMessage[]; groups: ChatGroup[]; next: ChatCursor | null; prefill: string; auto: boolean; activity?: CoachActivity | null; suggestions: CoachSuggestion[] }) {
   const router = useRouter()
   const [input, setInput] = React.useState(prefill)
   const [error, setError] = React.useState<string | null>(null)
@@ -299,10 +304,21 @@ export function Coach({ id, initial, groups, next, prefill, auto, suggestions }:
     onFinish: ({ message }) => {
       // Announce completed answers once; saved chats must not be read again on load.
       setAnnounce(plain(message))
+      // What this message added to memory, once the provider has read it; nothing to say when that fails.
+      void fetch(`/api/coach?c=${id}`)
+        .then((r) => (r.ok ? (r.json() as Promise<{ remembered: Remembered | null }>) : null))
+        .then((r) => r?.remembered && setRemembered(r.remembered), () => {})
       if (initial.length === 0) router.replace(`/coach?c=${id}`, { scroll: false })
     },
   })
   const [announce, setAnnounce] = React.useState("")
+  const [remembered, setRemembered] = React.useState<Remembered | null>(null)
+  const undo = (ids: string[]) => {
+    setRemembered(null)
+    void forgetMemoriesAction(ids)
+      .catch(() => ({ ok: false as const, error: "Couldn’t delete that. Try again." }))
+      .then((r) => !r.ok && toast.error(r.error))
+  }
   const busy = status === "submitted" || status === "streaming"
 
   // Pinned to the newest message: a saved chat opens at its end, and a growing answer, a late-rendering chart or the
@@ -345,20 +361,25 @@ export function Coach({ id, initial, groups, next, prefill, auto, suggestions }:
     }
   }, [])
 
-  const send = (text: string) => {
+  const send = (text: string, about?: CoachActivity | null) => {
     const t = text.trim()
     if (!t || busy) return
     setError(null)
+    setRemembered(null)
     setInput("")
-    void sendMessage({ text: t })
+    void sendMessage({ text: t, ...(about && { metadata: { activity: about } }) })
     area.current?.focus({ preventScroll: true })
   }
-  // Opening the morning notification authorizes one brief request.
+  // Opening the morning notification authorizes one brief request; an activity's pill, one question about it.
+  // From a timer: useChat stops its chat when React's development mode remounts, which would drop a question sent here.
   const asked = React.useRef(false)
   React.useEffect(() => {
     if (!auto || asked.current) return
-    asked.current = true
-    send(prefill)
+    const t = setTimeout(() => {
+      asked.current = true
+      send(prefill, activity)
+    })
+    return () => clearTimeout(t)
   })
   const edit = (messageId: string, text: string) => {
     if (busy) return
@@ -426,7 +447,8 @@ export function Coach({ id, initial, groups, next, prefill, auto, suggestions }:
               </span>
               <h2 className="mt-5 text-[22px] leading-7 font-bold tracking-[-0.01em] text-balance md:text-[26px] md:leading-8">What would you like to know?</h2>
               <ul className="mt-8 grid w-full max-w-[600px] gap-2 sm:grid-cols-2">
-                {suggestions.map(({ text, key }) => {
+                {suggestions.map(({ code, key }) => {
+                  const text = SUGGESTION_TEXT[code]
                   const Icon = SUGGESTION_ICONS[key]
                   return (
                   <li key={text} className="min-w-0">
@@ -458,6 +480,20 @@ export function Coach({ id, initial, groups, next, prefill, auto, suggestions }:
               {status === "submitted" && <Caption live>Thinking…</Caption>}
             </div>
           )}
+
+          <div role="status" className={cn(remembered && "mt-4 flex items-center gap-2")}>
+            {remembered && (
+              <>
+                <p className="min-w-0 truncate text-[13px] leading-[18px] text-muted-foreground">
+                  Remembered: {remembered.text}
+                  {remembered.ids.length > 1 && ` (+${remembered.ids.length - 1})`}
+                </p>
+                <Button type="button" variant="ghost" onClick={() => undo(remembered.ids)} className="h-9 shrink-0 rounded-full px-3 text-[13px] font-semibold pointer-coarse:h-10">
+                  Undo
+                </Button>
+              </>
+            )}
+          </div>
 
           {/* The finished answer, once, for screen readers (not every token). */}
           <p aria-live="polite" className="sr-only">

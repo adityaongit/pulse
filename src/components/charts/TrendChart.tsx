@@ -54,7 +54,7 @@ export type TrendChartProps = {
   headline?: "average" | "day"
   /** Draws a line of the trailing `smooth`-day average over the bars or dots (weight's 7-day average). */
   smooth?: number
-  /** Lines at every range; otherwise W/M use bars. */
+  /** A level (resting heart rate, weight), not an amount: a line on the data's own range, a dot per day, at every range. Otherwise W/M use bars from zero. */
   line?: boolean
 }
 
@@ -85,13 +85,13 @@ function colorFor(colorBy: TrendChartProps["colorBy"], v: number) {
 
 function bandsFor(colorBy: TrendChartProps["colorBy"]): Band[] | null {
   if (colorBy === "band") return [0, 34, 67].map((from) => ({ from, color: DATA_COLORS[recoveryColor(from)].css }))
-  if (colorBy === "stress") return [0, 1, 2].map((from) => ({ from, color: DATA_COLORS[STRESS_COLOR[stressLevel(from)]].css }))
+  if (colorBy === "stress") return [0, 30, 60].map((from) => ({ from, color: DATA_COLORS[STRESS_COLOR[stressLevel(from)]].css }))
   return null
 }
 
 const BAND_TICK = { green: "var(--recovery-green)", yellow: "var(--recovery-yellow)", red: "var(--recovery-red-text)" } as const
 
-function CapBar(props: { x?: number; y?: number; width?: number; height?: number; payload?: { fill?: string; fillOpacity?: number }; gradientOf: (c: string) => string }) {
+export function CapBar(props: { x?: number; y?: number; width?: number; height?: number; payload?: { fill?: string; fillOpacity?: number }; gradientOf: (c: string) => string }) {
   const { x = 0, y = 0, width = 0, height = 0, payload, gradientOf } = props
   const c = payload?.fill
   if (!c || height <= 0) return null
@@ -154,7 +154,7 @@ function Trend({ points, p }: { points: TrendPoint[]; p: TrendChartProps }) {
   const shown = scrubbed ?? (byDay || p.stack ? (rows.at(-1) ?? null) : null)
   const line = !!p.line || range === "6m" || range === "1y"
   const domain: [number | "auto", number | "auto"] =
-    p.colorBy === "band" ? [0, 100] : p.colorBy === "stress" ? [0, 3] : line && (p.colorBy === "single" || p.line) ? ["auto", "auto"] : [0, "auto"]
+    p.colorBy === "band" ? [0, 100] : p.colorBy === "stress" ? [0, 100] : line && (p.colorBy === "single" || p.line) ? ["auto", "auto"] : [0, "auto"]
   // Reserve room for the widest tick and a rounded-up top tick, using about 7 px per character.
   const widest = formatValue(p.format, Math.max(0, ...rows.map((r) => r.value ?? 0))).length
   const axisWidth = widest <= 3 ? 32 : 15 + 7 * widest
@@ -165,7 +165,7 @@ function Trend({ points, p }: { points: TrendPoint[]; p: TrendChartProps }) {
   // One gradient per bar colour (gradients can't take the referencing bar's colour).
   const barColors: string[] = [...new Set(rows.flatMap((r) => (r.fill ? [r.fill] : [])))]
   const gradientOf = (c: string) => `bar-${uid}-${barColors.indexOf(c)}`
-  const bandTicks = p.colorBy === "band" ? [33, 67, 100] : p.colorBy === "stress" ? [1, 2, 3] : undefined
+  const bandTicks = p.colorBy === "band" ? [33, 67, 100] : p.colorBy === "stress" ? [30, 60, 100] : undefined
   // Durations always read h:mm ("3:00"); wholeTick would print a whole number of minutes raw ("180").
   const fmtTick = p.format === "duration" ? (v: number) => formatValue(p.format, v) : wholeTick((v) => formatValue(p.format, v))
   const showAvg = !line && range !== "w" && avg !== null

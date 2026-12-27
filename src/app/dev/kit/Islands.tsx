@@ -92,7 +92,7 @@ export function SheetDemo() {
             Recovery shows how ready your body is to take on strain, from 0 to 100%. Pulse scores it each morning from last night&apos;s heart rate
             variability, resting heart rate, respiratory rate, sleep performance and skin temperature, each compared with your own baseline.
           </p>
-          <p>Recovery needs 7 nights of HRV before the first score and stays provisional until 14.</p>
+          <p>Recovery needs a second night before the first score and stays provisional until 14.</p>
         </div>
       </ResponsiveSheet>
     </div>

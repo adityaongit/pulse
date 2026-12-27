@@ -6,7 +6,7 @@ import { useReducedMotion } from "@/hooks/use-reduced-motion"
 
 export type MiniRingVariant = "sleep" | "recovery" | "strain"
 
-const MAX: Record<MiniRingVariant, number> = { sleep: 100, recovery: 100, strain: 21 }
+const MAX: Record<MiniRingVariant, number> = { sleep: 100, recovery: 100, strain: 100 }
 const D = 22
 
 /**

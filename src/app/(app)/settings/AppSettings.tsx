@@ -5,6 +5,8 @@ import { Check } from "lucide-react"
 import { toast } from "sonner"
 import { disablePush, currentSubscription, enablePush, pushSupported } from "@/lib/push-client"
 import { useInstall } from "@/lib/install"
+import { setJournalHidden } from "@/server/actions/home"
+import { useOptionalShellStatus } from "@/components/shells/ShellStatus"
 import { SectionShell } from "@/components/shells/SectionShell"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
@@ -13,7 +15,7 @@ const ROW = "flex min-h-13 items-center justify-between gap-3 py-2"
 const LABEL = "text-[15px] leading-[22px]"
 const HINT = "text-[13px] leading-[18px] text-pretty text-muted-foreground"
 
-/** Install the app (a button where the browser has a prompt, the Share steps on iOS) and turn notifications on or off for this device. */
+/** Install the app (a button where the browser has a prompt, the Share steps on iOS), turn notifications on or off for this device, and show or hide the Journal. */
 export function AppSettings({ pushKey }: { pushKey: string | null }) {
   const { ready, installed, ios, canPrompt, install } = useInstall()
   // null until the browser is asked: the server render shows nothing for either row.
@@ -51,7 +53,6 @@ export function AppSettings({ pushKey }: { pushKey: string | null }) {
 
   const showInstall = ready && !installed && (canPrompt || ios)
   const showPush = pushKey !== null && push !== null
-  if (!showInstall && !showPush) return null
   return (
     <SectionShell variant="card" level={2} id="app" title="App">
       <div className="divide-y divide-border">
@@ -95,8 +96,35 @@ export function AppSettings({ pushKey }: { pushKey: string | null }) {
             )}
           </div>
         )}
+        <ShowJournal />
       </div>
     </SectionShell>
+  )
+}
+
+/** Hides the Journal tab, Home's journal card and the check-in button; the layout sends the stored value with the page, so nothing flashes. */
+function ShowJournal() {
+  const hidden = useOptionalShellStatus()?.journalHidden ?? false
+  const [shown, setShown] = React.useOptimistic(!hidden)
+  const [pending, start] = React.useTransition()
+  const toggle = (on: boolean) =>
+    start(async () => {
+      setShown(on)
+      const r = await setJournalHidden(!on).catch(() => ({ ok: false as const }))
+      if (!r.ok) toast.error("Couldn’t save that. Try again.")
+    })
+  return (
+    <div className={ROW}>
+      <div className="min-w-0">
+        <p id="journal-label" className={LABEL}>
+          Show Journal
+        </p>
+        <p id="journal-hint" className={HINT}>
+          Off hides the Journal tab, its Home card and the check-in button. Your entries stay.
+        </p>
+      </div>
+      <Switch aria-labelledby="journal-label" aria-describedby="journal-hint" checked={shown} disabled={pending} onCheckedChange={toggle} />
+    </div>
   )
 }
 

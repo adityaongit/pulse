@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Info, Plus, Target } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { formatValue } from "@/lib/format"
 import { parseOffset, parseTrendRange, TREND_VIEW_RANGES, type TrendViewRange } from "@/lib/trend"
-import { trendHref } from "@/lib/url"
+import { chartHref, dayHref, trendHref } from "@/lib/url"
 import { TrendViewChart } from "@/components/charts/TrendViewChart"
 import { BreakdownBar } from "@/components/metrics/BreakdownBar"
 import { CARD_BUTTON, LABEL, SEGMENT_ITEM, SEGMENT_TRACK, StatusChip, ValueUnit } from "@/components/metrics/primitives"
@@ -13,10 +13,10 @@ import { TrendMetricMenu } from "@/components/metrics/TrendMetricMenu"
 import { DetailShell } from "@/components/shells/DetailShell"
 import { SheetTrigger } from "@/components/shells/SheetTrigger"
 import { FEATURES } from "@/lib/features"
-import { SectionShell } from "@/components/shells/SectionShell"
+import { ActionLink, SectionShell } from "@/components/shells/SectionShell"
+import { chartDef } from "@/server/queries/chart"
 import { getTrendView, isTrendViewKey, priorLabel, TREND_VIEW, type TrendViewVM } from "@/server/queries/trendView"
 import { pageDay, type SearchParams } from "../../_lib/day"
-import { AddActivityTrigger } from "../../_lib/AddActivity"
 import { STAT_ICON } from "../../_lib/view"
 
 const RANGE_TEXT: Record<TrendViewRange, string> = { w: "W", m: "M", "6m": "6M" }
@@ -66,6 +66,11 @@ export default async function TrendViewPage({ params, searchParams }: PageProps<
               average={vm.value}
               segments={vm.segments}
             />
+            {chartDef(key) && (
+              <p className="mt-3 text-right">
+                <ActionLink label="Explore" href={dayHref(chartHref(key, range), d, today)} />
+              </p>
+            )}
             {vm.footnote && (
               <p className="mt-3 flex items-start gap-2 text-[13px] leading-5 text-muted-foreground">
                 <Info aria-hidden className="mt-0.5 size-4 shrink-0" strokeWidth={2} />
@@ -73,14 +78,13 @@ export default async function TrendViewPage({ params, searchParams }: PageProps<
               </p>
             )}
           </div>
-          {/* Pulse imports workouts, so Add activity explains where they come from (§11 R2); goals wait for a plan. */}
           {(vm.actions.addActivity || (FEATURES.goals && vm.actions.goal)) && (
             <div className="grid gap-3 sm:grid-cols-2">
               {vm.actions.addActivity && (
-                <AddActivityTrigger className={CARD_BUTTON}>
+                <SheetTrigger sheet="add-activity" className={CARD_BUTTON}>
                   <Plus aria-hidden className="size-5" strokeWidth={2} />
                   Add activity
-                </AddActivityTrigger>
+                </SheetTrigger>
               )}
               {FEATURES.goals && vm.actions.goal && (
                 <SheetTrigger sheet="goals" className={CARD_BUTTON}>

@@ -1,7 +1,7 @@
 // Web Push: browsers the user turned notifications on in, and the two daily alerts the worker sends. Off (no-ops)
 // unless the VAPID keys are set. Payload for the service worker: JSON { title, body, url, tag }.
 import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { BAND_WORD, recoveryBand } from "@/lib/bands";
 import { getConfig } from "./config";
 import { type Db } from "./db";

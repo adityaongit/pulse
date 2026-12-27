@@ -9,8 +9,10 @@ import { and, eq, gt, gte, inArray, lt, lte, notInArray, or, sql } from "drizzle
 import type { Db } from "../db";
 import { dailyScores, foldCheckpoints, intradayDirty, intradaySeries, journalEntries, reports, sleepSegments } from "../db/schema";
 import { addDays, daysBetween } from "../time";
-import { hrvCfg, respCfg, restingHRCfg, skinTempCfg, update } from "@/core/scoring/baselines";
-import { journalImpact, type JournalDay, type TagImpact } from "@/core/algorithms/journalImpact";
+import { hrvCfg, recoveryHRVLnCfg, respCfg, restingHRCfg, skinTempCfg, update } from "@/core/scoring/baselines";
+import { lnHrv } from "@/core/scoring/recovery";
+import { readMoods } from "./mood";
+import type { JournalDay, TagImpact } from "@/core/algorithms/journalImpact";
 import { buildReport, periodBounds, reportPeriods } from "@/core/algorithms/reports";
 import { BATCH_DAYS, type Data, groupBy, type Segment, sha, upsertSeries } from "./data";
 import {
@@ -21,17 +23,31 @@ import {
   type Inputs,
   newFold,
   recordOutcomes,
-  scoreEnergyBank,
   scoreFitness,
   scoreHealthMonitor,
   scoreHealthspan,
+  scoreHrvStatus,
   scorePlanner,
-  scoreRecovery,
   scoreSleep,
-  scoreStrainTarget,
   scoreStress,
+  scoreTraining,
   scoreTrainingLoad,
 } from "./scores";
+import {
+  engineJournalImpact,
+  engineMonitor,
+  enginePlan,
+  engineSleepRow,
+  engineStrain,
+  foldEngineDay,
+  scoreCardioLoad,
+  scoreEngineEnergyBank,
+  scoreEnginePulseAge,
+  scoreEngineRecovery,
+  scoreEngineSleep,
+  scoreEngineStrainTarget,
+  scoreEngineStress,
+} from "./engine";
 import {
   type JournalImpactRow,
   type PipelineOptions,
@@ -49,7 +65,8 @@ export const CHECKPOINT_LAG = 31;
 export const CHECKPOINT_STEP = 30;
 
 const inputsKey = (data: Data, opts: PipelineOptions) =>
-  JSON.stringify([data.first, opts.timeZone, opts.profile.birthDate, opts.profile.sex, opts.profile.heightCm ?? null, opts.profile.maxHr]);
+  JSON.stringify([data.first, opts.timeZone, opts.profile.birthDate, opts.profile.sex, opts.profile.heightCm ?? null, opts.profile.maxHr,
+    opts.profile.engineMaxHr ?? null, opts.profile.waistCm ?? null, opts.profile.sleepGoalHours ?? null, opts.profile.hrZones ?? null]);
 
 /** The stored checkpoint, when it was taken under the same version and inputs inside this history. */
 async function readCheckpoint(db: Db, data: Data, opts: PipelineOptions): Promise<{ day: string; fold: Fold } | null> {
@@ -67,8 +84,8 @@ export async function stage2(db: Db, data: Data, opts: PipelineOptions, redone: 
   const { userId, timeZone: tz } = opts;
   const { inputs, journal, storedImpact } = await readInputs(db, userId);
   const stillHr = new Map<string, (number | null)[]>();
-  const loadSeries = new Map<string, (number | null)[]>();
-  Object.assign(inputs, { stillHr, loadSeries });
+  const hrSeries = new Map<string, (number | null)[]>();
+  Object.assign(inputs, { stillHr, hrSeries });
 
   // Where to start: the day before the first change (Energy Bank and Stress on day D read the night that follows
   // it), from the checkpoint when that lies after it, else from the first day.
@@ -119,26 +136,32 @@ export async function stage2(db: Db, data: Data, opts: PipelineOptions, redone: 
       await flush();
       const batch = days.slice(i, i + BATCH_DAYS);
       stillHr.clear();
-      loadSeries.clear();
+      hrSeries.clear();
       const t = intradaySeries;
       const rows = await db
         .select({ day: t.day, kind: t.kind, data: t.data })
         .from(t)
-        .where(and(eq(t.userId, userId), inArray(t.kind, ["still_hr", "load"]), gte(t.day, batch[0]), lte(t.day, batch.at(-1)!)));
-      for (const r of rows) (r.kind === "still_hr" ? stillHr : loadSeries).set(r.day, r.data as (number | null)[]);
+        .where(and(eq(t.userId, userId), inArray(t.kind, ["still_hr", "hr"]), gte(t.day, batch[0]), lte(t.day, batch.at(-1)!)));
+      for (const r of rows) (r.kind === "still_hr" ? stillHr : hrSeries).set(r.day, r.data as (number | null)[]);
     }
     const d = dayOf(data, inputs, day, opts);
-    const sleep = scoreSleep(data, inputs, f, d, tz);
-    const recovery = scoreRecovery(f, d, sleep);
-    const trainingLoad = scoreTrainingLoad(f, d, recovery);
-    const strainTarget = scoreStrainTarget(f, recovery);
-    const planner = scorePlanner(f, d, sleep, tz);
+    // The Pulse engine's Sleep and Recovery (engine.ts) on the rows the older scorers shape.
+    const engineSleep = scoreEngineSleep(f, d, inputs, opts, tz);
+    const sleep = engineSleepRow(scoreSleep(data, inputs, f, d, tz), engineSleep);
+    const recovery = scoreEngineRecovery(f, d, engineSleep);
+    const trainingLoad = { ...scoreTrainingLoad(f, d, recovery), cardio: scoreCardioLoad(f, d, recovery.value) };
+    const strainTarget = scoreEngineStrainTarget(f, recovery.value);
+    const planner = enginePlan(f, d, engineSleep, scorePlanner(f, d, sleep, tz), engineStrain(d));
     recovery.forecast = forecastOf(f, d, recovery, planner.plan, planner.tonightNeed);
+    // The older stress still feeds the training scorer; the stored Stress and Energy Bank are the engine's.
     const stress = scoreStress(f, d, inputs);
-    const energy = scoreEnergyBank(data, inputs, d, recovery, sleep, stress.minutes);
-    pending.push({ day, stress: stress.series, energy: energy.curve });
-    const healthMonitor = scoreHealthMonitor(f, d, inputs, recovery);
-    const healthspan = scoreHealthspan(data, f, d, sleep, opts);
+    const engineStress = scoreEngineStress(f, d, data, inputs);
+    const energy = scoreEngineEnergyBank(f, d, data, engineStress.slots, engineSleep.need.goalS);
+    pending.push({ day, stress: engineStress.series, energy: energy.curve });
+    const hrvStatus = scoreHrvStatus(f, recovery);
+    const training = scoreTraining(data, f, d, recovery, sleep, trainingLoad, stress.row, stress.minutes, hrvStatus, opts);
+    const healthMonitor = engineMonitor(f, scoreHealthMonitor(f, d, inputs, recovery));
+    const healthspan = scoreEnginePulseAge(f, d, engineSleep, scoreHealthspan(data, f, d, sleep, opts, recovery), opts, data);
     const fitness = scoreFitness(f, d, opts);
     recordOutcomes(f, d, recovery, sleep, trainingLoad);
     out.set(day, {
@@ -148,18 +171,22 @@ export async function stage2(db: Db, data: Data, opts: PipelineOptions, redone: 
       strain_target: strainTarget,
       sleep_planner: planner.row,
       energy_bank: energy.row,
-      stress: stress.row,
+      stress: engineStress.row,
       health_monitor: healthMonitor,
       healthspan,
       fitness,
+      hrv_status: hrvStatus,
+      training,
     });
 
     // Fold today's nightly values into the baselines (after scoring today).
     f.hrvB = update(f.hrvB, recovery.inputs.hrv, hrvCfg);
+    f.hrvLnB = update(f.hrvLnB, lnHrv(recovery.inputs.hrv), recoveryHRVLnCfg);
     f.rhrB = update(f.rhrB, recovery.inputs.rhr, restingHRCfg);
     f.respB = update(f.respB, recovery.inputs.resp, respCfg);
     f.skinB = update(f.skinB, d.dm?.nightlyTempC ?? null, skinTempCfg);
     f.efforts.push(d.s1.effort);
+    foldEngineDay(f, d, engineSleep, engineStrain(d));
     f.prevAcwr = trainingLoad.acwr;
     // The state after this day, as the next run will read it back from jsonb.
     if (day === checkpointAt) snapshot = JSON.stringify(f);
@@ -174,9 +201,9 @@ export async function stage2(db: Db, data: Data, opts: PipelineOptions, redone: 
     const from = addDays(day, -90);
     const inWindow = entries.filter((e) => e.day >= from && e.day < day);
     const outWindow = f.outcomes.filter((o) => o.day > from && o.day <= day);
-    const key = sha(JSON.stringify([inWindow, outWindow]));
+    const key = sha(JSON.stringify(["engine", inWindow, outWindow]));
     const prior = storedImpact.get(day);
-    const impacts = prior?.key === key ? prior.impacts : journalImpact(inWindow, outWindow, day);
+    const impacts = prior?.key === key ? prior.impacts : engineJournalImpact(inWindow, outWindow, day);
     impactsAsOf.set(day, impacts);
     rows.set(day, { ...out.get(day)!, journal_impact: { key, impacts } });
   }
@@ -237,7 +264,7 @@ async function readInputs(db: Db, userId: number) {
   const ds = dailyScores;
   const sg = sleepSegments;
   const je = journalEntries;
-  const [scored, segments, entries] = await Promise.all([
+  const [scored, segments, answers, moods] = await Promise.all([
     db
       .select({ day: ds.day, strain: ds.strain, activities: ds.activities, sessionRhr: ds.sessionRhrBpm, recovery: ds.recovery, impact: ds.journalImpact })
       .from(ds)
@@ -249,7 +276,10 @@ async function readInputs(db: Db, userId: number) {
       .orderBy(sg.startTs),
     // Tags in byte order, as SQLite sorted them: their order is part of journal impact's memo key.
     db.select({ day: je.day, tag: je.tag, value: je.value }).from(je).where(eq(je.userId, userId)).orderBy(je.day, sql`${je.tag} collate "C"`),
+    readMoods(db, userId),
   ]);
+  // The mood joins the day's answers in the same byte order.
+  const entries = [...answers, ...moods].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0));
   const cached = new Map(
     scored.map((r): [string, Cached] => [
       r.day,
@@ -267,7 +297,7 @@ async function readInputs(db: Db, userId: number) {
     cached,
     // Filled a batch of days at a time by stage2.
     stillHr: new Map(),
-    loadSeries: new Map(),
+    hrSeries: new Map(),
     segments: groupBy(segments as Segment[], (s) => s.sessionId),
     tagOn: (day, tag) => (journal.get(day) ?? []).some((e) => e.tag === tag && e.value > 0),
   };

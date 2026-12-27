@@ -81,12 +81,12 @@ export function dialColor(variant: "recovery" | "strain" | "sleep", value: numbe
   return variant;
 }
 
-// --- Stress 0-3 ---
+// --- Stress 0-100 (the engine's levels: high from 60, medium from 30) ---
 
 export type StressLevel = "low" | "medium" | "high";
 export function stressLevel(value: number): StressLevel {
-  if (value >= 2) return "high";
-  if (value >= 1) return "medium";
+  if (value >= 60) return "high";
+  if (value >= 30) return "medium";
   return "low";
 }
 export const STRESS_WORD: Record<StressLevel, string> = { low: "Low", medium: "Medium", high: "High" };
@@ -152,5 +152,5 @@ export const CHIP_TONE_CLASS: Record<ChipTone, string> = {
 
 const ACWR_TONE: Record<AcwrBand, ChipTone> = { LOAD_RAMPING_DOWN: "neutral", LOAD_SWEET_SPOT: "optimal", LOAD_BUILDING_FAST: "warning", LOAD_SPIKING: "alert" };
 
-/** Training load (ACWR) chip tone from the shared `acwrBand`: below 0.8 neutral, [0.8, 1.3) optimal, [1.3, 1.5) warning, then alert. */
+/** Training load (ACWR) chip tone from the shared `acwrBand`: below 0.8 neutral, [0.8, 1.5) optimal, [1.5, 2) warning, then alert. */
 export const acwrTone = (acwr: number): ChipTone => ACWR_TONE[acwrBand(acwr)];

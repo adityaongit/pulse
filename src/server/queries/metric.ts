@@ -6,8 +6,7 @@ import { entriesOn, type LoggedEntry } from "../log";
 import { readSamples } from "../samples";
 import { addDays } from "../time";
 import {
-  ACTIVITY_NAME,
-  activityKind,
+  activityName,
   dayStartOf,
   type DayRow,
   type ExerciseRow,
@@ -29,6 +28,8 @@ import type { GoodDirection, KeyStat, Metric } from "./types";
 export type VitalDetailKey = "hrv" | "rhr" | "resp" | "spo2" | "skin";
 export type DetailKey = "steps" | "calories" | VitalDetailKey | BodyKey | ExtraKey;
 export const DETAIL_KEYS: readonly DetailKey[] = ["steps", "calories", "hrv", "rhr", "resp", "spo2", "skin", "weight", "body_fat", ...EXTRA_KEYS];
+/** Vitals and body measurements are levels with no meaningful zero, drawn as a line on their own range; activity and nutrition are amounts counted from zero. */
+export const isLevelMetric = (k: string) => isDetailKey(k) && (CONFIG[k].group === "vitals" || CONFIG[k].group === "body");
 export const isDetailKey = (k: string): k is DetailKey => (DETAIL_KEYS as readonly string[]).includes(k);
 
 type Group = "activity" | "body" | "nutrition" | "vitals";
@@ -368,7 +369,7 @@ const BUILD: Record<Exclude<SectionKind, "outliers">, (s: SectionCtx, key: Detai
   workouts: (s) => {
     const items = s.exs
       .filter((e) => e.day === s.day)
-      .map((e) => ({ id: e.id, name: e.name ?? ACTIVITY_NAME[activityKind(e.type)], start: ms(e.startTs), end: ms(e.endTs), calories: e.calories }));
+      .map((e) => ({ id: e.id, name: activityName(e), start: ms(e.startTs), end: ms(e.endTs), calories: e.calories }));
     const a = s.rows.get(s.day)?.extra.active_calories;
     return { kind: "workouts", active: finite(a) ? a : null, items };
   },

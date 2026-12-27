@@ -1,5 +1,7 @@
 # Healthspan: Pulse Age and Pace of Aging
 
+> The score on screen now comes from [the Pulse engine](pulse-engine.md). This page describes the older model, which stays in the code only for shared inputs and constants.
+
 Code: `src/core/algorithms/healthspan.ts`. Tests: `healthspan.test.ts`.
 
 This is an estimate built from published population hazard ratios. It is not a clinical biological age, and the UI labels it as an estimate (KTD8). The method follows noop's `VitalityEngine.kt`. Each input maps to an all-cause-mortality log hazard ratio against a reference person. The terms are summed and shrunk for overlap, then turned into years with the Gompertz law. Ours differs from noop in the inputs, in the dose-response curves (pinned below from the papers), and in the gates.

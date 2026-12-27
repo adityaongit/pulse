@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { buildSeeded, NOW, PROFILE, USER } from "./testing";
 import { saveProfile } from "./profile";
 import { pushSubscriptions } from "./db/schema";
 import { setCoachMode, setConsent, setPreferences } from "./coach/store";
 import { notifyBrief, notifyRecovery, notifySyncProblem, saveSubscription } from "./push";
 
-vi.mock("web-push", () => ({ default: { sendNotification: vi.fn() } }));
+vi.mock("web-push", () => ({ sendNotification: vi.fn() }));
 vi.mock("./config", () => ({ getConfig: () => ({ dataSource: "google", vapid: { publicKey: "pub", privateKey: "priv", subject: "mailto:a@b.c" } }) }));
 const send = vi.mocked(webpush.sendNotification);
 const sub = (n: number) => ({ endpoint: `https://push.test/${n}`, keys: { p256dh: "k", auth: "a" } });

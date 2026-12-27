@@ -1,10 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Db } from "../db";
-import { dailyMetrics, dailyValues, healthRecords } from "../db/schema";
+import { dailyMetrics, dailyScores, dailyValues, healthRecords, intradayDirty } from "../db/schema";
 import { SEED_DAYS } from "../sources/seed/scenario";
-import { copyDb, ctxFor, dayAt, seeded, USER } from "../testing";
+import { copyDb, ctxFor, dayAt, OPTS, seeded, USER } from "../testing";
+import { type HealthMonitorRow, recompute } from "../pipeline";
 import { getHealthspan, getMonitor } from "./health";
+import { getHome } from "./home";
 
 let db: Db;
 beforeAll(async () => {
@@ -37,6 +39,49 @@ describe("getMonitor heart rhythm", () => {
   });
 });
 
+describe("a low resting heart rate (issue #99)", () => {
+  const status = async (over: Record<string, string>) => {
+    const own = await copyDb(db);
+    const at = and(eq(dailyScores.userId, USER), eq(dailyScores.day, today));
+    const [{ hm }] = await own.select({ hm: dailyScores.healthMonitor }).from(dailyScores).where(at);
+    const row = hm as Extract<HealthMonitorRow, { reason: null }>;
+    const vitals = row.vitals.map((v) => ({ ...v, status: over[v.key] ?? "in_range" }));
+    const flagged = Object.keys(over).length;
+    const illness = { ...row.illness, level: "quiet" };
+    await own.update(dailyScores).set({ healthMonitor: { ...row, vitals, illness, flagged, inRange: vitals.length - flagged } }).where(at);
+    const [monitor, home] = [await getMonitor(today, ctxFor(own)), await getHome(today, ctxFor(own))];
+    return { count: monitor.count.value, chip: monitor.vitals.find((v) => v.key === "restingHr")!.chip, alert: home.monitorAlert, card: home.monitor.value };
+  };
+
+  it("counts as out of range, without a warning", async () => {
+    const s = await status({ restingHr: "low" });
+    expect(s.count).toMatchObject({ inRange: 4, status: "low_rhr" });
+    expect(s.chip?.tone).toBe("neutral");
+    expect(s.alert).toBeNull();
+    expect(s.card).toMatchObject({ inRange: 4, flagged: 0, lowRhr: true });
+  });
+
+  it("a high one still warns, and so does another vital beside a low one", async () => {
+    const high = await status({ restingHr: "high" });
+    expect(high.count?.status).toBe("out");
+    expect(high.chip?.tone).toBe("warning");
+    expect(high.alert).toMatchObject({ kind: "flagged", count: 1 });
+    const both = await status({ restingHr: "low", resp: "high" });
+    expect(both.count?.status).toBe("out");
+    expect(both.alert).toMatchObject({ count: 1, names: ["Respiratory rate"] });
+  });
+});
+
+it("an HRV above its range is good, and its chip does not claim it is within", async () => {
+  const own = await copyDb(db);
+  await own.update(dailyMetrics).set({ hrvMs: 150 }).where(and(eq(dailyMetrics.userId, USER), eq(dailyMetrics.day, today)));
+  await own.insert(intradayDirty).values({ userId: USER, day: today });
+  await recompute(own, OPTS);
+  const hrv = (await getMonitor(today, ctxFor(own))).vitals.find((v) => v.key === "hrv")!;
+  expect(hrv.status).toBe("in_range");
+  expect(hrv.chip).toEqual({ tone: "optimal", text: `Above ${hrv.range!.high.toFixed(1)}` });
+});
+
 describe("getMonitor measurements", () => {
   it("shows weight and body fat against the readings of the 30 days before, and hides metrics never recorded", async () => {
     const m = (await getMonitor(today, ctxFor(db))).measurements;
@@ -66,18 +111,29 @@ describe("getMonitor measurements", () => {
 });
 
 describe("getHealthspan factors", () => {
-  it("each factor carries its 6-month and 30-day means, how it stands and its Trend View", async () => {
+  it("a person without a Pulse Age yet gets the checklist, with only what was measured ticked", async () => {
+    const db2 = await copyDb(db);
+    await db2.update(dailyScores).set({ healthspan: { reason: "calibrating", dataDays: 9 } }).where(eq(dailyScores.userId, USER));
+    await db2.update(dailyMetrics).set({ bodyFatPct: null }).where(eq(dailyMetrics.userId, USER));
+    const early = (await getHealthspan(dayAt(150), ctxFor(db2))).firstAge!;
+    expect(early.days).toBe(9);
+    expect(early.measured).toEqual(expect.arrayContaining(["sleepHours", "steps", "restingHr"]));
+    expect(early.measured).not.toContain("leanMass");
+    expect((await getHealthspan(dayAt(150), ctxFor(db2, undefined, 999_999))).firstAge).toMatchObject({ days: 0, measured: [] });
+    expect((await getHealthspan(dayAt(150), ctxFor(db))).firstAge).toBeNull();
+  });
+
+  it("each factor carries how it stands and its Trend View", async () => {
     const vm = await getHealthspan(dayAt(170), ctxFor(db));
     const shown = vm.contributors.filter((c) => c.metric.value !== null);
     expect(shown.length).toBeGreaterThan(5);
     for (const c of shown) {
-      expect(c.recent, c.key).not.toBeNull();
       expect(c.state?.title, c.key).toMatch(/^(Outperforming|On track|Room to improve)$/);
     }
     expect(Object.fromEntries(vm.contributors.map((c) => [c.key, c.trendHref]))).toMatchObject({
       sleepHours: "/trend/hours",
       sri: "/trend/consistency",
-      zone13: "/trend/zones13",
+      cardio: "/trend/zones13",
       restingHr: "/trend/rhr",
       vo2max: "/trend/vo2max",
       leanMass: "/trend/lean_mass",

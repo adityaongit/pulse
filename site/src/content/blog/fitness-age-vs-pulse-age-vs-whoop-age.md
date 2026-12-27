@@ -13,8 +13,8 @@ Three products, three different questions. Garmin's Fitness Age asks how your ca
 
 | | Garmin Fitness Age | WHOOP Age | Pulse Age |
 |---|---|---|---|
-| Built on | VO2 max, plus on newer watches activity intensity, resting heart rate, body fat or BMI | Nine habits and vitals over six months | Fitness, vitals, sleep and activity from Google Health, averaged over six months |
-| Reference | Typical values for your sex at different ages | WHOOP's recommendations for long-term health | A fit person of your age and sex |
+| Built on | VO2 max, plus on newer watches activity intensity, resting heart rate, body fat or BMI | Nine habits and vitals over six months | Fitness, vitals, sleep and activity from Google Health, over 28 days |
+| Reference | Typical values for your sex at different ages | WHOOP's recommendations for long-term health | A healthy reference for your age and sex |
 | Method published? | Inputs yes, weights no | Inputs yes, full weights no | Yes, in the project's documentation |
 | Needs | A compatible Garmin watch, and a scale for body fat | WHOOP Peak or Life membership | A Google Health account and your own server |
 | Speed of change | Follows VO2 max updates | Weekly, slow | Weekly, slow |
@@ -39,13 +39,13 @@ The important difference from Garmin: lifestyle counts, not only fitness. The co
 
 ## Pulse Age: the same family, with the arithmetic open
 
-Pulse, a free app you host yourself, computes Pulse Age from Google Health data ([how Pulse Age works](/metrics/pulse-age/)). It uses nine inputs: VO2 max, resting heart rate, steps, sleep hours, sleep consistency, time in heart-rate zones 1-3 and 4-5, strength activity and lean body mass. Each is averaged over six months and compared with a fit person of your age and sex, mapped to a change in mortality risk from a published study, and converted to years on the rule that mortality risk doubles about every eight years. Pace of Aging repeats it for the last 30 days.
+Pulse, a free app you host yourself, computes Pulse Age from Google Health data ([how Pulse Age works](/metrics/pulse-age/)). It uses eight inputs: VO2 max, resting heart rate, steps, sleep hours, sleep consistency, active heart-rate zone minutes, strength activity and lean body mass. Each is taken over the 28 days ending each Sunday, compared with a healthy reference for your age and sex, mapped to a change in mortality risk, and converted to years at a rate where a doubled risk adds about seven. Weights reduce the overlap between related inputs. Pace of Aging is your Pulse Age divided by your real age. A what-if plan shows how much reaching the target for steps, sleep, active minutes or strength would take off.
 
 ```sketch
-{"kind": "steps", "alt": "How Pulse Age turns each input into years.", "steps": [{"title": "Average six months", "text": "Each of the nine inputs."}, {"title": "Compare", "text": "Against a fit person of your age and sex."}, {"title": "Map to risk", "text": "A change in mortality risk from a published study."}, {"title": "Convert to years", "text": "Risk doubles about every eight years."}], "caption": "From Pulse's documentation."}
+{"kind": "steps", "alt": "How Pulse Age turns each input into years.", "steps": [{"title": "Take 28 days", "text": "Each of the eight inputs."}, {"title": "Compare", "text": "Against a healthy reference for your age and sex."}, {"title": "Map to risk", "text": "A change in mortality risk."}, {"title": "Convert to years", "text": "A doubled risk adds about seven years."}], "caption": "From Pulse's documentation."}
 ```
 
-The limits are written down. It needs at least 5 of the 9 inputs, is labelled provisional until 20 days have data, never moves more than 15 years from your real age, and updates weekly. Because the reference is a fit person, many people start out "older than their age", which says more about the reference than about you. It is an estimate from population studies, not a clinical test. And it is built and tested with the Fitbit Air only. Other Google Health devices send similar data but have not been tested.
+The limits are written down. It needs at least 5 of the 8 inputs, is labelled provisional while data is thin, and updates weekly. Because the reference is a healthy target rather than your own past, you can start out "older than your age", which says as much about the reference as about you. It is an estimate from population studies, not a clinical test. And it is built and tested with the Fitbit Air only. Other Google Health devices send similar data but have not been tested.
 
 ## What each can and can't tell you
 
@@ -54,11 +54,11 @@ All three share one weakness: the numbers come from group statistics applied to 
 Where they differ is what they leave out.
 
 - **Garmin** leaves out sleep, steps and strength, so it is the narrowest and also the easiest to explain.
-- **WHOOP and Pulse** include sleep and activity, so a bad month shows up. They also stack nine uncertain estimates, and the combined number looks more exact than it is.
+- **WHOOP and Pulse** include sleep and activity, so a bad month shows up. They also stack eight or nine uncertain estimates, and the combined number looks more exact than it is.
 - **Inputs measured at the wrist** (VO2 max, resting heart rate, lean mass from entered body fat) carry device error that no age formula can remove.
 
 ```sketch
-{"kind": "compare", "alt": "What each age figure leaves out or depends on.", "columns": [{"title": "Garmin Fitness Age", "tone": "blue", "items": ["Fitness only", "Leaves out sleep, steps, strength", "Moves when VO2 max moves", "Wrist VO2 max is a model"]}, {"title": "WHOOP Age", "tone": "orange", "items": ["Sleep and activity included", "Stacks nine uncertain estimates", "Needs 21 Recoveries in 31 days", "Company research, not independent"]}, {"title": "Pulse Age", "tone": "green", "items": ["Sleep and activity included", "Stacks nine uncertain estimates", "Needs at least 5 of 9 inputs", "Never more than 15 years off"]}], "caption": "From the post's sources and Pulse's documentation."}
+{"kind": "compare", "alt": "What each age figure leaves out or depends on.", "columns": [{"title": "Garmin Fitness Age", "tone": "blue", "items": ["Fitness only", "Leaves out sleep, steps, strength", "Moves when VO2 max moves", "Wrist VO2 max is a model"]}, {"title": "WHOOP Age", "tone": "orange", "items": ["Sleep and activity included", "Stacks nine uncertain estimates", "Needs 21 Recoveries in 31 days", "Company research, not independent"]}, {"title": "Pulse Age", "tone": "green", "items": ["Sleep and activity included", "Stacks eight uncertain estimates", "Needs at least 5 of 8 inputs", "Covers the last 28 days"]}], "caption": "From the post's sources and Pulse's documentation."}
 ```
 
 ## Which should you pay attention to

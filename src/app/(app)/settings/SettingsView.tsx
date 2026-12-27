@@ -2,6 +2,8 @@ import { Check, ChevronDown, CircleAlert, Minus, TriangleAlert } from "lucide-re
 import { cn } from "@/lib/utils"
 import { ago, DAY, formatDay } from "@/lib/format"
 import { HEALTH_SIGNUP_URL } from "@/lib/google"
+import type { OAuthGrant } from "@/server/mcp/oauth"
+import type { TokenRow } from "@/server/mcp/tokens"
 import type { SettingsVM } from "@/server/queries/types"
 import { SectionShell } from "@/components/shells/SectionShell"
 import { SyncNowButton } from "@/components/shells/SyncNowButton"
@@ -10,6 +12,8 @@ import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import { GoogleFit } from "@/components/brand/GoogleFit"
 import { Mark } from "@/components/brand/Mark"
+import { HeartRateZonesCard, SleepGoalCard } from "./GoalSettings"
+import { AgentSettings } from "./AgentSettings"
 import { AppSettings, SignOutForm } from "./AppSettings"
 import { AvatarButtons, ChangePasswordButton, DeleteAccountButton, DisconnectButton, EditProfileButton, SwitchGoogleButton, ThemePicker } from "./SettingsClient"
 import { SettingsLayout, type SettingsSection } from "./SettingsLayout"
@@ -236,6 +240,7 @@ export function Profile({ profile }: { profile: SettingsVM["profile"] }) {
     ["Age", String(profile.age)],
     ["Sex", profile.sex === "male" ? "Male" : "Female"],
     ["Height", profile.heightCm ? `${profile.heightCm}\u00a0cm` : "Not set"],
+    ["Waist", profile.waistCm ? `${profile.waistCm}\u00a0cm` : "Not set"],
     ["Max heart rate", `${profile.maxHr}\u00a0bpm, ${profile.maxHrSource}`],
     ["Time zone", profile.timeZone],
     ["Time format", profile.timeFormat === "12" ? "12-hour" : "24-hour"],
@@ -247,7 +252,7 @@ export function Profile({ profile }: { profile: SettingsVM["profile"] }) {
       title="Profile"
       action={
         <EditProfileButton
-          defaults={{ birthDate: profile.birthDate, sex: profile.sex, maxHr: profile.maxHrSource === "set" ? profile.maxHr : null, heightCm: profile.heightCm, timeZone: profile.timeZone, timeFormat: profile.timeFormat }}
+          defaults={{ birthDate: profile.birthDate, sex: profile.sex, maxHr: profile.maxHrSource === "set" ? profile.maxHr : null, heightCm: profile.heightCm, waistCm: profile.waistCm, timeZone: profile.timeZone, timeFormat: profile.timeFormat }}
         />
       }
     >
@@ -266,9 +271,9 @@ export function Profile({ profile }: { profile: SettingsVM["profile"] }) {
 
 /**
  * Settings body: configuration only (U21), one section at a time (SettingsLayout): Account (with profile), Data source (with sync),
- * App (appearance, install, notifications) and, with coach access, Coach. About, reports, exports and help live in More.
+ * App (appearance, install, notifications), Agents (MCP access tokens) and, with coach access, Coach. About, reports, exports and help live in More.
  */
-export function SettingsView({ vm, now, account, coach, pushKey = null, initial }: { vm: SettingsVM; now: number; account: SettingsAccount; coach?: React.ReactNode; pushKey?: string | null; initial?: string | null }) {
+export function SettingsView({ vm, now, account, coach, targets, tokens = [], grants = [], pushKey = null, initial }: { vm: SettingsVM; now: number; account: SettingsAccount; coach?: React.ReactNode; targets?: React.ReactNode; tokens?: TokenRow[]; grants?: OAuthGrant[]; pushKey?: string | null; initial?: string | null }) {
   const sections: SettingsSection[] = [
     {
       id: "account",
@@ -283,6 +288,17 @@ export function SettingsView({ vm, now, account, coach, pushKey = null, initial 
               <DeleteAccountButton />
             </div>
           )}
+        </>
+      ),
+    },
+    {
+      id: "goals",
+      label: "Goals & zones",
+      node: (
+        <>
+          <SleepGoalCard goal={vm.sleepGoal} />
+          {targets}
+          <HeartRateZonesCard zones={vm.zones} />
         </>
       ),
     },
@@ -301,6 +317,7 @@ export function SettingsView({ vm, now, account, coach, pushKey = null, initial 
       ),
     },
     ...(coach ? [{ id: "coach" as const, label: "Coach", node: coach }] : []),
+    { id: "agents", label: "Agents", node: <AgentSettings tokens={tokens} grants={grants} now={now} /> },
   ]
   // Keyed by the section asked for, so a link to another one (?s=) opens it even on this page.
   return <SettingsLayout key={initial ?? ""} sections={sections} initial={initial} />

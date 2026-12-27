@@ -48,6 +48,8 @@ export const DATA_TYPES = {
   exercise: { member: "interval.civil_start_time", maxDays: 90, pageSize: 25, dailyRollUp: false },
   // list for the band's samples; dailyRollUp for the all-source daily average (an extra metric).
   "heart-rate": { ...sample, maxDays: 14, dailyRollUp: true },
+  // Every RMSSD sample (one per 5 minutes asleep on Fitbit): the engine's Stress and Energy Bank read them by sleep stage.
+  "heart-rate-variability": { ...sample, maxDays: 14 },
   // dailyRollUp gives Google's merged, worn-only daily total; list gives per-minute counts for movement gating.
   steps: { member: "interval.start_time", maxDays: 14, pageSize: PAGE, dailyRollUp: true },
   "total-calories": { member: null, maxDays: 14, pageSize: PAGE, dailyRollUp: true },

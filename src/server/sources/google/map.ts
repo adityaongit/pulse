@@ -180,6 +180,18 @@ export function mapHeartRate(points: unknown[]): Map<number, number> {
   return out;
 }
 
+/** The band's HRV samples, unix second -> RMSSD in ms, from the same sources as mapHeartRate. */
+export function mapHrv(points: unknown[]): Map<number, number> {
+  const out = new Map<number, number>();
+  for (const p of points) {
+    if (platform(p) === "HEALTH_CONNECT") continue;
+    const ts = secs(at(p, "heartRateVariability.sampleTime.physicalTime"));
+    const ms = num(at(p, "heartRateVariability.rootMeanSquareOfSuccessiveDifferencesMilliseconds"));
+    if (ts !== null && ms !== null && ms > 0) out.set(ts, ms);
+  }
+  return out;
+}
+
 /**
  * Steps per minute (minute-start unix second -> count), the maximum across sources: summing would
  * double-count a walk both the band and the phone saw. Only used for movement gating; daily totals

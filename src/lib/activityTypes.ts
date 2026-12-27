@@ -1,12 +1,11 @@
-// The activity types a person can log or record (activity-add-type-picker, activity-start-type-picker): Select Activity's catalogue. Static; the
-// hidden Add Activity and Start Activity flows read it (FEATURES.logActivity, FEATURES.startActivity).
+// The activity types a person can log or record (activity-add-type-picker, activity-start-type-picker): Select Activity's
+// catalogue. Static. No nap: that is sleep, which a workout row can't hold.
 import type { ActivityKind } from "@/server/queries/types"
 
 /** Select Activity's tabs: what the activity does for you. */
 export const ACTIVITY_CATEGORIES = [
   { key: "strain", label: "Strain" },
   { key: "recovery", label: "Recovery" },
-  { key: "sleep", label: "Sleep" },
 ] as const
 export type ActivityCategory = (typeof ACTIVITY_CATEGORIES)[number]["key"]
 
@@ -33,14 +32,14 @@ export const ACTIVITY_TYPES: readonly ActivityType[] = [
   t("elliptical", "Elliptical", "strain"),
   t("functional_fitness", "Functional fitness", "strain", "strength"),
   t("golf", "Golf", "strain", "walk"),
-  t("hiit", "HIIT", "strain"),
+  t("hiit", "HIIT", "strain", "strength"),
   t("hiking", "Hiking", "strain", "walk"),
   t("ice_bath", "Ice bath", "recovery"),
   t("martial_arts", "Martial arts", "strain"),
   t("massage", "Massage", "recovery"),
   t("meditation", "Meditation", "recovery"),
   t("mountain_biking", "Mountain biking", "strain", "ride"),
-  t("nap", "Nap", "sleep"),
+  t("other", "Other workout", "strain"),
   t("padel", "Padel", "strain"),
   t("pilates", "Pilates", "strain"),
   t("rowing", "Rowing", "strain"),
@@ -60,6 +59,18 @@ export const ACTIVITY_TYPES: readonly ActivityType[] = [
   t("weightlifting", "Weightlifting", "strain", "strength"),
   t("yoga", "Yoga", "recovery"),
 ]
+
+/** Types whose stored name differs from the key in caps: the engine reads kind, muscular load and strength minutes from it. */
+const STORED: Record<string, string> = {
+  climbing: "ROCK_CLIMBING",
+  cycling: "BIKING",
+  functional_fitness: "STRENGTH_TRAINING",
+  hiit: "HIGH_INTENSITY_INTERVAL_TRAINING",
+  other: "WORKOUT",
+  spin: "BIKING_STATIONARY",
+}
+/** The `exercises.type` a workout of this kind is stored as. */
+export const storedType = (key: string) => STORED[key] ?? key.toUpperCase()
 
 const BY_KEY = new Map(ACTIVITY_TYPES.map((a) => [a.key, a]))
 export const activityType = (key: string) => BY_KEY.get(key)

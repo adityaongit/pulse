@@ -13,7 +13,7 @@ import type { QueryCtx } from "./queries/common";
 import { seedPull } from "./sources/seed/generate";
 
 export const TZ = "Asia/Kolkata";
-export const PROFILE = { birthDate: "1990-01-01", sex: "male" as const, maxHr: 183, maxHrSource: "set" as const, heightCm: 178, timeZone: TZ, timeFormat: "24" as const };
+export const PROFILE = { birthDate: "1990-01-01", sex: "male" as const, maxHr: 183, maxHrSource: "set" as const, heightCm: 178, engineMaxHr: 183, waistCm: null, sleepGoal: null, hrZones: null, timeZone: TZ, timeFormat: "24" as const };
 /** The user every helper creates and scopes to. */
 export const USER = 1;
 export const OPTS: PipelineOptions = { userId: USER, timeZone: TZ, profile: PROFILE };
@@ -67,6 +67,8 @@ export async function seeded(nows: number[] = [NOW], { compute = true } = {}): P
   const snapshot = nows.length === 1 && nows[0] === NOW && compute ? inject("seedDb") : undefined;
   if (!snapshot) return buildSeeded(nows, { compute });
   const db = wrap(new PGlite({ parsers: PARSERS, loadDataDir: new Blob([fs.readFileSync(snapshot)]) }));
+  // PGlite 0.6 hangs when a restored database is dumped (copyDb) before it has finished starting.
+  await handles.get(db)!.waitReady;
   setDb(db);
   return db;
 }

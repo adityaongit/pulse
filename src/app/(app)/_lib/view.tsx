@@ -92,6 +92,7 @@ export const STAT_ICON: Record<string, React.ReactNode> = {
   consistency: <CalendarCheck />,
   efficiency: <ChartNoAxesColumn />,
   restorative: <BatteryCharging />,
+  sleepStress: <ChartSpline />,
   // Trend View metrics that have no summary row of their own (spec §11 R29).
   recovery: <CircleGauge />,
   hours_need: <Hourglass />,

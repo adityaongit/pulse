@@ -3,7 +3,7 @@ import { notFound } from "next/navigation"
 import { DATA_COLORS, deltaTone } from "@/lib/bands"
 import { DASHBOARD_LABEL } from "@/lib/dashboard"
 import { DAY, formatDay, formatValue } from "@/lib/format"
-import { RANGES, type TrendRange } from "@/lib/url"
+import { chartHref, dayHref, parseRange, RANGES, type TrendRange } from "@/lib/url"
 import { TrendChart, type TrendSeries } from "@/components/charts/TrendChart"
 import { ReasonPlaceholder } from "@/components/metrics/ReasonPlaceholder"
 import { CAPTION, LABEL, MetricTags, StatusChip, ValueUnit } from "@/components/metrics/primitives"
@@ -11,7 +11,8 @@ import { DetailShell } from "@/components/shells/DetailShell"
 import { EmptyState } from "@/components/shells/EmptyState"
 import { MetricState } from "@/components/shells/MetricState"
 import { SectionShell } from "@/components/shells/SectionShell"
-import { getMetricDetail, isDetailKey, type MetricDetailVM } from "@/server/queries/metric"
+import { chartDef } from "@/server/queries/chart"
+import { getMetricDetail, isDetailKey, isLevelMetric, type MetricDetailVM } from "@/server/queries/metric"
 import { pageDay, type SearchParams } from "../../_lib/day"
 import { mapMetric } from "../../_lib/view"
 import { RangeStats, RangeStatsCard } from "./RangeStats"
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }: PageProps<"/metric/[key]">) {
 export default async function MetricPage({ params, searchParams }: PageProps<"/metric/[key]">) {
   const { key } = await params
   if (!isDetailKey(key)) notFound()
-  const { d, timeZone, timeFormat, ctx } = await pageDay(searchParams as SearchParams, `/metric/${key}`)
+  const { d, today, timeZone, timeFormat, ctx } = await pageDay(searchParams as SearchParams, `/metric/${key}`)
   const vm = await getMetricDetail(key, d, ctx)
   const empty = vm.value.value === null && vm.history.value === null
   // The day's hourly view sits beside the hero on laptop; every other section follows the history.
@@ -71,13 +72,14 @@ export default async function MetricPage({ params, searchParams }: PageProps<"/m
           </SectionShell>
         ) : (
           <div className={METRIC_GRID}>
-            <SectionShell variant="card" level={2} title="History">
+            <SectionShell variant="card" level={2} title="History" action={chartDef(vm.key) ? { label: "Explore", href: dayHref(chartHref(vm.key, parseRange((await searchParams).r)), d, today) } : undefined}>
               <TrendChart
                 key={vm.key}
                 label={vm.label}
                 unit={vm.unit}
                 format={vm.format}
                 colorBy="single"
+                line={isLevelMetric(vm.key)}
                 direction={vm.direction}
                 data={mapMetric(vm.history, (ps) => ps.map((p) => ({ date: p.day, value: p.value, parts: p.parts })))}
                 deltas={deltas}

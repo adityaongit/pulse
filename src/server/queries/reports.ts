@@ -1,8 +1,11 @@
-import type { Report } from "@/core/algorithms/reports";
+import { periodBounds, previousPeriod, type Report } from "@/core/algorithms/reports";
 import { and, asc, desc, eq, gt, like, lt } from "drizzle-orm";
 import { journalTags, reports } from "../db/schema";
-import { finite, loadDays, none, ok, type QueryCtx, toStrain } from "./common";
+import { MOOD_LABEL, MOOD_TAG } from "../pipeline/mood";
+import { getPlan } from "../targets";
+import { exercisesBetween, finite, loadDays, none, ok, type QueryCtx, dayStrainOf } from "./common";
 import { latestReport } from "./home";
+import { performanceOf } from "./performance";
 import type { DriverItem, KeyStat, Metric, ReportVM, StackedSegment } from "./types";
 
 const readReport = async (ctx: QueryCtx, period: string) => {
@@ -37,7 +40,16 @@ export async function getReport(period: string, ctx: QueryCtx): Promise<ReportVM
   if (!r || r.days === 0) return null;
   const kind = r.kind;
   const pattern = kind === "week" ? "____-W__" : "____-__";
-  const [prev, next, rows] = await Promise.all([neighbour(ctx, pattern, period, -1), neighbour(ctx, pattern, period, 1), loadDays(ctx, r.start, r.end)]);
+  // The Performance Assessment reads the calendar period before this one, whether or not it has a report.
+  const before = periodBounds(previousPeriod(period)).start;
+  const [prev, next, both, exs, plan] = await Promise.all([
+    neighbour(ctx, pattern, period, -1),
+    neighbour(ctx, pattern, period, 1),
+    loadDays(ctx, before, r.end),
+    exercisesBetween(ctx, before, r.end),
+    getPlan(ctx.db, ctx.userId),
+  ]);
+  const rows = new Map([...both].filter(([day]) => day >= r.start));
   const [prevReport, latestWeek, latestMonth, labels] = await Promise.all([
     prev ? readReport(ctx, prev) : null,
     latestReport(ctx, "week"),
@@ -69,17 +81,14 @@ export async function getReport(period: string, ctx: QueryCtx): Promise<ReportVM
   let withTarget = 0;
   for (const row of rows.values()) {
     const t = row.strainTarget;
-    if (t?.reason === null && row.s1?.effort != null) {
+    const s = dayStrainOf(row.s1);
+    if (t?.reason === null && s != null) {
       withTarget++;
-      const s = toStrain(row.s1.effort);
       if (s >= t.low && s <= t.high) inTarget++;
     }
   }
   const tb = r.trainingBalance ? BALANCE[r.trainingBalance.status as keyof typeof BALANCE] : null;
-  const strainOf = (day: string) => {
-    const e = rows.get(day)?.s1?.effort;
-    return e == null ? null : toStrain(e);
-  };
+  const strainOf = (day: string) => dayStrainOf(rows.get(day)?.s1);
 
   const impacts: DriverItem[] = r.topImpacts.map((t) => ({
     key: t.tag,
@@ -126,12 +135,13 @@ export async function getReport(period: string, ctx: QueryCtx): Promise<ReportVM
             { label: "Worst day", day: r.worst.day, recovery: r.worst.recovery, strain: strainOf(r.worst.day) },
           ]
         : null,
+    performance: performanceOf(both, exs, r.start, kind, plan),
   };
 }
 
 async function tagLabels(ctx: QueryCtx) {
   const rows = await ctx.db.select({ tag: journalTags.tag, label: journalTags.label }).from(journalTags).where(eq(journalTags.userId, ctx.userId));
-  return new Map(rows.map((r) => [r.tag, r.label]));
+  return new Map<string, string>([...rows.map((r) => [r.tag, r.label] as const), [MOOD_TAG, MOOD_LABEL]]);
 }
 
 function insightOf(r: Report, word: string, inTarget: number, withTarget: number): string | null {

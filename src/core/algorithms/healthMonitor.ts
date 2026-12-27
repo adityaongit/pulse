@@ -53,6 +53,12 @@ const vitals: [VitalKey, (d: HealthMonitorDay) => number | null | undefined, Met
   ["skinTempDev", (d) => d.skinTempDev, healthMonitorConfig.skinTempDevCfg],
 ];
 
+/** Out of range in a way worth a warning. A low resting heart rate is out of range too, but shown plainly (issue #99). */
+export const isWarning = (v: Pick<VitalReading, "key" | "status">) => v.status === "high" || (v.status === "low" && v.key !== "restingHr");
+
+/** Resting heart rate below its range: a change to show, not to warn about. */
+export const isLowRhr = (v: Pick<VitalReading, "key" | "status">) => v.key === "restingHr" && v.status === "low";
+
 /**
  * @param days nightly rows oldest first; the newest is shown, the rest are its history. Use the same causal
  *   `skinTempDev` (°C from the skin-temperature baseline) that Recovery uses.
@@ -71,7 +77,7 @@ export function healthMonitor(
     const value = latest ? (pick(latest) ?? null) : null;
     const given = ranges[key];
     if (given) {
-      const status: VitalStatus = value == null ? "no_data" : value < given.low ? "low" : value > given.high ? "high" : "in_range";
+      const status: VitalStatus = value == null ? "no_data" : value < given.low ? "low" : value > given.high && key !== "hrv" ? "high" : "in_range";
       return { key, value, range: given, rangeSource: "google", status };
     }
     const state = foldHistory(prior.map((d) => pick(d) ?? null), cfg);
@@ -80,7 +86,8 @@ export function healthMonitor(
     let high = state.baseline + c.rangeSigmas * sigma(state);
     // SpO2 is one-sided: never high, and low below the floor even inside the personal range.
     if (key === "spo2") [low, high] = [Math.max(low, c.spo2FloorPct), 100];
-    const status: VitalStatus = value == null ? "no_data" : value < low ? "low" : value > high ? "high" : "in_range";
+    // HRV is one-sided too: above the range is good recovery, not a flag (issue #112).
+    const status: VitalStatus = value == null ? "no_data" : value < low ? "low" : value > high && key !== "hrv" ? "high" : "in_range";
     return { key, value, range: { low, high }, rangeSource: "pulse", status };
   });
   return {

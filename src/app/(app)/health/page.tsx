@@ -1,23 +1,26 @@
 import Link from "next/link"
 import { connection } from "next/server"
-import { Activity, Check, Droplet, Heart, Rabbit, Thermometer, TriangleAlert, Turtle, Wind } from "lucide-react"
+import { isLowRhr, isWarning } from "@/core/algorithms/healthMonitor"
+import { Activity, ArrowDown, Check, Droplet, Heart, Minus, Rabbit, Thermometer, TriangleAlert, Turtle, Wind } from "lucide-react"
 import { FEATURES } from "@/lib/features"
 import { cn } from "@/lib/utils"
 import { formatValue, hmm } from "@/lib/format"
 import type { ChipTone } from "@/lib/bands"
-import { userCtx } from "@/server/queries/common"
+import { todayOf, userCtx } from "@/server/queries/common"
 import { getHealthHub } from "@/server/queries/health"
+import { getHrvStatus } from "@/server/queries/training"
 import type { HealthHubVM, VitalKey } from "@/server/queries/types"
 import { StressChart } from "@/components/charts/StressChart"
 import { CAPTION, CARD_BUTTON, LABEL, StatusChip, Tag, ValueUnit } from "@/components/metrics/primitives"
 import { TickScale } from "@/components/metrics/TickScale"
+import { StatHero } from "@/components/metrics/TrainingCards"
 import { AgeOrb } from "@/components/metrics/AgeOrb"
 import { MetricState } from "@/components/shells/MetricState"
 import { PageShell } from "@/components/shells/PageShell"
 import { SectionShell } from "@/components/shells/SectionShell"
 import { Skeleton } from "@/components/ui/skeleton"
 import { categoryTone, categoryWord, ordinal } from "./format"
-import { LastReading } from "./heart-rate/LiveHeartRate"
+import { HeartRateLine } from "./heart-rate/HeartRateLine"
 
 export const metadata = { title: "Health" }
 
@@ -81,13 +84,13 @@ function AgeBlock({ m }: { m: HealthHubVM["healthspan"] }) {
                 <TickScale
                   variant="marker"
                   label="Pace of Aging"
-                  metric={{ value: v.pace, reason: null, provisional: meta.provisional }}
-                  min={-1}
-                  max={3}
+                  metric={v.pace === null ? { value: null, reason: "calibrating", provisional: false } : { value: v.pace, reason: null, provisional: meta.provisional }}
+                  min={0.4}
+                  max={1.6}
                   format="decimal1"
                   unit="x"
-                  describe={v.pace < 1 ? "aging slower than your 6-month average" : v.pace > 1 ? "aging faster than your 6-month average" : "aging at the normal rate"}
-                  ends={["−1.0x", "1.0x", "3.0x"]}
+                  describe={v.pace === null ? undefined : v.pace < 1 ? "your body behaves younger than your age" : v.pace > 1 ? "your body behaves older than your age" : "in step with your age"}
+                  ends={["0.4x", "1.0x", "1.6x"]}
                   leading={
                     <>
                       <Turtle aria-hidden strokeWidth={1.75} /> Slow
@@ -130,7 +133,8 @@ function Monitor({ m }: { m: HealthHubVM["monitor"] }) {
         const Icon = VITAL_ICON[key]
         const status = v?.vitals.find((x) => x.key === key)?.status ?? "no_data"
         const ok = status === "in_range"
-        const label = `${short}: ${status === "no_data" ? "no reading" : ok ? "within range" : "out of range"}`
+        const low = isLowRhr({ key, status })
+        const label = `${short}: ${status === "no_data" ? "no reading" : ok ? "within range" : low ? "below usual" : "out of range"}`
         return (
           <li key={key} className="flex min-w-0 flex-col items-center gap-2 px-1">
             <span className="sr-only">{label}</span>
@@ -142,13 +146,15 @@ function Monitor({ m }: { m: HealthHubVM["monitor"] }) {
               aria-hidden
               className={cn(
                 "grid size-5 place-items-center rounded-sm",
-                status === "no_data" ? "bg-secondary text-muted-foreground" : ok ? "bg-optimal/15 text-optimal-text" : "bg-warning/15 text-warning-text"
+                status === "no_data" ? "bg-secondary text-muted-foreground" : low ? "bg-secondary text-foreground-secondary" : ok ? "bg-optimal/15 text-optimal-text" : "bg-warning/15 text-warning-text"
               )}
             >
               {status === "no_data" ? (
                 <span className="font-numeric text-[10px] font-bold">--</span>
               ) : ok ? (
                 <Check className="size-3.5" strokeWidth={2.5} />
+              ) : low ? (
+                <ArrowDown className="size-3.5" strokeWidth={2.5} />
               ) : (
                 <TriangleAlert className="size-3" strokeWidth={2.5} />
               )}
@@ -170,13 +176,14 @@ function Monitor({ m }: { m: HealthHubVM["monitor"] }) {
       )}
     >
       {(v) => {
+        const warn = v.vitals.some(isWarning)
         const all = v.inRange === v.total
         return (
           <div className="space-y-4">
             {readings(v)}
             <div className="flex items-center gap-3 rounded-lg bg-inset px-3 py-2.5">
-              <span className={cn("grid size-5 shrink-0 place-items-center rounded-sm", all ? "bg-optimal text-background" : "bg-warning text-primary-foreground")}>
-                {all ? <Check aria-hidden className="size-3.5" strokeWidth={3} /> : <TriangleAlert aria-hidden className="size-3" strokeWidth={2.5} />}
+              <span className={cn("grid size-5 shrink-0 place-items-center rounded-sm", warn ? "bg-warning text-primary-foreground" : all ? "bg-optimal text-background" : "bg-secondary text-foreground-secondary")}>
+                {warn ? <TriangleAlert aria-hidden className="size-3" strokeWidth={2.5} /> : all ? <Check aria-hidden className="size-3.5" strokeWidth={3} /> : <Minus aria-hidden className="size-3.5" strokeWidth={2.5} />}
               </span>
               <span className="text-[15px] leading-[22px] tabular-nums">
                 {v.inRange}/{v.total} within range
@@ -243,12 +250,21 @@ function Fitness({ m }: { m: HealthHubVM["fitness"] }) {
   )
 }
 
-function HeartRate({ hr }: { hr: HealthHubVM["heartRate"] }) {
-  if (!hr) return <p className={EMPTY}>No heart-rate readings yet. They show here once your band syncs.</p>
+/** The way to Nutrition: today's calories and protein eaten. */
+function Nutrition({ food }: { food: HealthHubVM["nutrition"] }) {
+  if (!food) return <p className={EMPTY}>Nothing logged today</p>
   return (
-    <div className="space-y-1">
-      <ValueUnit value={String(hr.bpm)} unit="bpm" className={cn(TILE, "block")} />
-      <LastReading t={hr.t} />
+    <div className="flex gap-6">
+      <div className="space-y-1">
+        <p className={LABEL}>Calories eaten</p>
+        <ValueUnit value={formatValue("grouped", food.kcal)} unit="kcal" className={cn(TILE, "block")} />
+      </div>
+      {food.protein !== null && (
+        <div className="space-y-1">
+          <p className={LABEL}>Protein</p>
+          <ValueUnit value={formatValue("int", food.protein)} unit="g" className={cn(TILE, "block")} />
+        </div>
+      )}
     </div>
   )
 }
@@ -256,11 +272,12 @@ function HeartRate({ hr }: { hr: HealthHubVM["heartRate"] }) {
 /** Health hub `/health` (spec §7.6): today's values ; each card links to its detail screen. */
 export default async function HealthPage() {
   await connection()
-  const vm = await getHealthHub(await userCtx())
+  const ctx = await userCtx()
+  const [vm, hrv] = await Promise.all([getHealthHub(ctx), getHrvStatus(todayOf(ctx), ctx)])
   return (
     <PageShell title="Health">
       {/* The reference app's order (health-stress-card-upgrade-promo, health-whoop-age-hero, health-monitor-card-labs): Stress Monitor, the age block, then Health Monitor; Pulse's
-          Fitness and Heart rate follow. */}
+          HRV Status, Energy Bank, Fitness and Heart rate follow. */}
       <HealthCards>
         <SectionShell variant="card" level={2} title="Stress Monitor" info={false} href="/health/stress" className="xl:col-span-2">
           <Stress m={vm.stress} />
@@ -272,11 +289,25 @@ export default async function HealthPage() {
         <SectionShell variant="card" level={2} title="Health Monitor" info={false} href="/health/monitor">
           <Monitor m={vm.monitor} />
         </SectionShell>
+        {/* Both stay off until they have a value: a card that only holds a reason is noise. */}
+        {hrv.value && (
+          <SectionShell variant="card" level={2} title="HRV Status" info={false} href="/recovery">
+            <StatHero value={formatValue("int", hrv.value.weekAverage)} unit="ms" band={hrv.value.status} tone={hrv.value.tone} caption="7-day average" />
+          </SectionShell>
+        )}
+        {vm.energy !== null && (
+          <SectionShell variant="card" level={2} title="Energy Bank" info={false} href="/health/energy">
+            <TickScale variant="meter" label="Energy" metric={{ value: vm.energy, reason: null, provisional: false }} min={0} max={100} format="int" unit="%" />
+          </SectionShell>
+        )}
         <SectionShell variant="card" level={2} title="Fitness" href="/health/fitness">
           <Fitness m={vm.fitness} />
         </SectionShell>
         <SectionShell variant="card" level={2} title="Heart rate" href="/health/heart-rate">
-          <HeartRate hr={vm.heartRate} />
+          {vm.heartRate ? <HeartRateLine hr={vm.heartRate} /> : <p className={EMPTY}>No heart-rate readings yet. They show here once your band syncs.</p>}
+        </SectionShell>
+        <SectionShell variant="card" level={2} title="Nutrition" info={false} href="/nutrition">
+          <Nutrition food={vm.nutrition} />
         </SectionShell>
       </HealthCards>
       <p className={cn(CAPTION, "text-center")}>Estimates for personal insight, not medical advice.</p>

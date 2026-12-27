@@ -75,6 +75,7 @@ describe("other URL state", () => {
     expect(tabForPath("/reports/2026-W39")).toBe("more");
     expect(tabForPath("/trends")).toBe("more");
     expect(tabForPath("/health/monitor")).toBe("health");
+    expect(tabForPath("/nutrition")).toBe("health");
     expect(tabForPath("/journal/insights")).toBe("journal");
     expect(tabForPath("/settings")).toBe("more");
     expect(parentHref("/health/stress")).toBe("/health");

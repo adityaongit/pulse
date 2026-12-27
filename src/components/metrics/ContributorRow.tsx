@@ -29,8 +29,6 @@ export type ContributorRowProps =
     })
   | (Common & {
       variant: "healthspan"
-      /** `metric` is the 6-month mean; this is the 30-day mean, null when unknown. */
-      recent: number | null
       domain: [number, number]
       /** Years this input adds (positive, older) or removes (negative, younger). */
       years: number | null
@@ -131,7 +129,7 @@ function MarkerLabel({ at, children, className }: { at: number; children: React.
 
 /**
  * A Healthspan factor (health-whoop-age-sleep-factors): the label, then a ten-segment bar from poor to good with its end values, the
- * 6-month mean marked above (white) and the 30-day mean below (grey), and the years it adds or takes off at the right.
+ * 28-day mean marked above it, and the years it adds or takes off at the right.
  */
 function HealthspanRow({ p, value, meta }: { p: Extract<ContributorRowProps, { variant: "healthspan" }>; value: number | null; meta?: MetricMeta }) {
   const [lo, hi] = p.domain
@@ -141,11 +139,10 @@ function HealthspanRow({ p, value, meta }: { p: Extract<ContributorRowProps, { v
   const [loText, hiText] = [formatValue(p.format, lo), formatValue(p.format, hi)]
   const withUnit = (v: number) => `${formatValue(p.format, v)}${p.unit && isSymbolUnit(p.unit) ? p.unit : ""}`
   const lit = value === null ? -1 : Math.min(SEGMENTS - 1, Math.max(0, Math.floor(at(value) * SEGMENTS)))
-  const recent = value === null ? null : p.recent
   const sentence =
     value === null
       ? `${p.label}: ${p.reasonCopy ?? "No data"}`
-      : `${p.label}: 6-month average ${spoken(formatValue(p.format, value), p.unit)}${recent === null ? "" : `, 30-day average ${spoken(formatValue(p.format, recent), p.unit)}`}${years === null ? "" : years === 0 ? ", no change in years" : `, ${formatValue("decimal1", Math.abs(years))} years ${years < 0 ? "younger" : "older"}`}`
+      : `${p.label}: 28-day average ${spoken(formatValue(p.format, value), p.unit)}${years === null ? "" : years === 0 ? ", no change in years" : `, ${formatValue("decimal1", Math.abs(years))} years ${years < 0 ? "younger" : "older"}`}`
   return (
     <div className={cn("py-3", p.className)}>
       <span className="sr-only">{sentence}</span>
@@ -156,10 +153,10 @@ function HealthspanRow({ p, value, meta }: { p: Extract<ContributorRowProps, { v
           {meta && <MetricTags provisional={meta.provisional} tags={meta.tags} />}
         </span>
         <div className="flex items-center gap-4">
-          <div className="relative min-w-0 flex-1 pt-11 pb-10">
+          <div className="relative min-w-0 flex-1 pt-11">
             {value !== null && (
               <MarkerLabel at={at(value)} className="top-0">
-                <span className="text-xs leading-4 font-medium text-foreground-secondary">6 Month avg.</span>
+                <span className="text-xs leading-4 font-medium text-foreground-secondary">28 day avg.</span>
                 <span className="font-numeric text-[15px] leading-5 font-bold tabular-nums">{withUnit(value)}</span>
                 <Triangle className="size-2.5 rotate-180 fill-foreground text-foreground" strokeWidth={0} />
               </MarkerLabel>
@@ -178,13 +175,6 @@ function HealthspanRow({ p, value, meta }: { p: Extract<ContributorRowProps, { v
               <span className={cn("absolute top-1/2 left-1.5 -translate-y-1/2 font-numeric text-[11px] font-bold tabular-nums", lit === 0 ? "text-foreground" : p.higherIsBetter ? "text-warning-text" : "text-optimal-text")}>{loText}</span>
               <span className={cn("absolute top-1/2 right-1.5 -translate-y-1/2 font-numeric text-[11px] font-bold tabular-nums", lit === SEGMENTS - 1 ? "text-foreground" : p.higherIsBetter ? "text-optimal-text" : "text-warning-text")}>{hiText}</span>
             </div>
-            {recent !== null && (
-              <MarkerLabel at={at(recent)} className="bottom-0">
-                <Triangle className="size-2.5 fill-muted-foreground text-muted-foreground" strokeWidth={0} />
-                <span className="font-numeric text-[15px] leading-5 font-bold tabular-nums">{withUnit(recent)}</span>
-                <span className="text-xs leading-4 font-medium text-foreground-secondary">30 Day avg.</span>
-              </MarkerLabel>
-            )}
           </div>
           <span className="flex w-12 shrink-0 flex-col items-end">
             <span className={cn("font-numeric text-xl leading-6 font-bold tabular-nums", years === null ? "text-muted-foreground" : years < 0 ? "text-optimal-text" : years > 0 ? "text-warning-text" : "text-foreground-secondary")}>
@@ -216,7 +206,7 @@ export function ContributorRowSkeleton({ variant = "recovery" }: { variant?: Con
       <div aria-hidden className="space-y-1 py-3">
         <SkeletonText className={cn(LABEL, "w-36")} />
         <div className="flex items-center gap-4">
-          <div className="flex-1 pt-11 pb-10">
+          <div className="flex-1 pt-11">
             <div className="h-6 rounded-[4px] bg-dial-track" />
           </div>
           <SkeletonText className="w-12 font-numeric text-xl leading-6 font-bold" />

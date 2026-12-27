@@ -1,4 +1,4 @@
-import { Archive, BookOpen, CalendarDays, CalendarRange, ChartLine, Database, ListChecks, Palette, Plug, UserRound } from "lucide-react"
+import { Archive, BookOpen, CalendarDays, CalendarRange, ChartLine, Database, ListChecks, Palette, Plug, Timer, UserRound, Wind } from "lucide-react"
 import { SCORING_VERSION } from "@/server/pipeline"
 import { APP_VERSION } from "@/server/queries/settings"
 import { LinkListSkeleton, MORE_COLUMN } from "@/components/shells/LinkList"
@@ -30,8 +30,15 @@ export default function Loading() {
         />
         <LinkListSkeleton title="Trends" rows={[{ icon: ChartLine, label: "Trends" }]} />
         <LinkListSkeleton title="Journal" rows={[{ icon: ListChecks, label: "Behaviours" }]} />
+        <LinkListSkeleton
+          title="Tools"
+          rows={[
+            { icon: Wind, label: "Breathe" },
+            { icon: Timer, label: "Start activity" },
+          ]}
+        />
         <LinkListSkeleton title="Help" rows={[{ icon: BookOpen, label: "How Pulse works" }]} />
-        <LinkListSkeleton title="Your data" rows={[{ icon: Database, label: "Export" }]} />
+        <LinkListSkeleton title="Your data" rows={[{ icon: Database, label: "Backup and export" }]} />
         <div aria-hidden className="contents">
           <About version={APP_VERSION} scoringVersion={SCORING_VERSION} />
         </div>

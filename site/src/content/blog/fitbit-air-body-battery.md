@@ -63,13 +63,13 @@ One further limit: the Air has no screen, so even Readiness lives in the phone a
 
 ## A way to get the running gauge
 
-Pulse, a free app you host yourself, computes an Energy Bank figure from your Google Health data. It starts each morning at 60% of that day's Recovery plus 40% of last night's Sleep Performance, then subtracts minute by minute for being awake, for heart-rate load and for high-stress minutes, and adds back a little for calm, still minutes and naps ([how Energy Bank works](/metrics/energy-bank/)).
+Pulse, a free app you host yourself, computes an Energy Bank figure from your Google Health data. It runs from 1 to 100% and carries over from yesterday instead of resetting each morning. Every 6 minutes it moves one step: sleep charges it, by about 80 points over a full 7.5-hour night, calm time awake adds a little, and stress and workouts drain it. It shows from your eighth day ([how Energy Bank works](/metrics/energy-bank/)).
 
 ```sketch
-{"kind": "flow", "alt": "Today's Recovery at 60 percent and last night's Sleep Performance at 40 percent set the morning start of Pulse's Energy Bank, which then changes minute by minute.", "inputs": [{"label": "Today's Recovery", "note": "60%", "tone": "green"}, {"label": "Last night's Sleep Performance", "note": "40%", "tone": "sleep"}], "output": "Energy Bank morning start", "note": "Then minus awake, heart-rate load, stress; plus calm and naps", "caption": "Pulse's published weights."}
+{"kind": "flow", "alt": "Yesterday's level carries over, sleep and calm time charge Pulse's Energy Bank, and stress and workouts drain it.", "inputs": [{"label": "Yesterday's level", "note": "carries over", "tone": "blue"}, {"label": "Sleep and calm time", "note": "charge it", "tone": "sleep"}, {"label": "Stress and workouts", "note": "drain it", "tone": "orange"}], "output": "Energy Bank, 1-100%", "note": "Moves one step every 6 minutes", "caption": "Pulse's published method."}
 ```
 
-That is Pulse's own model, not Garmin's, and the constants are tuned by hand rather than validated. Pulse needs Docker and your own Google Cloud project, and it has been tested on the Fitbit Air only. Other devices that sync to Google Health send the same data types but haven't been tried.
+That is Pulse's own model, not Garmin's, and it has no published validation. Pulse needs Docker and your own Google Cloud project, and it has been tested on the Fitbit Air only. Other devices that sync to Google Health send the same data types but haven't been tried.
 
 ## Why Google may have left it out
 

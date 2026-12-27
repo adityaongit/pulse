@@ -23,8 +23,9 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before every commit. Run `pnpm e2
 ## Layout
 
 - `src/core/`: pure TypeScript with no I/O.
-  - `scoring/` is the port of noop's analytics (baselines, recovery, strain, sleep, readiness, training load, illness, HR recovery).
-  - `algorithms/` holds Pulse's own models: healthspan, strain target, sleep planner, energy bank, stress, SRI, fitness level, health monitor, journal impact and reports.
+  - `engine/` is the Pulse engine, the scores on screen: Recovery, sleep, Strain and its target, Stress, Energy Bank and Pulse Age. It is a copy of Pulse Mobile's `src/core/engine`; see `docs/algorithms/pulse-engine.md`.
+  - `algorithms/` holds the models beside it: HRV status, training readiness, status and effect, activity cost, detected activities, sleep planner, fitness level, health monitor and reports.
+  - `scoring/` is the port of noop's analytics that the engine's extras still read (illness, forecast, zones, HR recovery).
 - `src/server/`: server-only code: the database, sources (`seed/` demo data, `google/` OAuth + Health API), the sync worker, the two-stage `pipeline/` (stage 1, stage 2 and one scorer per score in `scores.ts`), and `queries/` (one view model per screen, with reason codes).
 - `src/components/`:
   - `ui/` holds the shadcn primitives.
@@ -39,7 +40,8 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before every commit. Run `pnpm e2
 
 ## Rules
 
-- **Scales.** Core keeps Effort on 0–100. `toStrainScale` (×21/100) is applied only for display and in Strain Target. Recovery's `sleepPerf` is on [0, 1].
+- **Scales.** Strain is a percent that can pass 100 (bands at 40, 61 and 80), Stress is 0–100 (medium from 30, high from 60), and the Energy Bank is 1–100. Recovery's `sleepPerf` is on [0, 1]. The bands live in `src/lib/bands.ts`.
+- **One engine, two apps.** Pulse and Pulse Mobile share `src/core` and `SCORING_VERSION`. Change an algorithm in Pulse Mobile first, copy it here and refresh `src/server/pipeline/__parity__/`; never tune a score in one app only.
 - **Causality.** A day's scores depend only on that day and earlier days. Baselines fold from earlier nights only. Never let a later night change history.
 - **Honest states.** Every nullable metric is `{ value, reason, provisional }`, using the reason codes in `src/lib/reasons.ts`. Never show a fabricated number.
 - **UI.** Build only from shells and kit components, using Tailwind utilities and the tokens in `globals.css`. No new CSS files, and no breakpoint logic inside feature components. Every metric renders its five states through `MetricState`. Spec decisions and deviations live in `docs/design/spec.md` §11.
@@ -60,6 +62,11 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before every commit. Run `pnpm e2
   - `main` is protected (`.github/rulesets/main.json`): work on a branch and land it through a pull request with green CI. See CONTRIBUTING.md and docs/maintainers.md.
 - **Secrets.** Never log tokens or API response bodies. `.env` and `backups/` are gitignored.
 - **Coach.** `src/server/coach/` (AI SDK 7: read `node_modules/ai/docs/`, not older snippets). Tools are closed over the session's `QueryCtx`; the model never names a user. The read tools only read. The log tools (`logTools.ts`) write through `src/server/logging.ts`, the log sheets' path, and only after the user taps Log: `coachApproval` makes every one wait, and the answer comes back as approval ids and yes/no only, applied to the saved chat (`approvals.ts`), never as client-sent tool input. Cycle log tools exist only on a female profile. Each user's provider key is encrypted (`crypto.ts`) and never reaches the browser, logs or exports. No user-supplied base URLs. The instructions and every tool and parameter description come from `texts.ts` (defaults) overridden by the admin dashboard's versions in `coach_prompts`; a new tool or parameter needs its entry in `TOOL_DOCS` (a test checks they match). Tests and e2e use `COACH_MOCK=true` (scripted model; refused in production).
+- **Coach memory and backups.** `coach/memory.ts` keeps facts the user stated, framed as data in the prompt, never as instructions. `src/server/backup.ts` is the one list of what a backup carries: new user-made data goes there, secrets never do.
+- **MCP.** `POST /api/mcp` (`src/app/api/mcp/route.ts`, stateless Streamable HTTP, `docs/mcp.md`) serves the coach's own read tools (`coachTools`, never the log tools) to AI agents, built in `src/server/mcp/server.ts` from the same definitions so the two never drift; add a coach tool and MCP has it. It authenticates by a personal access token (`Authorization: Bearer pulse_…`, made in Settings › Agents, only its SHA-256 stored, `src/server/mcp/tokens.ts`), never a cookie, so `src/proxy.ts` leaves it open and the route does the check: every request resolves exactly one user, and the tools close over that user's `QueryCtx`. MCP has no approval step, so `log_` tools are never offered there. A new password, a reset or signing an account out everywhere removes its tokens and grants (`revokeAgents`). OAuth clients also use PKCE S256 and browser consent (`src/server/mcp/oauth.ts`, `/oauth/mcp/`); discovery is under `/.well-known/`, and Settings › Agents revokes each client grant. Never log the token, request or tool output.
+- **Workouts made in Pulse.** Rows of `exercises` with `source = "pulse"` (`src/server/actions/workouts.ts`). Google never held them, so nothing that cleans up synced rows may delete them. `uniqueExercises` hides one that also synced.
+- **Choices.** A person's own settings are JSON values in `user_prefs`, read and written through `src/server/prefs.ts`. Add the key to `PREF_KEYS` (the backup and the isolation test read that list), parse it with a zod schema on the way out, and store a default as nothing.
+- **Search.** A new screen gets a row in `src/app/(app)/search/catalogue.ts`.
 - **Admin dashboard.** `src/app/admin/` is its own frame, not the app shell; every page calls `adminGate()` and every action checks `isAdmin` itself. It never shows health data. Password reset is owner-only. `pnpm seed:people` fills a local database with sample people and invites.
 - **Users.** Every per-user table has `user_id`; every query and write filters on it (`ctx.userId`). `src/server/queries/isolation.test.ts` checks no screen leaks another user's data.
 

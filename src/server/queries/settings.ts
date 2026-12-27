@@ -4,7 +4,10 @@ import { missingScopes } from "../sources/google/oauth";
 import { addDays, wholeYears } from "../time";
 import { and, count, desc, eq, lte, sql } from "drizzle-orm";
 import { dailyScores, journalEntries, journalTags, oauthTokens, reports, syncState } from "../db/schema";
-import { firstDay, type QueryCtx, todayOf } from "./common";
+import { DEFAULT_SLEEP_GOAL_HOURS } from "@/core/engine/days";
+import { autoSleepGoal, type GoalNight } from "@/core/engine/sleep";
+import { zonesOf } from "@/core/engine/strain";
+import { firstDay, loadDays, type QueryCtx, todayOf } from "./common";
 import { latestReport } from "./home";
 import type { MoreVM, SettingsVM, ShellStatusVM, YourDataVM } from "./types";
 
@@ -143,10 +146,25 @@ export async function getSettings(ctx: QueryCtx): Promise<SettingsVM> {
       timeZone: ctx.timeZone,
       timeFormat: p.timeFormat,
       heightCm: p.heightCm,
+      waistCm: p.waistCm,
     },
+    sleepGoal: { hours: p.sleepGoal?.hours ?? DEFAULT_SLEEP_GOAL_HOURS, method: p.sleepGoal?.method ?? "manual", estimate: autoSleepGoal(await goalNights(ctx, today)) },
+    zones: { own: p.hrZones, auto: zonesOf(p.engineMaxHr).lowest, maxHr: p.engineMaxHr },
     version: APP_VERSION,
     scoringVersion: SCORING_VERSION,
   };
+}
+
+/**
+ * The last 120 days for the automatic sleep goal. Recovery is ranked with its Sleep Score taken as 100 (30 % of its
+ * weight), so a good night's sleep never ranks its own night.
+ */
+async function goalNights(ctx: QueryCtx, today: string): Promise<GoalNight[]> {
+  const rows = await loadDays(ctx, addDays(today, -119), today);
+  return [...rows.values()].map(({ recovery: r, sleep }) => {
+    const [v, perf] = [r?.value ?? null, r?.inputs.sleepPerf ?? null];
+    return { recovery: v === null || perf === null ? null : Math.min(100, v + 30 * (1 - perf)), asleepS: sleep?.main ? sleep.main.asleepMin * 60 : null };
+  });
 }
 
 /** More `/more`. */

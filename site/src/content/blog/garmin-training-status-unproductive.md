@@ -70,7 +70,7 @@ Unproductive and Strained are close neighbours. Strained is Garmin's flag for li
 
 ## A second opinion that does not depend on VO2 max
 
-Garmin's label depends partly on a fitness estimate that can wobble. A load-only view has no such dependency. Pulse, a free app you host yourself, draws Fitness, Fatigue and Form from your daily heart-rate load: Fitness is a rolling average with a 42-day time constant, Fatigue the same with 7 days, and Form is the difference ([how Fitness, fatigue and form works](/metrics/fitness-fatigue-form/)). Form below zero means you are carrying recent fatigue. It needs 14 days in a row of heart-rate data, uses heart rate only, and is tested with the Fitbit Air, not with Garmin watches. It will not tell you whether your fitness is rising. It will tell you whether your recent load is heavy or light against your own longer-term average.
+Garmin's label depends partly on a fitness estimate that can wobble. A load-only view has no such dependency. Pulse, a free app you host yourself, draws Fitness, Fatigue and Form from your workouts' heart rate: Fitness is a running average over about three weeks, Fatigue the same over about a week, and Form is the difference ([how Fitness, fatigue and form works](/metrics/fitness-fatigue-form/)). Form below zero means you are carrying recent fatigue. Its load status needs workouts on about 10 of the last 42 days, uses heart rate only, and is tested with the Fitbit Air, not with Garmin watches. It will not tell you whether your fitness is rising. It will tell you whether your recent load is heavy or light against your own longer-term average.
 
 ## What nobody outside Garmin knows
 

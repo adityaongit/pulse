@@ -76,16 +76,16 @@ Google's API has no Readiness data type, so third-party apps can't read the scor
 | | Daily Readiness | Pulse Recovery |
 |---|---|---|
 | Inputs | HRV, resting heart rate, recent sleep | HRV, resting heart rate, Sleep Performance, respiratory rate, skin temperature |
-| Weights | Not published | 55% HRV, 20% resting heart rate, 15% sleep, 5% respiratory rate, 5% skin temperature |
-| Baseline | Personal; built over 7+ nights, about a month recommended | Running average of recent nights that leans on the last two weeks, clipping extreme nights |
-| First score | After 7 nights of sleep | After 7 nights of HRV, Provisional until 14 |
-| Bands | Low 1-29, Moderate 30-64, High 65-100 | Red 0-33%, Yellow 34-66%, Green 67-100% |
+| Weights | Not published | 40% HRV, 30% resting heart rate, 30% sleep; then respiratory rate moves it up to 10 points either way and warm skin lowers it by up to 30 |
+| Baseline | Personal; built over 7+ nights, about a month recommended | Average and usual spread of up to the last 60 days |
+| First score | After 7 nights of sleep | From the second night, Provisional until your data spans 60 days |
+| Bands | Low 1-29, Moderate 30-64, High 65-100 | Red 1-33%, Yellow 34-66%, Green 67-100% |
 | Missing HRV | Not stated | No score that night |
 
-Pulse's pipeline measures each input in units of your own usual night-to-night swing, takes the weighted average, and passes it through an S-shaped curve. With everything at baseline it lands at about 58%, in the yellow band, and a clearly good night pushes into green. The full method is in [how Recovery works](/metrics/recovery/).
+The Pulse engine places HRV and resting heart rate on 0 to 100 in units of your own usual night-to-night swing, with 50 at your baseline, then takes the weighted average with sleep. With both at baseline and a Sleep Performance of 80% it lands at 59%, in the yellow band, and a clearly good night pushes into green. The full method is in [how Recovery works](/metrics/recovery/).
 
 ```sketch
-{"kind": "flow", "alt": "Pulse Recovery is a weighted blend of HRV, resting heart rate, sleep, respiratory rate and skin temperature.", "inputs": [{"label": "HRV", "note": "55%", "tone": "teal"}, {"label": "Resting heart rate", "note": "20%", "tone": "orange"}, {"label": "Sleep Performance", "note": "15%", "tone": "sleep"}, {"label": "Respiratory rate", "note": "5%", "tone": "blue"}, {"label": "Skin temperature", "note": "5%", "tone": "red"}], "output": "Recovery 0-100%", "tone": "green", "caption": "Pulse's published weights."}
+{"kind": "flow", "alt": "Pulse Recovery is a weighted blend of HRV, resting heart rate and sleep, adjusted for respiratory rate and skin temperature.", "inputs": [{"label": "HRV", "note": "40%", "tone": "teal"}, {"label": "Resting heart rate", "note": "30%", "tone": "orange"}, {"label": "Sleep Performance", "note": "30%", "tone": "sleep"}, {"label": "Respiratory rate", "note": "± 10 points", "tone": "blue"}, {"label": "Skin temperature", "note": "up to -30 points", "tone": "red"}], "output": "Recovery 0-100%", "tone": "green", "caption": "Pulse's published weights."}
 ```
 
 Don't expect the numbers to line up. A Readiness of 70 and a Recovery of 70% can happen on the same morning, or not. The weights differ, the baselines differ and Pulse adds two inputs. Pulse does not try to reproduce Google's score. Both are an estimate from a wrist sensor, and they read your body, not your plans or how you feel.

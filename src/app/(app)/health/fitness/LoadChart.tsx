@@ -7,17 +7,17 @@ import { ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
 import { AXIS, ChartFigure, FadeGradient, GRID, LINE_CURSOR, TOOLTIP_CLASS, useSeriesAnimation } from "@/components/charts/ChartFrame"
 
 const CONFIG = {
-  ctl: { label: "Fitness", color: "var(--chart-1)" },
-  atl: { label: "Fatigue", color: "var(--chart-4)" },
+  ctl: { label: "Long-term", color: "var(--chart-1)" },
+  atl: { label: "Short-term", color: "var(--chart-4)" },
   tsb: { label: "Form", color: "var(--chart-2)" },
 }
 
-/** Fitness (CTL), fatigue (ATL) and form (TSB) over 90 days (spec §7.10). */
+/** Long-term load (CTL), short-term load (ATL) and form (TSB) over 90 days (spec §7.10). */
 export function LoadChart({ load }: { load: FitnessVM["load"] }) {
   const anim = useSeriesAnimation()
   const last = [...load].reverse().find((p) => p.ctl !== null)
   const summary = last
-    ? `Training load over 90 days: fitness ${formatValue("int", last.ctl)}, fatigue ${formatValue("int", last.atl)}, form ${formatValue("signedInt", last.tsb)} today.`
+    ? `Load over 90 days: long-term ${formatValue("int", last.ctl)}, short-term ${formatValue("int", last.atl)}, form ${formatValue("signedInt", last.tsb)} today.`
     : "No training load data yet."
   const ticks = load.filter((p, i) => i > 0 && p.day.slice(0, 7) !== load[i - 1].day.slice(0, 7)).map((p) => p.day)
 
