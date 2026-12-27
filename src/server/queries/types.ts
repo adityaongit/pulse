@@ -134,7 +134,8 @@ export type HomeVM = {
     reason: { reason: ReasonCode; nightsLeft?: number } | null;
   };
   monitorAlert: { kind: "flagged" | "illness"; count: number; names: string[] } | null;
-  monitor: Metric<{ inRange: number; total: number; flagged: number }>;
+  /** `flagged`: vitals worth a warning; a low resting heart rate is `lowRhr` instead. */
+  monitor: Metric<{ inRange: number; total: number; flagged: number; lowRhr: boolean }>;
   stress: Metric<{ value: number; level: StressLevel; at: number | null; dayAverage: boolean }>;
   activities: { title: "Today’s activities" | "Activities"; items: TimelineItem[]; detected: DetectedItem[] };
   energyBank: Metric<EnergyBankVM>;
@@ -422,7 +423,7 @@ export type HealthspanVM = {
 export type MonitorVM = {
   day: string;
   isToday: boolean;
-  count: Metric<{ inRange: number; total: number; status: "within" | "out" | "illness"; outOfRange: number }>;
+  count: Metric<{ inRange: number; total: number; status: "within" | "low_rhr" | "out" | "illness"; outOfRange: number }>;
   illness: { level: string; score: number } | null;
   vitals: Vital[];
   heartRhythm: HeartRhythm;

@@ -4,7 +4,9 @@ import type { Db } from "../db";
 import { dailyMetrics, dailyScores, dailyValues, healthRecords } from "../db/schema";
 import { SEED_DAYS } from "../sources/seed/scenario";
 import { copyDb, ctxFor, dayAt, seeded, USER } from "../testing";
+import type { HealthMonitorRow } from "../pipeline";
 import { getHealthspan, getMonitor } from "./health";
+import { getHome } from "./home";
 
 let db: Db;
 beforeAll(async () => {
@@ -34,6 +36,39 @@ describe("getMonitor heart rhythm", () => {
     await db2.insert(healthRecords).values({ userId: USER, id: "x", kind: "ecg", ts: 1, day: today, data: { result: "SOMETHING_NEW" } });
     const x = (await getMonitor(today, ctxFor(db2))).heartRhythm.ecg.find((e) => e.id === "x")!;
     expect(x).toMatchObject({ label: "No result", tone: "neutral", avgBpm: null });
+  });
+});
+
+describe("a low resting heart rate (issue #99)", () => {
+  const status = async (over: Record<string, string>) => {
+    const own = await copyDb(db);
+    const at = and(eq(dailyScores.userId, USER), eq(dailyScores.day, today));
+    const [{ hm }] = await own.select({ hm: dailyScores.healthMonitor }).from(dailyScores).where(at);
+    const row = hm as Extract<HealthMonitorRow, { reason: null }>;
+    const vitals = row.vitals.map((v) => ({ ...v, status: over[v.key] ?? "in_range" }));
+    const flagged = Object.keys(over).length;
+    const illness = { ...row.illness, level: "quiet" };
+    await own.update(dailyScores).set({ healthMonitor: { ...row, vitals, illness, flagged, inRange: vitals.length - flagged } }).where(at);
+    const [monitor, home] = [await getMonitor(today, ctxFor(own)), await getHome(today, ctxFor(own))];
+    return { count: monitor.count.value, chip: monitor.vitals.find((v) => v.key === "restingHr")!.chip, alert: home.monitorAlert, card: home.monitor.value };
+  };
+
+  it("counts as out of range, without a warning", async () => {
+    const s = await status({ restingHr: "low" });
+    expect(s.count).toMatchObject({ inRange: 4, status: "low_rhr" });
+    expect(s.chip?.tone).toBe("neutral");
+    expect(s.alert).toBeNull();
+    expect(s.card).toMatchObject({ inRange: 4, flagged: 0, lowRhr: true });
+  });
+
+  it("a high one still warns, and so does another vital beside a low one", async () => {
+    const high = await status({ restingHr: "high" });
+    expect(high.count?.status).toBe("out");
+    expect(high.chip?.tone).toBe("warning");
+    expect(high.alert).toMatchObject({ kind: "flagged", count: 1 });
+    const both = await status({ restingHr: "low", resp: "high" });
+    expect(both.count?.status).toBe("out");
+    expect(both.alert).toMatchObject({ count: 1, names: ["Respiratory rate"] });
   });
 });
 

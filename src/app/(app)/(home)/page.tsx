@@ -1,6 +1,6 @@
 import { cookies } from "next/headers"
 import Link from "next/link"
-import { CalendarRange, Check, ChevronRight, CircleAlert, Info, Lightbulb, Maximize2, Moon, Plus, Sun, TriangleAlert } from "lucide-react"
+import { ArrowDown, CalendarRange, Check, ChevronRight, CircleAlert, Info, Lightbulb, Maximize2, Moon, Plus, Sun, TriangleAlert } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { isDashboardKey } from "@/lib/dashboard"
 import { FEATURES } from "@/lib/features"
@@ -411,9 +411,17 @@ function MonitorCard({ vm, href }: { vm: HomeVM; href: string }) {
   const m = vm.monitor
   return (
     <SectionShell variant="card" title="Health Monitor" info={false} href={href} level={2} fill>
-      {m.value === null || m.value.inRange + m.value.flagged === 0 ? (
+      {m.value === null || (m.value.inRange + m.value.flagged === 0 && !m.value.lowRhr) ? (
         // No vital judged yet (no readings, or every baseline still calibrating): never "Within range".
         <EmptyLine>No readings</EmptyLine>
+      ) : m.value.flagged === 0 && m.value.lowRhr ? (
+        // Out of range, but not a warning (issue #99).
+        <MonitorLine
+          chip={<ArrowDown aria-hidden className="size-4" strokeWidth={2} />}
+          chipClass="bg-secondary text-foreground-secondary"
+          top="Below usual"
+          bottom="Resting heart rate"
+        />
       ) : m.value.flagged === 0 ? (
         <MonitorLine
           chip={<Check aria-hidden className="size-4" strokeWidth={2.5} />}
