@@ -1,4 +1,5 @@
 // Health hub and its four detail screens (spec §7.6–7.10).
+import { isLowRhr, isWarning } from "@/core/algorithms/healthMonitor";
 import { fitnessLevel } from "@/core/algorithms/fitnessLevel";
 import type { LoadStatus } from "@/core/engine/strain";
 import { factorCopy, midSentence } from "@/core/algorithms/healthspanFactor";
@@ -364,9 +365,11 @@ export async function getMonitor(day: string, ctx: QueryCtx, preloaded?: Map<str
       const lo = num(range.low, 1, v.signed);
       const hi = num(range.high, 1, v.signed);
       if (v.key === "spo2" && status === "low" && value < 95) chip = { tone: "warning", text: "Below 95%" };
+      // A high HRV is good, so it is in range, but the chip must not say it is within the bounds.
+      else if (v.key === "hrv" && status === "in_range" && value > range.high) chip = { tone: "optimal", text: `Above ${hi}` };
       else if (status === "in_range") chip = { tone: "optimal", text: v.key === "spo2" ? `Within ${lo} - 100` : `Within ${lo} - ${hi}` };
       else if (status === "high") chip = { tone: "warning", text: `Elevated, above ${hi}` };
-      else if (status === "low") chip = { tone: "warning", text: `Low, below ${lo}` };
+      else if (status === "low") chip = { tone: isWarning({ key: v.key, status }) ? "warning" : "neutral", text: `Low, below ${lo}` };
     }
     const reason = v.key === "skinTempDev" && row?.metrics?.nightlyTempC != null ? "calibrating" : vitalReason(row, isToday, v.key === "hrv");
     const tags = hm && hm.reason === null && hm.stale.includes(v.key === "restingHr" ? "rhr" : v.key === "skinTempDev" ? "skinTemp" : v.key) ? (["stale_baseline"] as const) : [];
@@ -391,7 +394,7 @@ export async function getMonitor(day: string, ctx: QueryCtx, preloaded?: Map<str
   else if (hm.reason !== null) count = none(nightReason(hm.reason, isToday));
   else {
     const raised = illnessRaised(hm);
-    count = ok({ inRange: hm.inRange, total: 5, outOfRange: hm.flagged, status: raised ? "illness" : hm.flagged ? "out" : "within" });
+    count = ok({ inRange: hm.inRange, total: 5, outOfRange: hm.flagged, status: raised ? "illness" : hm.vitals.some(isWarning) ? "out" : hm.vitals.some(isLowRhr) ? "low_rhr" : "within" });
   }
   return {
     day,
