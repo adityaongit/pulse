@@ -1,3 +1,4 @@
+import { isLowRhr, isWarning } from "@/core/algorithms/healthMonitor";
 import { BODY_METRICS, DASHBOARD_DEFAULT, DASHBOARD_LABEL, DASHBOARD_METRICS, type DashboardKey, isDashboardKey, PHONE_DEFAULT, PHONE_STATS, type ScoredKey } from "@/lib/dashboard";
 import { EXTRA_METRICS, type ExtraKey, type ExtraMetric } from "@/lib/extraMetrics";
 import { hmm } from "@/lib/format";
@@ -195,7 +196,7 @@ export const illnessRaised = (hm: DayRow["healthMonitor"]) =>
 function monitorAlert(row: DayRow | undefined): HomeVM["monitorAlert"] {
   const hm = row?.healthMonitor;
   if (!hm || hm.reason !== null) return null;
-  const flagged = hm.vitals.filter((v) => v.status === "high" || v.status === "low");
+  const flagged = hm.vitals.filter(isWarning);
   const illness = illnessRaised(hm);
   if (!illness && !flagged.length) return null;
   return { kind: illness ? "illness" : "flagged", count: flagged.length, names: flagged.map((v) => VITAL_LABEL[v.key]) };
@@ -205,7 +206,7 @@ function monitorSummary(row: DayRow | undefined, isToday: boolean): HomeVM["moni
   const hm = row?.healthMonitor;
   if (!hm) return none(isToday ? "awaiting_sleep_sync" : "band_not_worn");
   if (hm.reason !== null) return none(nightReason(hm.reason, isToday));
-  return ok({ inRange: hm.inRange, total: hm.vitals.length, flagged: hm.flagged });
+  return ok({ inRange: hm.inRange, total: hm.vitals.length, flagged: hm.vitals.filter(isWarning).length, lowRhr: hm.vitals.some(isLowRhr) });
 }
 
 /** `series` is the day's stored energy_bank minute series (loadSeries), fetched by the caller alongside its other reads. */
