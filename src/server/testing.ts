@@ -67,6 +67,8 @@ export async function seeded(nows: number[] = [NOW], { compute = true } = {}): P
   const snapshot = nows.length === 1 && nows[0] === NOW && compute ? inject("seedDb") : undefined;
   if (!snapshot) return buildSeeded(nows, { compute });
   const db = wrap(new PGlite({ parsers: PARSERS, loadDataDir: new Blob([fs.readFileSync(snapshot)]) }));
+  // PGlite 0.6 hangs when a restored database is dumped (copyDb) before it has finished starting.
+  await handles.get(db)!.waitReady;
   setDb(db);
   return db;
 }
