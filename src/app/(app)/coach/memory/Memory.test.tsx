@@ -26,7 +26,10 @@ it("edits a live fact, only deletes an expired one, and asks before deleting", a
   fireEvent.keyDown(box, { key: "Enter" })
   await waitFor(() => expect(h.save).toHaveBeenCalledWith({ id: "a", text: "Sore left knee" }))
 
-  fireEvent.click(await screen.findByRole("button", { name: "Delete Had a cold" }))
+  // Disabled until the save has finished.
+  const del = screen.getByRole("button", { name: "Delete Had a cold" })
+  await waitFor(() => expect(del).toBeEnabled())
+  fireEvent.click(del)
   expect(h.forget).not.toHaveBeenCalled()
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }))
   await waitFor(() => expect(h.forget).toHaveBeenCalledWith(["b"]))
