@@ -362,6 +362,11 @@ The spread is in noop's abs-dev units, so σ = 1.253 × spread. The figures are 
 
 ## Duplicate exercise records
 
-Google exercise IDs remain stored separately so re-fetches, edits and deletions can reconcile against the original source records. Activity queries and both scoring stages use one shared selection rule: records must have the same local day and exact exercise type, last at least five minutes, start and end within 30 seconds of one another, and both record positive distances within 10 metres or 1% of the shorter distance, whichever is larger. The bytewise smallest ID wins, independent of page order. Matching is against retained records, so a chain of near-matches cannot merge activities outside the tolerance.
+Google exercise IDs remain stored separately so re-fetches, edits and deletions can reconcile against the original source records. Activity queries and both scoring stages use one shared selection rule (`src/server/exercises.ts`). Two records on the same local day are one workout when:
 
-This also handles previously imported duplicates without deleting data or reimporting history. Old detail links resolve to the retained activity. Scoring version 11 triggers the usual recomputation on the next worker run. Short activities and records without distance stay separate because the available evidence is insufficient to merge them safely. Separate activities that happen to meet every threshold can still be combined; the rule deliberately requires close agreement on both endpoints and distance.
+- **They come from different platforms** (`FITBIT` and `HEALTH_CONNECT`): the same sport, or one of them names no sport (`OTHER_WORKOUT`, `UNSPECIFIED`); both last at least two minutes; they share at least 70% of the shorter one; and the shorter is at least a quarter of the longer. This is Pulse Mobile's rule.
+- **They come from the same platform**: the exact same type, at least five minutes long, and start and end within 30 seconds of one another. Where both have a distance, it must agree within 10 metres or 1% of the shorter one, whichever is larger. Strength workouts have none.
+
+The longest copy in whole minutes stays, then one with a name, then the bytewise smallest ID, independent of page order. Matching is against retained records, so a chain of near-matches cannot merge activities outside the tolerance.
+
+This also handles previously imported duplicates without deleting data or reimporting history. Old detail links resolve to the retained activity. Scoring version 41 triggers the usual recomputation on the next worker run. Two different workouts of one sport that overlap this closely on two platforms are still combined.

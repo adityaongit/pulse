@@ -97,8 +97,9 @@ import type { LoadStatus } from "@/core/engine/strain";
  * 38: keep measured SpO2 in Health Monitor (#126).
  * 39: Training Status's VO2 max trend needs readings spread over 14 days: three readings two days apart read as a big monthly change.
  * 40: journal impact counts a logged mood as the behaviour "Pleasant mood" (mood.ts).
+ * 41: a workout that arrives twice counts once without a distance too, and across platforms (exercises.ts, issue #78).
  */
-export const SCORING_VERSION = 40;
+export const SCORING_VERSION = 41;
 
 export type PipelineOptions = {
   userId: number;
