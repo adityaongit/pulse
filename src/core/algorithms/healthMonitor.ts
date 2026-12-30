@@ -53,6 +53,12 @@ const vitals: [VitalKey, (d: HealthMonitorDay) => number | null | undefined, Met
   ["skinTempDev", (d) => d.skinTempDev, healthMonitorConfig.skinTempDevCfg],
 ];
 
+/** Out of range in a way worth a warning. A low resting heart rate is out of range too, but shown plainly (issue #99). */
+export const isWarning = (v: Pick<VitalReading, "key" | "status">) => v.status === "high" || (v.status === "low" && v.key !== "restingHr");
+
+/** Resting heart rate below its range: a change to show, not to warn about. */
+export const isLowRhr = (v: Pick<VitalReading, "key" | "status">) => v.key === "restingHr" && v.status === "low";
+
 /**
  * @param days nightly rows oldest first; the newest is shown, the rest are its history. Use the same causal
  *   `skinTempDev` (°C from the skin-temperature baseline) that Recovery uses.

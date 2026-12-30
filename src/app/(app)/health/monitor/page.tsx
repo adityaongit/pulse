@@ -22,7 +22,7 @@ const INFO = {
   body: (
     <p>
       Health Monitor compares last night’s vitals with your personal normal range: Google’s own range where it gives one, else your baseline plus or minus two standard deviations. Blood
-      oxygen also flags anything below 95%. A change in several vitals at once can be an early sign of illness. Pulse is not a medical device; if you
+      oxygen also flags anything below 95%. A low resting heart rate is shown without a warning. A change in several vitals at once can be an early sign of illness. Pulse is not a medical device; if you
       feel unwell, talk to a doctor.
     </p>
   ),
@@ -30,6 +30,7 @@ const INFO = {
 
 const CHIP = {
   within: { tone: "optimal", text: () => "Within range" },
+  low_rhr: { tone: "neutral", text: () => "Resting heart rate below usual" },
   out: { tone: "warning", text: () => "Out of range" },
   illness: { tone: "alert", text: () => "Out of range" },
 } as const
