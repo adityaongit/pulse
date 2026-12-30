@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 test("first run: sign in, pick a birth date and sex, Save and continue lands on Home", async ({ page }) => {
   await page.goto("/login");
   await page.getByRole("button", { name: "Continue with demo data" }).click();
-  await expect(page).toHaveURL(/\/onboarding$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/onboarding");
   await expect(page.getByRole("heading", { level: 1, name: "Two things Google doesn’t share" })).toBeVisible();
 
   // Birth date: the field opens three wheels; tapping a row picks it.
@@ -21,10 +21,10 @@ test("first run: sign in, pick a birth date and sex, Save and continue lands on 
   await expect(page.getByRole("radio", { name: "Female" })).toBeChecked();
 
   await page.getByRole("button", { name: "Save and continue" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/");
   await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeAttached();
 
   // Onboarded: the gate now sends /onboarding home.
   await page.goto("/onboarding");
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/");
 });

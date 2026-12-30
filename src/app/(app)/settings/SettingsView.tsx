@@ -15,9 +15,10 @@ import { Mark } from "@/components/brand/Mark"
 import { HeartRateZonesCard, SleepGoalCard } from "./GoalSettings"
 import { AgentSettings } from "./AgentSettings"
 import { AppSettings, SignOutForm } from "./AppSettings"
-import { AvatarButtons, ChangePasswordButton, DeleteAccountButton, DisconnectButton, EditProfileButton, SwitchGoogleButton, ThemePicker } from "./SettingsClient"
+import { AvatarButtons, ChangePasswordButton, DeleteAccountButton, DisconnectButton, EditProfileButton, OidcIdentityControls, SetPasswordButton, SwitchGoogleButton, ThemePicker } from "./SettingsClient"
 import { SettingsLayout, type SettingsSection } from "./SettingsLayout"
 import { CAPTION } from "@/components/metrics/primitives"
+import type { OidcAccountState } from "@/server/oidc"
 
 const BODY = "max-w-[65ch] text-[15px] leading-[22px] text-pretty text-foreground-secondary"
 /** One settings row: label left, value right, 52 px tall, hairline between rows. */
@@ -38,6 +39,7 @@ export type SettingsAccount = {
   googleEmail?: string | null
   /** An admin of this server: the account card links to the admin panel. */
   admin?: boolean
+  oidc?: OidcAccountState | null
 }
 
 /**
@@ -61,7 +63,10 @@ export function Account({ account }: { account: SettingsAccount }) {
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2">
         {own && <AvatarButtons />}
-        {own && <ChangePasswordButton />}
+        {own && (!account.oidc ? <ChangePasswordButton /> : account.oidc.passwordEnabled && (
+          account.oidc.hasPassword ? <ChangePasswordButton /> : account.oidc.linked ? <SetPasswordButton /> : null
+        ))}
+        {own && account.oidc && <OidcIdentityControls oidc={account.oidc} />}
         {account.admin && (
           <Button asChild variant="secondary" size="touch" className="col-span-2 w-full">
             <a href="/admin">Admin panel</a>
@@ -285,7 +290,7 @@ export function SettingsView({ vm, now, account, coach, targets, tokens = [], gr
           {/* Last and quiet: the one irreversible action sits below everything, away from the everyday controls. */}
           {!account.demo && account.email !== null && (
             <div className="flex justify-center pt-6 pb-2">
-              <DeleteAccountButton />
+              <DeleteAccountButton requirePassword={!account.oidc || (account.oidc.passwordEnabled && account.oidc.hasPassword)} />
             </div>
           )}
         </>

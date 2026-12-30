@@ -4,7 +4,7 @@
 // Auth tables come from better-auth (`npx auth@latest generate` for the Drizzle adapter, serial ids). Every other
 // table belongs to one user: `user_id` leads its key and cascades when the account is deleted.
 import { relations } from "drizzle-orm";
-import { bigint, boolean, customType, foreignKey, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, serial, smallint, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, foreignKey, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, serial, smallint, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 
 /** drizzle 0.45 has no bytea column; Buffers in and out. */
 const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
@@ -48,9 +48,20 @@ export const session = pgTable(
     userId: integer("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    oidcIssuer: text("oidc_issuer"),
+    oidcSubject: text("oidc_subject"),
+    oidcSid: text("oidc_sid"),
+    oidcProviderId: text("oidc_provider_id"),
   },
-  (t) => [index("session_userId_idx").on(t.userId)],
+  (t) => [index("session_userId_idx").on(t.userId), index("session_oidc_subject_idx").on(t.oidcIssuer, t.oidcProviderId, t.oidcSubject), index("session_oidc_sid_idx").on(t.oidcIssuer, t.oidcProviderId, t.oidcSid)],
 );
+
+/** Durable replay records, retained until the token cannot pass freshness checks. */
+export const oidcLogoutReplay = pgTable("oidc_logout_replay", {
+  issuer: text("issuer").notNull(),
+  jti: text("jti").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.issuer, t.jti] }), index("oidc_logout_replay_expiry_idx").on(t.expiresAt)]);
 
 export const account = pgTable(
   "account",
@@ -73,7 +84,7 @@ export const account = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (t) => [index("account_userId_idx").on(t.userId)],
+  (t) => [index("account_userId_idx").on(t.userId), uniqueIndex("account_provider_account_unique").on(t.providerId, t.accountId)],
 );
 
 export const verification = pgTable(

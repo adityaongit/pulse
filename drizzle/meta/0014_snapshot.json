@@ -1,6 +1,6 @@
 {
-  "id": "a148f171-ef91-429d-aa6b-743260e187a7",
-  "prevId": "59464740-56e8-4f00-b2c7-11457bfb71f3",
+  "id": "4e3bc876-e077-47e7-bb01-f90b4aa9b545",
+  "prevId": "a148f171-ef91-429d-aa6b-743260e187a7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -111,6 +111,27 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "account_provider_account_unique": {
+          "name": "account_provider_account_unique",
+          "columns": [
+            {
+              "expression": "provider_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}

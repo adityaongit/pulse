@@ -13,7 +13,8 @@ import { ProfileForm, SaveButton, type ProfileDefaults } from "@/components/prof
 import type { Crop } from "@/lib/crop"
 import { AuthField } from "@/components/auth/AuthForm"
 import { authClient } from "@/lib/auth-client"
-import { disconnectGoogle } from "./actions"
+import type { OidcAccountState } from "@/server/oidc"
+import { disconnectGoogle, setOidcPassword, unlinkOidcIdentity } from "./actions"
 import { AvatarCropSheet, decodePhoto, encodeAvatar } from "./AvatarCropSheet"
 
 /** Landing back from Google with `?oauth=connected` or `?oauth=<code>` shows one toast, then drops the param. */
@@ -22,17 +23,101 @@ function OAuthToastInner() {
   const router = useRouter()
   const pathname = usePathname()
   const result = params.get("oauth")
+  const oidcResult = params.get("oidc")
   React.useEffect(() => {
-    if (!result) return
+    if (!result && !oidcResult) return
     // A fixed id: Strict Mode (dev) runs this effect twice before the param is gone, and sonner keeps one toast per id.
-    const id = "oauth-result"
-    if (result === "connected") toast.success("Google connected", { id })
+    const id = oidcResult ? "oidc-result" : "oauth-result"
+    if (oidcResult === "linked") toast.success("Identity linked", { id })
+    else if (oidcResult === "error") toast.error("Couldn’t link that identity. Confirm the provider account and try again.", { id })
+    else if (result === "connected") toast.success("Google connected", { id })
     else if (result === "expired") toast.error("That Google sign-in link expired or was already used. Connect again.", { id })
     else if (result === "access_denied") toast.error("Google access wasn’t granted. Connect again to allow it.", { id })
-    else toast.error(`Couldn’t connect Google (${result}). Try again.`, { id })
+    else if (result) toast.error(`Couldn’t connect Google (${result}). Try again.`, { id })
     router.replace(`${pathname}${window.location.hash}`, { scroll: false })
-  }, [result, router, pathname])
+  }, [result, oidcResult, router, pathname])
   return null
+}
+
+/** Link an OIDC identity from the signed-in account; unlinking is server-checked against remaining methods. */
+export function OidcIdentityControls({ oidc }: { oidc: OidcAccountState | null }) {
+  const router = useRouter()
+  const [pending, setPending] = React.useState(false)
+  const [open, setOpen] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  if (!oidc) return null
+
+  const link = async () => {
+    setPending(true)
+    setError(null)
+    try {
+      const { data, error: resultError } = await authClient.linkSocial({
+        provider: oidc.providerId,
+        callbackURL: "/settings?oidc=linked",
+        errorCallbackURL: "/settings?oidc=error",
+      })
+      if (resultError) throw resultError
+      if (data?.url) window.location.assign(data.url)
+      else setError(`Couldn’t start linking ${oidc.providerName}. Try again.`)
+    } catch {
+      setError(`Couldn’t reach ${oidc.providerName}. Try again.`)
+      setPending(false)
+    }
+  }
+
+  const unlink = async () => {
+    setPending(true)
+    setError(null)
+    const result = await unlinkOidcIdentity().catch(() => ({ ok: false as const, error: "Couldn’t unlink this identity. Try again." }))
+    setPending(false)
+    if (!result.ok) return setError(result.error)
+    setOpen(false)
+    toast.success("Identity unlinked")
+    router.refresh()
+  }
+
+  return (
+    <div className="col-span-2 space-y-3 rounded-xl bg-secondary p-4">
+      <div>
+        <p className="text-[14px] leading-5 font-semibold">{oidc.linked ? `${oidc.providerName} linked` : "Sign in with your identity provider"}</p>
+        <p className="mt-1 text-[13px] leading-[18px] text-pretty text-muted-foreground">
+          {oidc.linked
+            ? "This identity signs in to the same Pulse account. Your Google Health connection and stored data stay with it."
+            : `Link ${oidc.providerName} to this Pulse account. You’ll return here after the provider confirms your identity.`}
+        </p>
+      </div>
+      {error && <p role="alert" className="text-[13px] leading-[18px] font-medium text-recovery-red-text">{error}</p>}
+      {oidc.linked ? (
+        oidc.canUnlink ? (
+          <>
+            <Button type="button" variant="outline" size="touch" className="w-full" onClick={() => setOpen(true)} disabled={pending}>
+              Unlink {oidc.providerName}
+            </Button>
+            <Dialog open={open} onOpenChange={(value) => !pending && setOpen(value)}>
+              <DialogContent showCloseButton={false} className="ring-1 ring-border">
+                <DialogHeader>
+                  <DialogTitle>Unlink {oidc.providerName}?</DialogTitle>
+                  <DialogDescription>You’ll no longer be able to use this identity to sign in. Your Pulse account and Google Health data stay. You can link it again later.</DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <Button type="button" variant="secondary" size="touch" onClick={() => setOpen(false)} disabled={pending}>Cancel</Button>
+                  <Button type="button" variant="outline" size="touch" onClick={unlink} disabled={pending} aria-busy={pending || undefined}>
+                    {pending ? "Unlinking…" : "Unlink identity"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </>
+        ) : (
+          <p className="text-[13px] leading-[18px] text-muted-foreground">Set up another usable sign-in method before unlinking this identity.</p>
+        )
+      ) : (
+        <Button type="button" variant="secondary" size="touch" className="w-full" onClick={link} disabled={pending} aria-busy={pending || undefined}>
+          {pending ? "Connecting…" : `Link ${oidc.providerName}`}
+        </Button>
+      )}
+    </div>
+  )
 }
 
 export function OAuthToast() {
@@ -181,21 +266,68 @@ export function ChangePasswordButton() {
   )
 }
 
-/**
- * Settings › Account › Delete account: asks for the password, then removes the account and everything stored for it
- * (the database cascades every per-user table). Lands on sign-up.
- */
-export function DeleteAccountButton() {
+/** Adds a password fallback to a linked OIDC account that has no credential yet. */
+export function SetPasswordButton() {
   const router = useRouter()
   const [open, setOpen] = React.useState(false)
   const [pending, setPending] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const password = String(new FormData(e.currentTarget).get("password"))
+    const form = new FormData(e.currentTarget)
+    const password = String(form.get("password"))
+    if (password !== String(form.get("confirm"))) return setError("Those passwords don’t match.")
     setPending(true)
     setError(null)
-    const { error: err } = await authClient.deleteUser({ password }).catch(offline)
+    const result = await setOidcPassword(password).catch(() => ({ ok: false as const, error: "Couldn’t set a password. Try again." }))
+    setPending(false)
+    if (!result.ok) return setError(result.error)
+    setOpen(false)
+    toast.success("Password added")
+    router.refresh()
+  }
+  return (
+    <>
+      <Button variant="secondary" size="touch" className="w-full" aria-label="Set password" onClick={() => setOpen(true)}>
+        <KeyRound aria-hidden strokeWidth={2} />
+        Set password
+      </Button>
+      <ResponsiveSheet
+        open={open}
+        onOpenChange={(value) => {
+          if (pending) return
+          setOpen(value)
+          setError(null)
+        }}
+        title="Set a password"
+        description="Use it as a fallback alongside your linked identity."
+      >
+        <form onSubmit={submit} className="flex flex-col gap-5 px-4 pb-[max(env(safe-area-inset-bottom),16px)] md:px-6 md:pb-6">
+          <AuthField label="New password" name="password" type="password" autoComplete="new-password" required minLength={10} maxLength={128} hint="At least 10 characters." />
+          <AuthField label="Confirm password" name="confirm" type="password" autoComplete="new-password" required minLength={10} maxLength={128} />
+          {error && <p role="alert" className="px-1 text-[13px] leading-[18px] font-medium text-recovery-red-text">{error}</p>}
+          <SaveButton pending={pending} label="Set password" />
+        </form>
+      </ResponsiveSheet>
+    </>
+  )
+}
+
+/**
+ * Settings › Account › Delete account: asks for the password, then removes the account and everything stored for it
+ * (the database cascades every per-user table). Lands on sign-up.
+ */
+export function DeleteAccountButton({ requirePassword = true }: { requirePassword?: boolean }) {
+  const router = useRouter()
+  const [open, setOpen] = React.useState(false)
+  const [pending, setPending] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const password = String(new FormData(e.currentTarget).get("password") ?? "")
+    setPending(true)
+    setError(null)
+    const { error: err } = await authClient.deleteUser(requirePassword ? { password } : {}).catch(offline)
     if (err) {
       setPending(false)
       return setError(authErrorText(err, "Password is incorrect."))
@@ -227,9 +359,10 @@ export function DeleteAccountButton() {
               <DialogTitle>Delete your account?</DialogTitle>
               <DialogDescription>
                 Removes your account and everything Pulse stored for it: synced data, scores, journal, profile and the Google connection. This can’t be undone.
+                {!requirePassword && " If Pulse asks you to sign in again, sign out, sign back in and retry."}
               </DialogDescription>
             </DialogHeader>
-            <AuthField label="Password" name="password" type="password" autoComplete="current-password" required autoFocus />
+            {requirePassword && <AuthField label="Password" name="password" type="password" autoComplete="current-password" required autoFocus />}
             {error && (
               <p role="alert" className="px-1 text-[13px] leading-[18px] font-medium text-recovery-red-text">
                 {error}

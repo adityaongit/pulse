@@ -28,6 +28,17 @@ const Env = z
       .transform((s) => s.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean))
       .pipe(z.array(z.email("must be comma-separated email addresses")))
       .optional(),
+    /** Optional native OpenID Connect sign-in, using Better Auth's Generic OAuth provider. */
+    OIDC_ENABLED: z.stringbool().default(false),
+    OIDC_PROVIDER_ID: z.string().regex(/^[a-z0-9_-]{1,48}$/, "must use lowercase letters, numbers, _ or -").refine((id) => id !== "credential", "is reserved for password accounts").default("oidc"),
+    OIDC_PROVIDER_NAME: z.string().trim().min(1, "must not be empty").max(80, "must be 80 characters or fewer").default("OpenID Connect"),
+    OIDC_ISSUER_URL: z.url("must be the provider issuer URL").optional(),
+    OIDC_CLIENT_ID: z.string().min(1, "must not be empty").optional(),
+    OIDC_CLIENT_SECRET: z.string().min(1, "must not be empty").optional(),
+    OIDC_SCOPES: z.string().default("openid profile email"),
+    OIDC_AUTO_LOGIN: z.stringbool().default(false),
+    OIDC_ALLOW_PASSWORD_LOGIN: z.stringbool().default(true),
+    OIDC_AUTO_PROVISION: z.stringbool().default(false),
     /** Coach: an OpenAI-compatible server the owner runs (Ollama, LM Studio), offered to users with no key needed. */
     COACH_LOCAL_URL: z.url("must be a URL, e.g. http://localhost:11434/v1").optional(),
     COACH_LOCAL_MODEL: z.string().optional(),
@@ -66,6 +77,25 @@ const Env = z
       ctx.addIssue({ code: "custom", path: ["COACH_MOCK"], message: "is for tests only, never in production" });
     if (e.ANDROID_PACKAGE_NAME || e.ANDROID_CERT_SHA256) need(["ANDROID_PACKAGE_NAME", "ANDROID_CERT_SHA256"], "together for the Android app");
     if (e.VAPID_PUBLIC_KEY || e.VAPID_PRIVATE_KEY) need(["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"], "together for notifications");
+    if (e.OIDC_ENABLED) {
+      need(["OIDC_ISSUER_URL", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET"], "when OIDC_ENABLED=true");
+      if (e.DATA_SOURCE !== "google")
+        ctx.addIssue({ code: "custom", path: ["OIDC_ENABLED"], message: "requires DATA_SOURCE=google; demo accounts cannot link external identities" });
+      if (e.OIDC_ISSUER_URL) {
+        const issuer = new URL(e.OIDC_ISSUER_URL);
+        const loopback = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(issuer.hostname.toLowerCase());
+        if (issuer.username || issuer.password || issuer.search || issuer.hash)
+          ctx.addIssue({ code: "custom", path: ["OIDC_ISSUER_URL"], message: "must not contain credentials, a query string or a fragment" });
+        if (issuer.protocol !== "https:" && !(issuer.protocol === "http:" && loopback && process.env.NODE_ENV !== "production"))
+          ctx.addIssue({ code: "custom", path: ["OIDC_ISSUER_URL"], message: "must use HTTPS (HTTP is allowed only for a loopback issuer outside production)" });
+      }
+    } else {
+      for (const [key, value] of [["OIDC_AUTO_LOGIN", e.OIDC_AUTO_LOGIN], ["OIDC_AUTO_PROVISION", e.OIDC_AUTO_PROVISION]] as const) {
+        if (value) ctx.addIssue({ code: "custom", path: [key], message: "requires OIDC_ENABLED=true" });
+      }
+      if (!e.OIDC_ALLOW_PASSWORD_LOGIN)
+        ctx.addIssue({ code: "custom", path: ["OIDC_ALLOW_PASSWORD_LOGIN"], message: "cannot be false unless OIDC_ENABLED=true" });
+    }
     if (e.DATA_SOURCE === "google") {
       need(["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"], "when DATA_SOURCE=google");
       // Real accounts: sessions must be signed with a secret of your own. Not checked at build time (no .env there).
@@ -96,6 +126,19 @@ export function parseConfig(env: Record<string, string | undefined>) {
     coachMock: e.COACH_MOCK,
     supportEmail: e.SUPPORT_EMAIL ?? null,
     port: e.PORT,
+    oidc: {
+      enabled: e.OIDC_ENABLED,
+      providerId: e.OIDC_PROVIDER_ID,
+      providerName: e.OIDC_PROVIDER_NAME,
+      issuerUrl: e.OIDC_ISSUER_URL ?? null,
+      clientId: e.OIDC_CLIENT_ID ?? null,
+      clientSecret: e.OIDC_CLIENT_SECRET ?? null,
+      // These scopes are needed to identify an OIDC user and obtain their email/profile.
+      scopes: [...new Set(["openid", "profile", "email", ...e.OIDC_SCOPES.split(/\s+/).filter(Boolean)])],
+      autoLogin: e.OIDC_AUTO_LOGIN,
+      allowPasswordLogin: e.OIDC_ALLOW_PASSWORD_LOGIN,
+      autoProvision: e.OIDC_AUTO_PROVISION,
+    },
     avatarUrl: e.AVATAR_URL ?? null,
     android: e.ANDROID_PACKAGE_NAME && e.ANDROID_CERT_SHA256?.length ? { packageName: e.ANDROID_PACKAGE_NAME, fingerprints: e.ANDROID_CERT_SHA256 } : null,
     vapid: e.VAPID_PUBLIC_KEY && e.VAPID_PRIVATE_KEY && e.VAPID_SUBJECT ? { publicKey: e.VAPID_PUBLIC_KEY, privateKey: e.VAPID_PRIVATE_KEY, subject: e.VAPID_SUBJECT } : null,
